@@ -4,18 +4,22 @@
   import { t } from '../lib/i18n.svelte';
   import { toast } from '../lib/ui.svelte';
   import Icon from '../components/Icon.svelte';
-  import type { DNSConfigResponse, DoHServer } from '../lib/types';
+  import type { DNSConfigResponse, DoHServer, SplitDNSZone } from '../lib/types';
 
   let disableIPv6 = $state(true);
   let blockQuic = $state(false);
   let forceDoH = $state(true);
+  let builtInDoH = $state(false);
   let allowFallback = $state(false);
   let localUpstream = $state('');
   let listenPort = $state(9753);
   let upstreams = $state<DoHServer[]>([]);
+  let splitZones = $state<SplitDNSZone[]>([]);
   let defaults = $state<DoHServer[]>([]);
   let newName = $state('');
   let newURL = $state('');
+  let newZoneDomain = $state('');
+  let newZoneUpstream = $state('');
   let loading = $state(true);
   let busy = $state(false);
 
@@ -25,10 +29,12 @@
       disableIPv6 = cfg.disable_ipv6;
       blockQuic = !!cfg.block_quic;
       forceDoH = cfg.force_doh;
+      builtInDoH = !!cfg.builtin_doh;
       allowFallback = cfg.allow_plaintext_fallback;
       localUpstream = cfg.local_upstream ?? '';
       listenPort = cfg.listen_port || 9753;
       upstreams = cfg.upstreams ?? [];
+      splitZones = cfg.split_zones ?? [];
       defaults = cfg.default_upstreams ?? [];
     } catch (err) {
       toast.err(err instanceof APIError ? err.message : 'Failed to load DNS config');
@@ -73,6 +79,19 @@
     upstreams = defaults.map((d) => ({ ...d }));
   }
 
+  function addSplitZone() {
+    const dom = newZoneDomain.trim().toLowerCase().replace(/^\.+|\.+$/g, '');
+    const up = newZoneUpstream.trim();
+    if (!dom || !up) return;
+    splitZones = [...splitZones.filter((z) => z.domain !== dom), { domain: dom, upstream: up }];
+    newZoneDomain = '';
+    newZoneUpstream = '';
+  }
+
+  function removeSplitZone(idx: number) {
+    splitZones = splitZones.filter((_, i) => i !== idx);
+  }
+
   async function save() {
     busy = true;
     try {
@@ -80,9 +99,11 @@
         disable_ipv6: disableIPv6,
         block_quic: blockQuic,
         force_doh: forceDoH,
+        builtin_doh: builtInDoH,
         allow_plaintext_fallback: allowFallback,
         local_upstream: localUpstream.trim(),
         upstreams,
+        split_zones: splitZones,
       });
       toast.ok(t('saved'));
       await load();
@@ -122,6 +143,10 @@
       <label class="check">
         <input type="checkbox" bind:checked={forceDoH} />
         <span>{t('dnsForceDoH')}</span>
+      </label>
+      <label class="check">
+        <input type="checkbox" bind:checked={builtInDoH} />
+        <span>{t('dnsBuiltInDoH')}</span>
       </label>
       <label class="check">
         <input type="checkbox" bind:checked={allowFallback} />
@@ -175,6 +200,28 @@
         />
         <button type="button" class="sm" onclick={addUpstream}>
           <Icon name="plus" size={14} /> {t('dnsAddUpstream')}
+        </button>
+      </div>
+    </div>
+
+    <div class="stack" style="gap: 8px;">
+      <div>
+        <h2 style="margin: 0;">{t('dnsSplitZonesTitle')} ({splitZones.length})</h2>
+        <p class="muted" style="margin: 2px 0 0; font-size: 12.5px;">{t('dnsSplitZonesSub')}</p>
+      </div>
+      {#each splitZones as z, i (`${z.domain}-${i}`)}
+        <div class="panel between">
+          <div class="mono" style="font-size: 13px;">*.{z.domain} → <span class="muted">{z.upstream}</span></div>
+          <button type="button" class="sm danger" aria-label={`${t('delete')} ${z.domain}`} onclick={() => removeSplitZone(i)}>
+            <Icon name="x" size={14} />
+          </button>
+        </div>
+      {/each}
+      <div class="row">
+        <input class="mono" style="flex: 1; min-width: 150px;" bind:value={newZoneDomain} placeholder={t('dnsZoneDomainPh')} />
+        <input class="mono" style="flex: 1; min-width: 150px;" bind:value={newZoneUpstream} placeholder={t('dnsZoneUpstreamPh')} />
+        <button type="button" class="sm" onclick={addSplitZone}>
+          <Icon name="plus" size={14} /> {t('dnsZoneAdd')}
         </button>
       </div>
     </div>
