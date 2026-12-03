@@ -5,6 +5,7 @@ import (
 	"net/netip"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
+	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/core/setup"
 	"github.com/AmnisProject/amnis/internal/platform/netstack"
 )
@@ -50,7 +51,7 @@ func (s *Server) handleSubnetsPut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	anchor := "br0"
+	anchor := platform.DefaultPaths().DefaultBridge
 	if cur := s.deps.ConfigMgr.Get(); cur != nil && cur.Network.AnchorInterface != "" {
 		anchor = cur.Network.AnchorInterface
 	}

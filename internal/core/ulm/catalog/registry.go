@@ -4,11 +4,13 @@ package catalog
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 	"sync"
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/lists"
 )
 
@@ -37,11 +39,20 @@ type Entry struct {
 	URL            string `yaml:"url,omitempty" json:"url,omitempty"`
 }
 
-// EffectiveSource returns the ULM provider URL (local disk path for built-in/local lists,
-// HTTPS URL for external community lists).
+// ResolvedLocalPath maps the catalog entry's filename into the active platform's ConfigDir
+// (`/opt/etc/amnis/<file>` on Keenetic Entware, `/etc/amnis/<file>` on OpenWrt).
+func (e *Entry) ResolvedLocalPath() string {
+	if e.LocalPath == "" {
+		return ""
+	}
+	return platform.DefaultPaths().ListFile(filepath.Base(e.LocalPath))
+}
+
+// EffectiveSource returns the ULM provider URL (platform-resolved local disk path for
+// built-in/local lists, HTTPS URL for external community lists).
 func (e *Entry) EffectiveSource() string {
-	if e.LocalPath != "" {
-		return e.LocalPath
+	if resolved := e.ResolvedLocalPath(); resolved != "" {
+		return resolved
 	}
 	return e.URL
 }
@@ -111,10 +122,18 @@ func (c *Catalog) ByID(id string) (Entry, bool) {
 	return e, ok
 }
 
-// ByLocalPath looks up an entry by its canonical on-disk path.
+// ByLocalPath looks up an entry by its canonical or active-platform on-disk path.
 func (c *Catalog) ByLocalPath(path string) (Entry, bool) {
-	e, ok := c.byLocalPath[strings.TrimSpace(path)]
-	return e, ok
+	trimmed := strings.TrimSpace(path)
+	if e, ok := c.byLocalPath[trimmed]; ok {
+		return e, true
+	}
+	for i := range c.Lists {
+		if c.Lists[i].ResolvedLocalPath() == trimmed {
+			return c.Lists[i], true
+		}
+	}
+	return Entry{}, false
 }
 
 // DefaultEnabledIDs returns a map of all entries enabled by default on fresh setup.

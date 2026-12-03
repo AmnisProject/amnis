@@ -11,6 +11,7 @@ import (
 // Paths holds all canonical filesystem paths for a target router platform.
 type Paths struct {
 	Platform          string
+	DefaultBridge     string
 	ConfigDir         string
 	ConfigFile        string
 	EnvFile           string
@@ -35,6 +36,7 @@ type Paths struct {
 func KeeneticEntwarePaths() *Paths {
 	return &Paths{
 		Platform:          "keenetic-entware",
+		DefaultBridge:     "br0",
 		ConfigDir:         "/opt/etc/amnis",
 		ConfigFile:        "/opt/etc/amnis/amnis.json",
 		EnvFile:           "/opt/etc/amnis/amnis.env",
@@ -60,6 +62,7 @@ func KeeneticEntwarePaths() *Paths {
 func OpenWrtPaths() *Paths {
 	return &Paths{
 		Platform:          "openwrt",
+		DefaultBridge:     "br-lan",
 		ConfigDir:         "/etc/amnis",
 		ConfigFile:        "/etc/amnis/amnis.json",
 		EnvFile:           "/etc/amnis/amnis.env",

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
+	"github.com/AmnisProject/amnis/internal/core/platform"
 )
 
 type splitWiFiReq struct {
@@ -107,9 +108,17 @@ func (s *Server) collectSetupDiscovery(ctx context.Context) setupDiscovery {
 	}
 
 	if len(out.Segments) == 0 {
+		defBridge := platform.DefaultPaths().DefaultBridge
+		if defBridge == "" {
+			defBridge = "br0"
+		}
+		segID := defBridge
+		if defBridge == "br0" {
+			segID = "Bridge0"
+		}
 		out.Segments = append(out.Segments, SetupSegment{
-			ID:          "Bridge0",
-			Bridge:      "br0",
+			ID:          segID,
+			Bridge:      defBridge,
 			Description: "Main Home LAN",
 		})
 	}

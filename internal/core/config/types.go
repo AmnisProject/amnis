@@ -204,7 +204,7 @@ func Default() *AmnisConfig {
 	return &AmnisConfig{
 		Version: 1,
 		Network: NetworkConfig{
-			AnchorInterface: "br0",
+			AnchorInterface: p.DefaultBridge,
 			DisableIPv6:     true,
 		},
 		DNS: DNSConfig{
