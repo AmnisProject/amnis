@@ -4,6 +4,7 @@ bin/
 *.test
 /amnis
 /amneziawg-go
+/awg-wrt/
 amnis-core
 /dist/
 web/node_modules/

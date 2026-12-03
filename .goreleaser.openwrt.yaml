@@ -13,38 +13,56 @@ builds:
   - id: amnis-wrt-amd64
     main: ./cmd/amnis-wrt
     binary: amnis
-    goos: [linux]
-    goarch: [amd64]
-    flags: [-trimpath, -tags=netgo,osusergo]
+    goos:
+      - linux
+    goarch:
+      - amd64
+    flags:
+      - -trimpath
+      - -tags=netgo,osusergo
     ldflags:
       - -s -w -X main.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.Date}}
 
   - id: amnis-wrt-arm64
     main: ./cmd/amnis-wrt
     binary: amnis
-    goos: [linux]
-    goarch: [arm64]
-    flags: [-trimpath, -tags=netgo,osusergo]
+    goos:
+      - linux
+    goarch:
+      - arm64
+    flags:
+      - -trimpath
+      - -tags=netgo,osusergo
     ldflags:
       - -s -w -X main.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.Date}}
 
   - id: amnis-wrt-armv7
     main: ./cmd/amnis-wrt
     binary: amnis
-    goos: [linux]
-    goarch: [arm]
-    goarm: ["7"]
-    flags: [-trimpath, -tags=netgo,osusergo]
+    goos:
+      - linux
+    goarch:
+      - arm
+    goarm:
+      - "7"
+    flags:
+      - -trimpath
+      - -tags=netgo,osusergo
     ldflags:
       - -s -w -X main.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.Date}}
 
   - id: amnis-wrt-mipsle
     main: ./cmd/amnis-wrt
     binary: amnis
-    goos: [linux]
-    goarch: [mipsle]
-    gomips: [softfloat]
-    flags: [-trimpath, -tags=netgo,osusergo]
+    goos:
+      - linux
+    goarch:
+      - mipsle
+    gomips:
+      - softfloat
+    flags:
+      - -trimpath
+      - -tags=netgo,osusergo
     ldflags:
       - -s -w -X main.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.Date}}
 
