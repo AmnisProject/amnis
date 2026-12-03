@@ -11,8 +11,8 @@ If you discover a security vulnerability in **Amnis** (such as a DNS leak vector
 Amnis enforces a strict **Zero-Plaintext-Secrets** standard across the repository:
 
 1. **SOPS + age Encryption at Rest**:
-   - All hardware testbench configurations (`secrets/testbench.sops.yaml`, `secrets/testbench.sops.env`) are encrypted with AES-256-GCM via **[Mozilla SOPS](https://github.com/getsops/sops)** and **[age](https://github.com/FiloSottile/age)**.
-   - [`.sops.yaml`](.sops.yaml) defines the public `age` recipient key; private keys (`~/.config/sops/age/keys.txt`) never enter the repository.
+   - Local hardware testbench configurations (`secrets/testbench.sops.yaml`, `secrets/testbench.sops.env`) are excluded from the public repository (see [`secrets/testbench.example.yaml`](secrets/testbench.example.yaml)) and encrypted with AES-256-GCM via **[Mozilla SOPS](https://github.com/getsops/sops)** and **[age](https://github.com/FiloSottile/age)**.
+   - A local `.sops.yaml` file defines the public `age` recipient key; private keys (`~/.config/sops/age/keys.txt`) never enter any repository.
    - `cmd/amnis-testbench` decrypts `*.sops.yaml` configurations directly in memory.
 2. **Synthetic Test Fixtures Only**:
    - Unit test fixtures in `pkg/parsers/testdata/` use RFC 5737 documentation IP ranges (`198.51.100.0/24`, `203.0.113.0/24`) and synthetic base64 keys (`dGVzd...`).

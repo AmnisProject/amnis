@@ -15,7 +15,7 @@
 
 ## Engineering Checklist
 
-- [ ] Reviewed [`AGENTS.md`](AGENTS.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md)
+- [ ] Reviewed [`AGENTS.md`](https://github.com/AmnisProject/amnis/blob/main/AGENTS.md) and [`CONTRIBUTING.md`](https://github.com/AmnisProject/amnis/blob/main/CONTRIBUTING.md)
 - [ ] Clean Architecture DIP preserved (`internal/core/*` has no `rci`/`netstack`/`tui` imports)
 - [ ] Any new 64-bit atomic fields (`atomic.Int64`/`Uint64`) are placed first in their struct (MIPS alignment)
 - [ ] Logfmt-only logging (`slog.NewTextHandler` + canonical keys); zero `slog.NewJSONHandler`

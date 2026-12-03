@@ -44,6 +44,7 @@ tasks:
     cmds:
       - |
         for f in secrets/*.sops.*; do
+          [ -e "$f" ] || continue
           if ! grep -q "ENC\[AES256_GCM," "$f" || ! grep -q "sops" "$f"; then
             echo "ERROR: $f is NOT encrypted with SOPS!"
             exit 1
