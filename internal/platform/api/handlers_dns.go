@@ -1,0 +1,125 @@
+package api
+
+import (
+	"context"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/AmnisProject/amnis/internal/core/config"
+	"github.com/AmnisProject/amnis/internal/core/setup"
+)
+
+func (s *Server) handleDNSConfigGet(w http.ResponseWriter, _ *http.Request) {
+	if s.deps.ConfigMgr == nil {
+		writeError(w, http.StatusServiceUnavailable, "config manager unavailable")
+		return
+	}
+	cfg := s.deps.ConfigMgr.Get()
+	if cfg == nil {
+		cfg = config.Default()
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"disable_ipv6":             cfg.Network.DisableIPv6,
+		"block_quic":               cfg.Network.BlockQUIC,
+		"force_doh":                cfg.DNS.ForceDoH,
+		"allow_plaintext_fallback": cfg.DNS.AllowPlaintextFallback,
+		"local_upstream":           cfg.DNS.LocalUpstream,
+		"listen_port":              cfg.DNS.ListenPort,
+		"upstreams":                cfg.DNS.Upstreams,
+		"default_upstreams":        config.DefaultDoHUpstreams(),
+	})
+}
+
+func (s *Server) handleDNSConfigPut(w http.ResponseWriter, r *http.Request) {
+	if s.deps.ConfigMgr == nil {
+		writeError(w, http.StatusServiceUnavailable, "config manager unavailable")
+		return
+	}
+	var req struct {
+		DisableIPv6            bool               `json:"disable_ipv6"`
+		BlockQUIC              bool               `json:"block_quic"`
+		ForceDoH               bool               `json:"force_doh"`
+		AllowPlaintextFallback bool               `json:"allow_plaintext_fallback"`
+		LocalUpstream          string             `json:"local_upstream"`
+		Upstreams              []config.DoHServer `json:"upstreams"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	localUp := strings.TrimSpace(req.LocalUpstream)
+	if localUp != "" && !setup.IsValidHostOrHostPort(localUp) {
+		writeError(w, http.StatusBadRequest, "invalid local_upstream (expected IP or IP:port)")
+		return
+	}
+
+	cleaned := make([]config.DoHServer, 0, len(req.Upstreams))
+	for _, u := range req.Upstreams {
+		rawURL := strings.TrimSpace(u.URL)
+		if rawURL == "" {
+			continue
+		}
+		parsed, err := url.Parse(rawURL)
+		if err != nil || parsed.Scheme != "https" || parsed.Host == "" {
+			writeError(w, http.StatusBadRequest, "invalid DoH upstream URL (expected https://...): "+rawURL)
+			return
+		}
+		name := strings.TrimSpace(u.Name)
+		if name == "" {
+			name = parsed.Hostname()
+		}
+		cleaned = append(cleaned, config.DoHServer{
+			Name: name,
+			Host: parsed.Hostname(),
+			URL:  rawURL,
+		})
+	}
+	if req.ForceDoH && len(cleaned) == 0 {
+		cleaned = config.DefaultDoHUpstreams()
+	}
+
+	if err := s.deps.ConfigMgr.Update(func(c *config.AmnisConfig) error {
+		c.Network.DisableIPv6 = req.DisableIPv6
+		c.Network.BlockQUIC = req.BlockQUIC
+		c.DNS.ForceDoH = req.ForceDoH
+		c.DNS.AllowPlaintextFallback = req.AllowPlaintextFallback
+		c.DNS.LocalUpstream = localUp
+		c.DNS.Upstreams = cleaned
+		return nil
+	}); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	// Hot-apply runtime DNS bridge & firewall QUIC guard immediately without restarting the daemon.
+	if s.deps.NetMgr != nil {
+		_ = s.deps.NetMgr.Firewall().SetBlockQUIC(r.Context(), req.BlockQUIC)
+	}
+	if s.deps.DNSBridge != nil {
+		s.deps.DNSBridge.SetDisableIPv6(req.DisableIPv6)
+		s.deps.DNSBridge.SetAllowPlaintextFallback(req.AllowPlaintextFallback)
+		if localUp != "" {
+			s.deps.DNSBridge.SetUpstreamAddr(localUp)
+		} else {
+			s.deps.DNSBridge.SetUpstreamAddr("127.0.0.1:53")
+		}
+	}
+
+	if s.deps.RCI != nil {
+		rciCtx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		_ = s.deps.RCI.SetIPv6State(rciCtx, !req.DisableIPv6)
+		if localUp == "" && req.ForceDoH {
+			urls := make([]string, 0, len(cleaned))
+			for _, u := range cleaned {
+				urls = append(urls, u.URL)
+			}
+			_ = s.deps.RCI.ConfigureDoH(rciCtx, urls)
+		}
+		cancel()
+	}
+
+	writeJSON(w, http.StatusOK, map[string]string{jsonKeyStatus: jsonStatusOK})
+}

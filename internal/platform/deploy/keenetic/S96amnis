@@ -1,0 +1,88 @@
+#!/bin/sh
+set -eu
+
+export PATH="/opt/sbin:/opt/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+APP_BIN="/opt/bin/amnis"
+LOG_FILE="/opt/var/log/amnis.log"
+PID_FILE="/var/run/amnis.pid"
+LOCK_FILE="/var/run/amnis.lock"
+
+start() {
+	mkdir -p /opt/var/log /var/run
+	if status >/dev/null 2>&1; then
+		echo "Amnis is already running"
+		return 0
+	fi
+	if [ -f "$LOCK_FILE" ]; then
+		LOCK_PID="$(cat "$LOCK_FILE" 2>/dev/null || true)"
+		if [ -n "$LOCK_PID" ] && kill -0 "$LOCK_PID" 2>/dev/null; then
+			echo "Amnis start already in progress (PID $LOCK_PID)"
+			return 0
+		fi
+		rm -f "$LOCK_FILE"
+	fi
+	echo "$$" > "$LOCK_FILE"
+	trap 'rm -f "$LOCK_FILE"' EXIT
+
+	# Do NOT redirect stdout/stderr to $LOG_FILE here: amnis manages its own
+	# 2 MB RotatingWriter via --log-file. Shell >> redirection would pin an
+	# unlinked inode and bypass rotation.
+	AMNIS_PID_FILE="$PID_FILE" AMNIS_MANAGED_PID=1 \
+		start-stop-daemon -S -b -m -p "$PID_FILE" -x "$APP_BIN" -- \
+		--log-file "$LOG_FILE" start >/dev/null 2>&1
+
+	sleep 1
+	if ! status >/dev/null 2>&1; then
+		rm -f "$PID_FILE"
+		echo "Failed to start Amnis, check $LOG_FILE"
+		return 1
+	fi
+}
+
+stop() {
+	start-stop-daemon -K -q -p "$PID_FILE" >/dev/null 2>&1 || true
+	for _ in 1 2 3 4 5; do
+		if ! status >/dev/null 2>&1; then
+			rm -f "$PID_FILE"
+			cleanup_managed_awg
+			flush_dns_dnat
+			return 0
+		fi
+		sleep 1
+	done
+	start-stop-daemon -K -q -s 9 -p "$PID_FILE" >/dev/null 2>&1 || true
+	cleanup_managed_awg
+	rm -f "$PID_FILE"
+	flush_dns_dnat
+}
+
+flush_dns_dnat() {
+	if [ -x /opt/etc/ndm/netfilter.d/100-amnis-dns ]; then
+		type=iptables table=nat /opt/etc/ndm/netfilter.d/100-amnis-dns >/dev/null 2>&1 || true
+	fi
+}
+
+cleanup_managed_awg() {
+	if [ -S /var/run/amneziawg/awg0.sock ]; then
+		rm -f /var/run/amneziawg/awg0.sock
+		ip link del awg0 >/dev/null 2>&1 || true
+	fi
+}
+
+status() {
+	if [ -f "$PID_FILE" ] && start-stop-daemon -K -s 0 -t -p "$PID_FILE" >/dev/null 2>&1; then
+		echo "running"
+		return 0
+	fi
+	echo "stopped"
+	return 3
+}
+
+case "${1:-status}" in
+	start) start ;;
+	stop) stop ;;
+	restart) stop || true; start ;;
+	status) status ;;
+	*) echo "usage: $0 {start|stop|restart|status}"; exit 1 ;;
+esac

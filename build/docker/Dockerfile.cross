@@ -1,0 +1,78 @@
+# Amnis CI: Universal Cross-Compilation Engine (Go 1.27.4 + Zig CC + GoReleaser v2)
+FROM debian:bookworm-slim AS builder
+
+ARG GO_VERSION=1.27.4
+ARG ZIG_VERSION=0.17.0
+ARG GORELEASER_VERSION=2.19.0
+ARG LINT_VERSION=2.15.0
+ARG SVU_VERSION=3.4.4
+ARG SYFT_VERSION=1.56.0
+ARG COSIGN_VERSION=2.4.3
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    git \
+    ca-certificates \
+    xz-utils \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+# 1. Install Go 1.27.4
+RUN curl --retry 5 -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-$(dpkg --print-architecture).tar.gz" | tar -C /usr/local -xz
+ENV PATH="/usr/local/go/bin:${PATH}"
+
+# 2. Install Zig CC
+RUN ARCH=$(uname -m) && \
+    case "${ARCH}" in \
+        x86_64) ZIG_ARCH="x86_64" ;; \
+        aarch64) ZIG_ARCH="aarch64" ;; \
+        *) echo "Unsupported architecture: ${ARCH}"; exit 1 ;; \
+    esac && \
+    curl --retry 5 -fsSL "https://ziglang.org/download/${ZIG_VERSION}/zig-${ZIG_ARCH}-linux-${ZIG_VERSION}.tar.xz" | tar -C /usr/local -xJ && \
+    ln -s "/usr/local/zig-${ZIG_ARCH}-linux-${ZIG_VERSION}/zig" /usr/local/bin/zig
+
+# 3. Install GoReleaser v2
+RUN ARCH=$(dpkg --print-architecture) && \
+    case "${ARCH}" in \
+        amd64) GORELEASER_ARCH="x86_64" ;; \
+        arm64) GORELEASER_ARCH="arm64" ;; \
+        *) echo "Unsupported architecture: ${ARCH}"; exit 1 ;; \
+    esac && \
+    curl --retry 5 -fsSL "https://github.com/goreleaser/goreleaser/releases/download/v${GORELEASER_VERSION}/goreleaser_Linux_${GORELEASER_ARCH}.tar.gz" | tar -C /usr/local/bin -xz goreleaser
+
+# 4. Install golangci-lint, svu, syft, cosign
+RUN curl --retry 5 -fsSL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh | sh -s -- -b /usr/local/bin "v${LINT_VERSION}"
+RUN curl --retry 5 -fsSL "https://github.com/caarlos0/svu/releases/download/v${SVU_VERSION}/svu_${SVU_VERSION}_linux_$(dpkg --print-architecture).tar.gz" | tar -C /usr/local/bin -xz svu
+RUN curl --retry 5 -fsSL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/local/bin "v${SYFT_VERSION}"
+COPY --from=ghcr.io/sigstore/cosign/cosign:v2.4.3 /ko-app/cosign /usr/local/bin/cosign
+
+# 5. Pre-cache Go modules
+WORKDIR /cache
+COPY go.mod go.sum* ./
+RUN go mod download
+
+# Final Stage: Lean Cross-Compile CI Image
+FROM debian:bookworm-slim
+
+COPY --from=builder /usr/local/go /usr/local/go
+COPY --from=builder /usr/local/bin /usr/local/bin
+COPY --from=builder /usr/local/zig-*-linux-* /usr/local/zig-toolchain
+COPY --from=builder /root/go/pkg/mod /root/go/pkg/mod
+
+RUN ln -sf /usr/local/zig-toolchain/zig /usr/local/bin/zig
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git \
+    ca-certificates \
+    ssh \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV PATH="/usr/local/go/bin:${PATH}"
+ENV CGO_ENABLED=1
+
+WORKDIR /workspace
+
+RUN go version && zig version && goreleaser --version && golangci-lint --version && svu --version && syft --version && cosign version
+
+CMD ["bash"]

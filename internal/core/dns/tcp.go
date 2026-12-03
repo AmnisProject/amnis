@@ -1,0 +1,171 @@
+package dns
+
+import (
+	"encoding/binary"
+	"errors"
+	"io"
+	"log/slog"
+	"net"
+	"strings"
+	"time"
+
+	"github.com/AmnisProject/amnis/internal/platform/logger"
+)
+
+const (
+	maxTCPDNSMessage = 4096
+	tcpIOTimeout     = 2 * time.Second
+)
+
+func (b *AmnisDNSBridge) tcpAcceptLoop(stopCh <-chan struct{}) {
+	defer b.wg.Done()
+
+	for {
+		select {
+		case <-stopCh:
+			return
+		default:
+		}
+
+		b.mu.RLock()
+		ln := b.tcpListener
+		sem := b.tcpSem
+		b.mu.RUnlock()
+		if ln == nil {
+			return
+		}
+
+		_ = ln.SetDeadline(time.Now().Add(1 * time.Second))
+		conn, err := ln.AcceptTCP()
+		if err != nil {
+			continue
+		}
+
+		select {
+		case sem <- struct{}{}:
+			b.wg.Add(1)
+			go func(c *net.TCPConn) {
+				defer b.wg.Done()
+				defer func() { <-sem }()
+				defer func() { _ = c.Close() }()
+				b.handleTCPConn(c)
+			}(conn)
+		default:
+			_ = conn.Close()
+		}
+	}
+}
+
+func (b *AmnisDNSBridge) handleTCPConn(client *net.TCPConn) {
+	start := time.Now()
+	_ = client.SetDeadline(time.Now().Add(tcpIOTimeout))
+
+	query, err := readTCPDNSFrame(client)
+	if err != nil {
+		return
+	}
+
+	upstreamAddr, _, disableIPv6, allowFallback := b.snapshotSettings()
+	info, ok := b.inspectQuery(query, disableIPv6)
+	if !ok {
+		return
+	}
+	if len(info.synthResp) > 0 {
+		b.recordBlockedAAAA()
+		_ = writeTCPDNSFrame(client, info.synthResp)
+		return
+	}
+
+	resp, usedUpstream, err := b.relayTCP(query, info.txID, upstreamAddr, allowFallback)
+	if err != nil {
+		b.l.Warn("TCP DNS upstream relay failed",
+			slog.String("domain", info.domain),
+			slog.Any(logger.KeyError, err))
+		return
+	}
+
+	clientIP := ""
+	if addr, ok := client.RemoteAddr().(*net.TCPAddr); ok {
+		clientIP = addr.IP.String()
+	}
+	status, inject, devName := b.resolveClientDecision(clientIP, info)
+	var ips []string
+	if inject && len(resp) > 0 {
+		ips = b.processResponse(resp, info.domain, info.routeID)
+	}
+
+	_ = writeTCPDNSFrame(client, resp)
+	took := time.Since(start)
+	b.recordQueryEvent("tcp", clientIP, devName, strings.TrimSuffix(info.domain, "."), status, uint32(info.routeID), info.listName, usedUpstream, upstreamAddr, ips, took)
+
+	b.qlog.Info("dns query processed",
+		slog.String(logger.KeyOp, "dns-snoop-tcp"),
+		slog.String("client", clientIP),
+		slog.String("domain", info.domain),
+		slog.String("status", status),
+		slog.Duration(logger.KeyTook, took))
+}
+
+func (b *AmnisDNSBridge) relayTCP(query []byte, expectedID uint16, upstreamAddr string, allowFallback bool) (resp []byte, usedUpstream string, err error) {
+	if resp, err := exchangeTCP(upstreamAddr, query, expectedID); err == nil {
+		return resp, upstreamAddr, nil
+	}
+	if upstreamAddr != defaultLocalUpstream {
+		if resp, err := exchangeTCP(defaultLocalUpstream, query, expectedID); err == nil {
+			return resp, defaultLocalUpstream, nil
+		}
+	}
+	if allowFallback {
+		resp, err := exchangeTCP(plaintextFallback, query, expectedID)
+		return resp, plaintextFallback, err
+	}
+	return nil, "", errors.New("all configured TCP DNS upstreams failed")
+}
+
+func exchangeTCP(addr string, query []byte, expectedID uint16) ([]byte, error) {
+	conn, err := net.DialTimeout("tcp", addr, fallbackDialTimeout)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = conn.Close() }()
+	_ = conn.SetDeadline(time.Now().Add(tcpIOTimeout))
+
+	if werr := writeTCPDNSFrame(conn, query); werr != nil {
+		return nil, werr
+	}
+	resp, err := readTCPDNSFrame(conn)
+	if err != nil {
+		return nil, err
+	}
+	if len(resp) < 2 || binary.BigEndian.Uint16(resp[:2]) != expectedID {
+		return nil, errors.New("dns: tcp upstream transaction ID mismatch")
+	}
+	return resp, nil
+}
+
+func readTCPDNSFrame(r io.Reader) ([]byte, error) {
+	var lenBuf [2]byte
+	if _, err := io.ReadFull(r, lenBuf[:]); err != nil {
+		return nil, err
+	}
+	msgLen := int(binary.BigEndian.Uint16(lenBuf[:]))
+	if msgLen == 0 || msgLen > maxTCPDNSMessage {
+		return nil, errors.New("dns: invalid tcp frame length")
+	}
+	buf := make([]byte, msgLen)
+	if _, err := io.ReadFull(r, buf); err != nil {
+		return nil, err
+	}
+	return buf, nil
+}
+
+func writeTCPDNSFrame(w io.Writer, msg []byte) error {
+	if len(msg) > maxTCPDNSMessage {
+		return errors.New("dns: tcp response exceeds max length")
+	}
+	frame := make([]byte, 2+len(msg))
+	binary.BigEndian.PutUint16(frame[:2], uint16(len(msg)))
+	copy(frame[2:], msg)
+	_, err := w.Write(frame)
+	return err
+}

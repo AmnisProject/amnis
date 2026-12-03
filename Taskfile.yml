@@ -1,0 +1,162 @@
+version: "3"
+
+vars:
+  BINARY_NAME: amnis
+  GO_VERSION: 1.27.4
+  SOPS_YAML: secrets/testbench.sops.yaml
+  SOPS_ENV: secrets/testbench.sops.env
+
+tasks:
+  default:
+    cmds:
+      - task: lint
+      - task: test
+
+  # ---------------- Secrets (SOPS + age) ----------------
+  secrets:edit:
+    desc: Open encrypted testbench & VPN secrets in $EDITOR (auto re-encrypts on save)
+    cmds:
+      - sops {{.SOPS_YAML}}
+
+  secrets:edit-env:
+    desc: Open encrypted environment variables in $EDITOR (auto re-encrypts on save)
+    cmds:
+      - sops {{.SOPS_ENV}}
+
+  secrets:encrypt:
+    desc: Encrypt SOPS files in place using .sops.yaml age recipient
+    cmds:
+      - sops --encrypt --in-place {{.SOPS_YAML}}
+      - sops --encrypt --in-place {{.SOPS_ENV}}
+
+  secrets:decrypt:
+    desc: Print decrypted testbench secrets to stdout (handle with care)
+    cmds:
+      - sops --decrypt {{.SOPS_YAML}}
+
+  secrets:run:
+    desc: "Run a command with decrypted env secrets injected. Usage: task secrets:run -- <cmd>"
+    cmds:
+      - sops exec-env {{.SOPS_ENV}} "{{.CLI_ARGS}}"
+
+  secrets:verify:
+    desc: Verify all *.sops.* files are encrypted with AES256_GCM and scan workspace with gitleaks
+    cmds:
+      - |
+        for f in secrets/*.sops.*; do
+          if ! grep -q "ENC\[AES256_GCM," "$f" || ! grep -q "sops" "$f"; then
+            echo "ERROR: $f is NOT encrypted with SOPS!"
+            exit 1
+          fi
+        done
+      - gitleaks detect --source . --no-git --config .gitleaks.toml --verbose
+
+  testbench:
+    desc: Run hardware validation testbench using SOPS-encrypted config
+    cmds:
+      - sops exec-env {{.SOPS_ENV}} "go run ./cmd/amnis-testbench --config {{.SOPS_YAML}}"
+
+  install-tools:
+    desc: Install all required development tools locally
+    cmds:
+      - go install github.com/evilmartians/lefthook@latest
+      - go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+      - go install mvdan.cc/gofumpt@latest
+      - go install github.com/caarlos0/svu/v3@latest
+      - go install github.com/goreleaser/goreleaser/v2@latest
+      - lefthook install
+    status:
+      - which lefthook && which golangci-lint && which gofumpt
+
+  build:
+    desc: Build the binary locally (WSL)
+    cmds:
+      - go build -o bin/{{.BINARY_NAME}} ./cmd/amnis
+
+  web:check:
+    desc: Type-check Svelte 5 WebUI (svelte-check + TypeScript strict)
+    cmds:
+      - |
+        if command -v npm >/dev/null 2>&1; then
+          (cd web && npm ci --no-audit --no-fund && npm run check)
+        else
+          docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/web:/app" -w /app node:22-alpine \
+            sh -c "npm ci --no-audit --no-fund && npm run check"
+        fi
+
+  web:build:
+    desc: Build Svelte 5 WebUI bundle (<= 150 KB gzip) and sync into internal/platform/webui/dist
+    cmds:
+      - |
+        if command -v npm >/dev/null 2>&1; then
+          (cd web && npm ci --no-audit --no-fund && npm run check && npm run build)
+        else
+          docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/web:/app" -w /app node:22-alpine \
+            sh -c "npm ci --no-audit --no-fund && npm run check && npm run build"
+        fi
+      - find internal/platform/webui/dist -mindepth 1 ! -name '.gitkeep' -delete
+      - cp -r web/dist/. internal/platform/webui/dist/
+
+  docs:dev:
+    desc: Run VitePress documentation site in local dev mode (http://localhost:5173/amnis/)
+    cmds:
+      - mkdir -p docs/public && cp assets/logo-mark.svg docs/public/logo-mark.svg
+      - |
+        if command -v npm >/dev/null 2>&1; then
+          (cd docs && npm install --no-audit --no-fund && npm run dev)
+        else
+          docker run --rm -it -u "$(id -u):$(id -g)" -e HOME=/tmp -p 5173:5173 -v "$PWD/docs:/app" -w /app node:22-alpine \
+            sh -c "npm install --no-audit --no-fund && npm run dev"
+        fi
+
+  docs:build:
+    desc: Build static VitePress documentation site into docs/.vitepress/dist
+    cmds:
+      - mkdir -p docs/public && cp assets/logo-mark.svg docs/public/logo-mark.svg
+      - |
+        if command -v npm >/dev/null 2>&1; then
+          (cd docs && npm ci --no-audit --no-fund && npm run build)
+        else
+          docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/docs:/app" -w /app node:22-alpine \
+            sh -c "npm ci --no-audit --no-fund && npm run build"
+        fi
+
+  ci-image-build:
+    desc: Build the CI image locally
+    cmds:
+      - docker build -t amnis-ci-tester:latest -f build/docker/Dockerfile.tester .
+      - docker build -t amnis-ci-cross:latest -f build/docker/Dockerfile.cross .
+      - docker build -t amnis-mips-builder:latest -t amnis-ci-mips:latest -f build/docker/Dockerfile.mips .
+
+  lint:
+    desc: Run golangci-lint locally
+    cmds:
+      - golangci-lint run ./...
+
+  lists:lint:
+    desc: Validate lists/catalog.yaml and all embedded curated unlock/bypass lists
+    cmds:
+      - go test -v -count=1 -run TestCatalogLint ./internal/core/ulm/catalog/...
+
+  test:
+    desc: Run tests with race detector
+    cmds:
+      - go test -v -race -cover ./...
+
+  fmt:
+    desc: Format all go files using gofumpt
+    cmds:
+      - gofumpt -l -w .
+
+  clean:
+    desc: Clean build artifacts and temporary backups
+    cmds:
+      - rm -rf bin/
+      - rm -rf dist/
+      - find . -name "*.bak" -type f -delete
+      - rm -rf internal/platform/rci/backups/
+
+  check-all:
+    desc: Run all pre-commit checks manually
+    cmds:
+      - lefthook run pre-commit

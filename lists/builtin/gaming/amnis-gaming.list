@@ -1,0 +1,38 @@
+# =============================================================================
+# Amnis Built-in Curated Gaming Platforms List (Optional, Off by Default)
+# Note: Disabled by default to avoid routing large game downloads over VPN.
+# =============================================================================
+
+# --- PlayStation / PSN ---
+playstation.com
+playstation.net
+sonyentertainmentnetwork.com
+
+# --- Xbox Live ---
+xbox.com
+xboxlive.com
+
+# --- Nintendo ---
+nintendo.com
+nintendo.net
+
+# --- Supercell ---
+supercell.com
+supercellid.com
+brawlstarsgame.com
+clashofclans.com
+clashroyale.com
+
+# --- Riot Games, EA, Ubisoft, Epic & Battle.net ---
+riotgames.com
+riotcdn.net
+leagueoflegends.com
+playvalorant.com
+ea.com
+origin.com
+ubisoft.com
+ubi.com
+epicgames.com
+unrealengine.com
+blizzard.com
+battle.net

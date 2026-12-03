@@ -1,0 +1,75 @@
+# Amnis MIPSle Release Configuration (GoReleaser v2 OSS Standard)
+# Strictly following official documentation for MIPS softfloat and Supply Chain Security
+version: 2
+project_name: amnis
+
+# Global Environment for Deterministic MIPS Builds
+env:
+  - CGO_ENABLED=0
+  - GOMIPS=softfloat
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: amnis-mipsle
+    main: ./cmd/amnis
+    binary: amnis
+    goos:
+      - linux
+    goarch:
+      - mipsle
+    # Correct format for GoReleaser v2 (Array of strings)
+    gomips:
+      - softfloat
+    flags:
+      - -trimpath
+      - -tags=tailscale_go,netgo,osusergo
+    ldflags:
+      - -s -w 
+      - -X main.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.Date}}
+
+archives:
+  - id: amnis-archive
+    formats: ["tar.gz"]
+    # Recommended template for multi-target MIPS builds
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}_{{ .Mips }}"
+    files:
+      - amneziawg-go*
+
+# Software Bill of Materials (SBOM) using Syft
+# Standard OSS implementation: Generates SBOM for each archive
+sboms:
+  - id: default
+    artifacts: archive
+    documents:
+      - "{{ .ArtifactName }}.sbom.json"
+    args: ["scan", "$artifact", "--output", "spdx-json", "--file", "$document"]
+
+# Cryptographic Artifact Signing (Sigstore Keyless OIDC in GitHub Actions)
+signs:
+  - id: cosign-signing
+    artifacts: checksum
+    cmd: cosign
+    signature: "${artifact}.bundle"
+    args:
+      - "sign-blob"
+      - "--bundle=${signature}"
+      - "${artifact}"
+      - "--yes"
+
+checksum:
+  name_template: "checksums-mipsle.txt"
+
+# Disable changelog generation for MIPSle — the AMD64 run already wrote the
+# canonical release body. MIPSle only attaches its archives, SBOM and
+# signatures to the existing release.
+changelog:
+  disable: true
+
+# Release Protocol (Tailored for Gitea/GitHub Hybrid)
+release:
+  draft: false
+  prerelease: auto
+  mode: keep-existing

@@ -1,0 +1,57 @@
+# =============================================================================
+# Amnis Built-in Curated Developer & Cloud SaaS Tools
+# =============================================================================
+
+# --- Containers, Packages & Registries ---
+docker.com
+docker.io
+hub.docker.com
+ghcr.io
+gcr.io
+quay.io
+k8s.io
+pkg.go.dev
+proxy.golang.org
+sum.golang.org
+crates.io
+npmjs.com
+registry.npmjs.org
+pypi.org
+files.pythonhosted.org
+
+# --- IDEs, Collaboration & Design ---
+jetbrains.com
+notion.so
+notion.site
+figma.com
+canva.com
+miro.com
+linear.app
+postman.com
+getpostman.com
+atlassian.com
+atlassian.net
+jira.com
+trello.com
+bitbucket.org
+slack.com
+slack-edge.com
+
+# --- Cloud & Hosting Platforms ---
+vercel.com
+vercel.app
+netlify.com
+netlify.app
+render.com
+fly.io
+supabase.com
+supabase.co
+dash.cloudflare.com
+digitalocean.com
+hetzner.com
+oracle.com
+mongodb.com
+sentry.io
+datadoghq.com
+hashicorp.com
+terraform.io

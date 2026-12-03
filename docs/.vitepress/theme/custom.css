@@ -1,0 +1,47 @@
+/* Amnis Obsidian x Amnezia Amber x River Teal — VitePress Theme (WCAG AA+) */
+:root {
+  --vp-font-family-base: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --vp-font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --vp-c-bg: #f6f5f2;
+  --vp-c-bg-alt: #efece6;
+  --vp-c-bg-elv: #ffffff;
+  --vp-c-bg-soft: #efece6;
+  --vp-c-border: #dbd7ce;
+  --vp-c-divider: #e5e1d8;
+
+  --vp-c-brand-1: #b85a0a;
+  --vp-c-brand-2: #9a4705;
+  --vp-c-brand-3: #d97706;
+  --vp-c-brand-soft: rgba(184, 90, 10, 0.12);
+
+  --vp-button-brand-bg: #b85a0a;
+  --vp-button-brand-hover-bg: #9a4705;
+  --vp-button-brand-text: #ffffff;
+
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(120deg, #b85a0a 25%, #0f6d63 100%);
+  --vp-home-hero-image-background-image: radial-gradient(circle, rgba(184, 90, 10, 0.16) 0%, rgba(15, 109, 99, 0.1) 60%, transparent 100%);
+  --vp-home-hero-image-filter: blur(44px);
+}
+
+.dark {
+  --vp-c-bg: #0e0f12;
+  --vp-c-bg-alt: #13151a;
+  --vp-c-bg-elv: #16181d;
+  --vp-c-bg-soft: #16181d;
+  --vp-c-border: #2a2e38;
+  --vp-c-divider: #232730;
+
+  --vp-c-brand-1: #fbb26a;
+  --vp-c-brand-2: #f59e0b;
+  --vp-c-brand-3: #2dd4bf;
+  --vp-c-brand-soft: rgba(251, 178, 106, 0.15);
+
+  --vp-button-brand-bg: #fbb26a;
+  --vp-button-brand-hover-bg: #f59e0b;
+  --vp-button-brand-text: #12100e;
+
+  --vp-home-hero-name-background: linear-gradient(120deg, #fbb26a 25%, #2dd4bf 100%);
+  --vp-home-hero-image-background-image: radial-gradient(circle, rgba(251, 178, 106, 0.22) 0%, rgba(45, 212, 191, 0.14) 60%, transparent 100%);
+}

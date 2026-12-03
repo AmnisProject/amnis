@@ -1,0 +1,75 @@
+# Lefthook: The Iron Shield of Amnis Code Quality
+# Fast, parallel, and rigorous. Compliance with ADP Tier 1.
+
+pre-commit:
+  parallel: true
+  commands:
+    # --- SECTION 1: SECURITY ---
+    
+    # Prevent secret leakage (Staged files only)
+    gitleaks:
+      tags: security
+      run: gitleaks protect --staged --config .gitleaks.toml --verbose
+
+    # Enforce SOPS encryption on any staged *.sops.* secret files (excluding root .sops.yaml config)
+    sops-check:
+      tags: security
+      glob: "*.sops.*"
+      exclude: "^\\.sops\\.yaml$"
+      run: |
+        for f in {staged_files}; do
+          [ "$f" = ".sops.yaml" ] && continue
+          if ! grep -q "ENC\[AES256_GCM," "$f" || ! grep -q "sops" "$f"; then
+            echo "FATAL: $f is staged without SOPS AES256_GCM encryption!"
+            exit 1
+          fi
+        done
+
+    # Scan for known vulnerabilities in dependencies and Go runtime
+    vulncheck:
+      tags: security
+      run: govulncheck ./...
+
+    # --- SECTION 2: QUALITY & TESTING ---
+
+    # Full local linting (matches CI golangci-lint ruleset)
+    lint:
+      tags: quality
+      glob: "*.go"
+      run: golangci-lint run --fix ./...
+
+    # Run unit tests with race detector to match CI quality gate
+    test:
+      tags: quality
+      glob: "*.go"
+      run: go test -race -timeout 60s ./...
+
+    # --- SECTION 3: STYLE & FORMATTING ---
+
+    # Ensure strict Go style (forced formatting)
+    gofumpt:
+      tags: style
+      glob: "*.go"
+      run: gofumpt -l -w {staged_files} && git add {staged_files}
+
+    # --- SECTION 4: CONFIGURATION ---
+
+    # Validate ALL GoReleaser configurations (Triple-Track support)
+    goreleaser-check:
+      tags: config
+      glob: ".goreleaser.*.yaml"
+      run: |
+        for f in {staged_files}; do
+          goreleaser check -f "$f"
+        done
+
+    # --- SECTION 5: DEPENDENCIES ---
+
+    # Keep go.mod and go.sum synchronized
+    go-mod:
+      tags: deps
+      glob: "go.mod"
+      run: |
+        go mod tidy
+        git add go.mod
+        if [ -f go.sum ]; then git add go.sum; fi

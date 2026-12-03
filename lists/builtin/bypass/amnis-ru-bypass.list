@@ -1,0 +1,61 @@
+# =============================================================================
+# Amnis Built-in Curated RU Direct Bypass List (route_id = 0)
+# Guarantees domestic banks, government portals, telecoms & marketplaces stay
+# on direct WAN even when broad community unlock lists are enabled.
+# =============================================================================
+
+# --- Government & Public Services ---
+gosuslugi.ru
+esia.gosuslugi.ru
+nalog.gov.ru
+nalog.ru
+mos.ru
+pochta.ru
+rzd.ru
+aeroflot.ru
+cbr.ru
+
+# --- Banking & Payments ---
+sberbank.ru
+online.sberbank.ru
+sber.ru
+tbank.ru
+tinkoff.ru
+alfabank.ru
+vtb.ru
+gazprombank.ru
+raiffeisen.ru
+sovcombank.ru
+psbank.ru
+open.ru
+yoomoney.ru
+nspk.ru
+mirconnect.ru
+
+# --- Marketplaces, Classifieds & Delivery ---
+ozon.ru
+wildberries.ru
+wbstatic.net
+avito.ru
+cdek.ru
+dns-shop.ru
+mvideo.ru
+citilink.ru
+lamoda.ru
+
+# --- Domestic Ecosystems, Media & Navigation ---
+ya.ru
+yandex.ru
+kinopoisk.ru
+vk.com
+vk.ru
+vkvideo.ru
+ok.ru
+mail.ru
+2gis.ru
+rutube.ru
+mts.ru
+megafon.ru
+beeline.ru
+rt.ru
+t2.ru

@@ -1,0 +1,6 @@
+{
+  "bridge": "br0",
+  "vpn_profile": "awg-example.conf",
+  "ulm_providers": [],
+  "disable_ipv6": true
+}

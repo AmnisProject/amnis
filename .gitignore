@@ -1,0 +1,53 @@
+# Binaries & build artifacts
+bin/
+*.exe
+*.test
+/amnis
+/amneziawg-go
+amnis-core
+/dist/
+web/node_modules/
+web/dist/
+docs/node_modules/
+docs/.vitepress/dist/
+docs/.vitepress/cache/
+internal/platform/webui/dist/*
+!internal/platform/webui/dist/.gitkeep
+.cache/
+runs/
+
+# Backups (IRONCLAD Protocol)
+*.bak
+backups/
+
+# Secrets (SOPS + age enforcement: NEVER commit plaintext secrets or age private keys)
+.env
+*.env
+!*.sops.env
+!*.example.env
+*.age
+*age-key*
+secrets/*
+!secrets/*.sops.*
+!secrets/*.example.*
+!secrets/README.md
+
+# Local AI session scratchpads (kept locally on disk, untracked in public OSS repo)
+docs/session_state.md
+docs/session_log.md
+
+# OS specific
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Go
+vendor/
+coverage.out
+.amnis-ci/
+
+# Local input scratchpad
+input/

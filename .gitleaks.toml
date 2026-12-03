@@ -1,0 +1,62 @@
+title = "Amnis Gitleaks Config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Allow SOPS-encrypted files and gitignored input/ scratchpad"
+paths = [
+    '''secrets/.*\.sops\..*''',
+    '''input/.*'''
+]
+regexes = [
+    '''ENC\[AES256_GCM,data:[^\]]+\]'''
+]
+
+[[allowlists]]
+description = "Allow synthetic test keys (prefixed with 'test' -> dGVzd) ONLY in test fixtures and unit tests"
+condition = "AND"
+paths = [
+    '''pkg/parsers/testdata/.*''',
+    '''.*_test\.go$'''
+]
+regexes = [
+    '''dGVzd[a-zA-Z0-9+/=]+'''
+]
+
+[[rules]]
+description = "Keenetic RCI Token"
+id = "keenetic-rci-token"
+regex = '''(?i)rci_token[:=]\s*['"]?([a-f0-9]{32,64})['"]?'''
+keywords = ["rci_token", "rci"]
+
+[[rules]]
+description = "AmneziaWG / WireGuard Base64 Key"
+id = "awg-base64-key"
+regex = '''(?i)(?:PrivateKey|PresharedKey|HeaderProtectionKey|client_priv_key|psk_key)["']?\s*[:=]\s*["']?([a-zA-Z0-9+/]{43}=)["']?'''
+secretGroup = 1
+keywords = ["privatekey", "presharedkey", "headerprotectionkey", "client_priv_key", "psk_key"]
+
+[[rules]]
+description = "AmneziaWG UAPI Hex Key"
+id = "awg-uapi-hex-key"
+regex = '''(?i)(?:private_key|preshared_key|header_protection_key)\s*=\s*([a-f0-9]{64})'''
+secretGroup = 1
+keywords = ["private_key", "preshared_key", "header_protection_key"]
+
+[[rules]]
+description = "AmneziaVPN Embedded Link"
+id = "amnezia-vpn-uri"
+regex = '''vpn://[A-Za-z0-9_-]{80,}'''
+keywords = ["vpn://"]
+[rules.allowlist]
+paths = [
+    '''pkg/parsers/testdata/.*''',
+    '''.*_test\.go$'''
+]
+
+[[rules]]
+description = "Generic Private Key"
+id = "generic-private-key"
+regex = '''(?i)-----BEGIN [A-Z ]+ PRIVATE KEY-----'''
+keywords = ["private", "key"]

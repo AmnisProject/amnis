@@ -1,0 +1,81 @@
+# Amnis CI: Quality Gate Image (Linting, Race Testing, Security, Vulnerability Scanning)
+
+FROM debian:bookworm-slim AS builder
+
+ARG GO_VERSION=1.27.4
+ARG LINT_VERSION=2.15.0
+ARG GITLEAKS_VERSION=8.30.1
+ARG SVU_VERSION=3.4.4
+ARG SYFT_VERSION=1.56.0
+ARG COSIGN_VERSION=2.4.3
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    git \
+    ca-certificates \
+    xz-utils \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+# 1. Install Go 1.27.4 (AMD64)
+RUN curl --retry 5 -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" | tar -C /usr/local -xz
+ENV PATH="/usr/local/go/bin:${PATH}"
+
+# 2. Install golangci-lint v2
+RUN curl --retry 5 -fsSL "https://github.com/golangci/golangci-lint/releases/download/v${LINT_VERSION}/golangci-lint-${LINT_VERSION}-linux-amd64.tar.gz" | \
+    tar -C /usr/local/bin --strip-components=1 -xz "golangci-lint-${LINT_VERSION}-linux-amd64/golangci-lint"
+
+# 3. Install gitleaks
+RUN curl --retry 5 -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar -C /usr/local/bin -xz gitleaks
+
+# 4. Install svu
+RUN curl --retry 5 -fsSL "https://github.com/caarlos0/svu/releases/download/v${SVU_VERSION}/svu_${SVU_VERSION}_linux_amd64.tar.gz" | tar -C /usr/local/bin -xz svu
+
+# 5. Install syft
+RUN curl --retry 5 -fsSL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/local/bin "v${SYFT_VERSION}"
+
+# 6. Install cosign
+RUN curl --retry 5 -fsSL "https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}/cosign-linux-amd64" -o /usr/local/bin/cosign && \
+    chmod +x /usr/local/bin/cosign
+
+# 7. Install govulncheck & gofumpt via Go
+RUN go install golang.org/x/vuln/cmd/govulncheck@latest && \
+    go install mvdan.cc/gofumpt@latest && \
+    cp /root/go/bin/govulncheck /usr/local/bin/ && \
+    cp /root/go/bin/gofumpt /usr/local/bin/
+
+# 8. Pre-cache Go modules once
+WORKDIR /cache
+COPY go.mod go.sum* ./
+RUN go mod download
+
+# Final Stage: Lean CI Image
+FROM debian:bookworm-slim
+
+COPY --from=builder /usr/local/go /usr/local/go
+COPY --from=builder /usr/local/bin /usr/local/bin
+COPY --from=builder /root/go/pkg/mod /root/go/pkg/mod
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git \
+    ca-certificates \
+    ssh \
+    build-essential \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV PATH="/usr/local/go/bin:${PATH}"
+ENV CGO_ENABLED=1
+
+WORKDIR /workspace
+
+RUN go version && \
+    golangci-lint --version && \
+    gitleaks version && \
+    svu --version && \
+    syft --version && \
+    cosign version && \
+    govulncheck -help && \
+    gofumpt --version
+
+CMD ["bash"]

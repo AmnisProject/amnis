@@ -1,0 +1,108 @@
+# =============================================================================
+# Amnis Built-in Curated AI Platforms, Coding Agents & Required Dependencies
+# Deployed to /opt/etc/amnis/ai_domains.list (supplements ITDog & Antifilter).
+# =============================================================================
+
+# --- Google Antigravity / Cloud Code / Vertex AI / Firebase Studio / IDX ---
+aicode.googleapis.com
+cloudcode-pa.googleapis.com
+daily-cloudcode-pa.googleapis.com
+autopush-cloudcode-pa.googleapis.com
+cloudaicompanion.googleapis.com
+aiplatform.googleapis.com
+ai.dev
+idx.google.com
+studio.firebase.google.com
+opal.withgoogle.com
+oauth2.googleapis.com
+edgedl.me.gvt1.com
+
+# --- OpenAI / Azure OpenAI ---
+openai.azure.com
+
+# --- Anthropic / Claude / Claude Code ---
+clau.de
+claudeusercontent.com
+stytch.com
+
+# --- AI IDEs & Coding Agents (Cursor, Windsurf, Devin, Copilot, JetBrains AI, v0, Replit, Lovable, Bolt, Cline, Sourcegraph, Amp) ---
+cursor.com
+anysphere.co
+anysphere.inc
+codeiumdata.com
+exafunction.com
+devin.ai
+cognition.ai
+githubcopilot.com
+copilot-proxy.githubusercontent.com
+copilot-telemetry.githubusercontent.com
+origin-tracker.githubusercontent.com
+jetbrains.ai
+grazie.ai
+replit.com
+v0.dev
+v0.app
+ai-gateway.vercel.sh
+sdk.vercel.ai
+lovable.dev
+bolt.new
+stackblitz.com
+cline.bot
+sourcegraph.com
+cody.dev
+tabnine.com
+factory.ai
+ampcode.com
+
+# --- Inference, Search & Model Hubs (Perplexity, Mistral, Together, Fireworks, Replicate, Cohere, Cerebras, SambaNova, DeepSeek, HuggingFace, LMArena, Poe) ---
+perplexity.ai
+pplx.ai
+perplexity.com
+mistral.ai
+together.ai
+together.xyz
+fireworks.ai
+replicate.com
+replicate.delivery
+cohere.com
+cohere.ai
+cerebras.ai
+sambanova.ai
+deepseek.com
+huggingface.co
+hf.co
+lmarena.ai
+lmsys.org
+poe.com
+
+# --- Generative Media AI (Image, Video, Audio) ---
+midjourney.com
+suno.com
+suno.ai
+udio.com
+runwayml.com
+ideogram.ai
+luma.ai
+lumalabs.ai
+klingai.com
+heygen.com
+civitai.com
+blackforestlabs.ai
+bfl.ai
+magnific.ai
+krea.ai
+pika.art
+character.ai
+gamma.app
+
+# --- AI Auth, Captcha, Feature Flags, IDE Extension Registries & Updaters ---
+auth0.com
+workos.com
+clerk.com
+clerk.accounts.dev
+challenges.cloudflare.com
+featuregates.org
+statsigapi.net
+statsig.com
+open-vsx.org
+download.todesktop.com

@@ -1,0 +1,153 @@
+package api
+
+import (
+	"context"
+	"net/http"
+	"os"
+	"runtime"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/AmnisProject/amnis/internal/platform/keenetic"
+)
+
+const (
+	defaultSystemLogPath = "/opt/var/log/amnis.log"
+	maxLogTailReadBytes  = 256 * 1024
+)
+
+func (s *Server) handleSystemInfo(w http.ResponseWriter, r *http.Request) {
+	caps := s.detectVPNCapabilities(r.Context())
+	model := ""
+	if s.deps.RCI != nil {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		if ver, err := s.deps.RCI.GetVersion(ctx); err == nil && ver != nil {
+			model = strings.TrimSpace(ver.Model)
+			if model == "" {
+				model = strings.TrimSpace(ver.Device)
+			}
+		}
+		cancel()
+	}
+
+	segment := ""
+	webuiPort := 9780
+	webuiBind := ""
+	disableIPv6 := true
+	forceDoH := false
+	if s.deps.ConfigMgr != nil {
+		if cfg := s.deps.ConfigMgr.Get(); cfg != nil {
+			segment = cfg.Network.AnchorInterface
+			disableIPv6 = cfg.Network.DisableIPv6
+			forceDoH = cfg.DNS.ForceDoH
+			webuiPort = cfg.WebUI.EffectivePort()
+			webuiBind = cfg.WebUI.BindInterface
+			if webuiBind == "" {
+				webuiBind = segment
+			}
+		}
+	}
+	lanAddr, _ := ResolveLANBindAddr(webuiBind, webuiPort)
+
+	xtBackend := ""
+	if s.deps.DevTracker != nil {
+		xtBackend = s.deps.DevTracker.Snapshot().Backend
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"version":             s.deps.Version,
+		"model":               model,
+		"arch":                runtime.GOARCH,
+		"os_release":          caps.OSRelease,
+		"awg_mode":            caps.AWGMode,
+		"native_supported":    caps.NativeSupported,
+		"userspace_available": caps.UserspaceAvailable,
+		"segment":             keenetic.NormalizeBridgeName(segment),
+		"webui_addr":          lanAddr,
+		"xt_mac_backend":      xtBackend,
+		"disable_ipv6":        disableIPv6,
+		"force_doh":           forceDoH,
+		"pid":                 os.Getpid(),
+	})
+}
+
+func (s *Server) handleSystemLogs(w http.ResponseWriter, r *http.Request) {
+	limit := 120
+	if raw := strings.TrimSpace(r.URL.Query().Get("lines")); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
+			limit = min(n, 400)
+		}
+	}
+	levelFilter := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("level")))
+	if levelFilter == "" {
+		levelFilter = "all"
+	}
+
+	lines, err := readLogTail(defaultSystemLogPath, limit, levelFilter)
+	if err != nil {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"path":  defaultSystemLogPath,
+			"lines": []string{},
+			"note":  err.Error(),
+		})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"path":  defaultSystemLogPath,
+		"lines": lines,
+	})
+}
+
+func readLogTail(path string, limit int, levelFilter string) ([]string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+
+	st, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	size := st.Size()
+	offset := int64(0)
+	if size > maxLogTailReadBytes {
+		offset = size - maxLogTailReadBytes
+	}
+	if offset > 0 {
+		if _, err := f.Seek(offset, 0); err != nil {
+			return nil, err
+		}
+	}
+	buf := make([]byte, size-offset)
+	n, _ := f.Read(buf)
+	rawLines := strings.Split(string(buf[:n]), "\n")
+	if offset > 0 && len(rawLines) > 0 {
+		// Drop partial leading line after seeking into the middle of the file.
+		rawLines = rawLines[1:]
+	}
+
+	filtered := make([]string, 0, min(limit, len(rawLines)))
+	for _, line := range rawLines {
+		t := strings.TrimSpace(line)
+		if t == "" {
+			continue
+		}
+		switch levelFilter {
+		case "error":
+			if !strings.Contains(t, "level=ERROR") {
+				continue
+			}
+		case "warn":
+			if !strings.Contains(t, "level=WARN") && !strings.Contains(t, "level=ERROR") {
+				continue
+			}
+		}
+		filtered = append(filtered, t)
+	}
+	if len(filtered) > limit {
+		filtered = filtered[len(filtered)-limit:]
+	}
+	return filtered, nil
+}

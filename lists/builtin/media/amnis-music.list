@@ -1,0 +1,23 @@
+# =============================================================================
+# Amnis Built-in Curated Music Streaming List
+# =============================================================================
+
+# --- Spotify ---
+spotify.com
+scdn.co
+spotifycdn.com
+spoti.fi
+pscdn.co
+
+# --- SoundCloud ---
+soundcloud.com
+sndcdn.com
+
+# --- Tidal, Deezer, Bandcamp & Last.fm ---
+tidal.com
+deezer.com
+dzcdn.net
+bandcamp.com
+bcbits.com
+last.fm
+lastfm.freetls.fastly.net

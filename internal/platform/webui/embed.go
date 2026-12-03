@@ -1,0 +1,95 @@
+// Package webui serves the embedded Svelte 5 SPA assets with pre-compressed gzip support
+// and SPA history fallback. Zero assets are read or served when webui.enabled is false.
+package webui
+
+import (
+	"embed"
+	"io/fs"
+	"mime"
+	"net/http"
+	"path"
+	"strings"
+)
+
+//go:embed all:dist
+var embeddedFS embed.FS
+
+const fallbackIndexHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Amnis WebUI</title></head><body>Amnis Control API is running. Run <code>task web:build</code> to bundle the Svelte 5 UI.</body></html>`
+
+// Handler returns an HTTP handler serving embedded static files with gzip negotiation and SPA fallback.
+func Handler() http.Handler {
+	sub, err := fs.Sub(embeddedFS, "dist")
+	if err != nil {
+		return http.NotFoundHandler()
+	}
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+
+		clean := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
+		if clean == "" || clean == "." {
+			clean = "index.html"
+		}
+
+		if serveAsset(w, r, sub, clean) {
+			return
+		}
+		// SPA client-side route fallback (never hijack /api/ paths).
+		if !strings.HasPrefix(clean, "api/") {
+			if serveAsset(w, r, sub, "index.html") {
+				return
+			}
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set("Cache-Control", "no-cache")
+			w.WriteHeader(http.StatusOK)
+			if r.Method != http.MethodHead {
+				_, _ = w.Write([]byte(fallbackIndexHTML))
+			}
+			return
+		}
+		http.NotFound(w, r)
+	})
+}
+
+func serveAsset(w http.ResponseWriter, r *http.Request, fsys fs.FS, name string) bool {
+	if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		if gzData, err := fs.ReadFile(fsys, name+".gz"); err == nil {
+			setAssetHeaders(w, name, true)
+			w.WriteHeader(http.StatusOK)
+			if r.Method != http.MethodHead {
+				_, _ = w.Write(gzData)
+			}
+			return true
+		}
+	}
+	data, err := fs.ReadFile(fsys, name)
+	if err != nil {
+		return false
+	}
+	setAssetHeaders(w, name, false)
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(data)
+	}
+	return true
+}
+
+func setAssetHeaders(w http.ResponseWriter, name string, gzipped bool) {
+	if ctype := mime.TypeByExtension(path.Ext(name)); ctype != "" {
+		w.Header().Set("Content-Type", ctype)
+	} else {
+		w.Header().Set("Content-Type", "application/octet-stream")
+	}
+	if gzipped {
+		w.Header().Set("Content-Encoding", "gzip")
+		w.Header().Add("Vary", "Accept-Encoding")
+	}
+	if strings.HasPrefix(name, "assets/") {
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else {
+		w.Header().Set("Cache-Control", "no-cache")
+	}
+}

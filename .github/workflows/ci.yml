@@ -1,0 +1,99 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web-build:
+    name: WebUI (Svelte 5)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Typecheck & build WebUI
+        working-directory: web
+        run: |
+          npm ci --no-audit --no-fund
+          npm run check
+          npm run build
+      - name: Verify gzip bundle budget (<= 150 KB)
+        run: |
+          TOTAL_GZ=$(find web/dist -type f ! -name '*.gz' -exec sh -c 'gzip -9 -c "$1" | wc -c' _ {} \; | awk '{s+=$1} END {print s+0}')
+          echo "WebUI total gzip size: ${TOTAL_GZ} bytes"
+          test "${TOTAL_GZ}" -le 153600
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webui-dist
+          path: web/dist/
+          retention-days: 1
+
+  docs-build:
+    name: Docs (VitePress)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+      - name: Build VitePress documentation
+        run: |
+          mkdir -p docs/public
+          cp assets/logo-mark.svg docs/public/logo-mark.svg
+          cd docs
+          npm ci --no-audit --no-fund
+          npm run build
+
+  lint-and-test:
+    name: Go Lint, Race Tests & Security
+    needs: [web-build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: webui-dist
+          path: internal/platform/webui/dist
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Run golangci-lint v2
+        uses: golangci/golangci-lint-action@v7
+        with:
+          version: v2.15.0
+      - name: Validate ULM 2.0 catalog
+        run: go test -v -count=1 -run TestCatalogLint ./internal/core/ulm/catalog/...
+      - name: Run unit, race & AST meta tests
+        env:
+          AMNIS_STRICT_KEYS: "1"
+        run: go test -race -count=1 ./...
+      - name: Run govulncheck
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          govulncheck ./...
+      - name: Run Gitleaks secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Cross-compile sanity check (amd64 / arm64 / mipsle softfloat)
+        run: |
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /dev/null ./cmd/amnis
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o /dev/null ./cmd/amnis
+          CGO_ENABLED=0 GOOS=linux GOARCH=mipsle GOMIPS=softfloat go build -o /dev/null ./cmd/amnis
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /dev/null ./cmd/amnis-feedgen

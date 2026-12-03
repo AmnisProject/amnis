@@ -1,0 +1,45 @@
+name: Hardware Compatibility Report
+description: Share verified metrics for a Keenetic / Netcraze model to expand our compatibility matrix
+title: "[Hardware]: "
+labels: ["hardware-matrix"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Help us expand the verified Keenetic compatibility table in `README.md` and `docs/research/hardware-profiles.md`!
+
+  - type: input
+    id: model
+    attributes:
+      label: Router Model & SoC
+      placeholder: "e.g. Keenetic Hopper KN-3811 (MT7981B, ARM64)"
+    validations:
+      required: true
+
+  - type: input
+    id: firmware
+    attributes:
+      label: KeeneticOS Version & Entware Arch
+      placeholder: "e.g. KeeneticOS 5.1.10, Entware aarch64-3.10"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: status
+    attributes:
+      label: Validation Result
+      options:
+        - "PASS — Full operation (amnis doctor 5/5)"
+        - "PARTIAL — Works with caveats (describe below)"
+        - "FAIL — Does not run on this model"
+    validations:
+      required: true
+
+  - type: textarea
+    id: metrics
+    attributes:
+      label: Observed Metrics (`amnis probe`, `amnis status`, `amnis doctor`)
+      description: Include tunnel mode (`nwg0`/`awg0`), `VmRSS`, `xt_mac` vs IPSet fallback, and approximate VPN throughput.
+      render: shell
+    validations:
+      required: true

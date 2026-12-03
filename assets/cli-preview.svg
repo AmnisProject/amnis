@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 460" width="1080" height="460" role="img" aria-label="Amnis CLI Preview: amnis status, amnis doctor, and amnis probe --trace">
+  <defs>
+    <linearGradient id="term-bg" x1="0" y1="0" x2="1080" y2="460" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0e0f12"/>
+      <stop offset="100%" stop-color="#14161c"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Window Shell -->
+  <rect x="1" y="1" width="1078" height="458" rx="14" fill="url(#term-bg)" stroke="#2a2e38" stroke-width="2"/>
+  <rect x="2" y="2" width="1076" height="36" rx="13" fill="#16181d"/>
+  <line x1="2" y1="38" x2="1078" y2="38" stroke="#2a2e38" stroke-width="1"/>
+  <circle cx="22" cy="20" r="5.5" fill="#f87171"/>
+  <circle cx="40" cy="20" r="5.5" fill="#fbb26a"/>
+  <circle cx="58" cy="20" r="5.5" fill="#34d399"/>
+  <text x="540" y="24" text-anchor="middle" fill="#9ba1ae" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12">ssh root@192.168.1.1 -p 222 — Amnis CLI (Native ANSI · 80-col safe)</text>
+
+  <!-- Vertical Split -->
+  <line x1="540" y1="38" x2="540" y2="458" stroke="#2a2e38" stroke-width="1"/>
+
+  <!-- LEFT PANE: Authentic amnis status -->
+  <g transform="translate(22, 64)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12">
+    <text x="0" y="0"><tspan fill="#9ba1ae">root@Ultra:~# </tspan><tspan fill="#eaecef" font-weight="600">amnis status</tspan></text>
+
+    <rect x="0" y="12" width="496" height="32" rx="6" fill="#16181d" stroke="#2a2e38" stroke-width="1"/>
+    <text x="12" y="32"><tspan fill="#fbb26a" font-weight="700">AMNIS SENTINEL STATUS</tspan><tspan fill="#9ba1ae"> · Keenetic AWG 3.1+ Core</tspan></text>
+
+    <text x="0" y="66"><tspan fill="#fbb26a" font-weight="700">── SYSTEM &amp; DAEMON </tspan><tspan fill="#525763">────────────────────────────</tspan></text>
+    <text x="8" y="88"><tspan fill="#9ba1ae">Daemon State:     </tspan><tspan fill="#34d399" font-weight="600">✔ RUNNING (PID 1482)</tspan></text>
+    <text x="8" y="108"><tspan fill="#9ba1ae">Router Hardware:  </tspan><tspan fill="#eaecef" font-weight="600">Ultra (KN-1811)</tspan><tspan fill="#9ba1ae"> · </tspan><tspan fill="#2dd4bf">arm64</tspan></text>
+    <text x="8" y="128"><tspan fill="#9ba1ae">System Telemetry: </tspan><tspan fill="#9ba1ae">VmRSS: </tspan><tspan fill="#2dd4bf" font-weight="600">18.0 MB</tspan><tspan fill="#9ba1ae"> · Load: </tspan><tspan fill="#eaecef">0.12 0.08 0.05</tspan></text>
+    <text x="8" y="148"><tspan fill="#9ba1ae">WebUI Panel:      </tspan><tspan fill="#9ba1ae">DISABLED (0 RAM · amnis webui enable)</tspan></text>
+
+    <text x="0" y="176"><tspan fill="#fbb26a" font-weight="700">── AMNEZIAWG 3.1+ TUNNEL </tspan><tspan fill="#525763">──────────────────────</tspan></text>
+    <text x="8" y="198"><tspan fill="#9ba1ae">Active Profile:   </tspan><tspan fill="#eaecef" font-weight="600">edge-awg.conf</tspan><tspan fill="#9ba1ae"> (nwg0, table 100)</tspan></text>
+    <text x="8" y="218"><tspan fill="#9ba1ae">Tunnel Interface: </tspan><tspan fill="#34d399" font-weight="600">✔ UP (nwg0 · 10.8.1.2/32)</tspan></text>
+    <text x="8" y="238"><tspan fill="#9ba1ae">Tunnel Traffic:   </tspan><tspan fill="#34d399">↓ RX: </tspan><tspan fill="#eaecef" font-weight="600">207.3 GB</tspan><tspan fill="#fbb26a">   ↑ TX: </tspan><tspan fill="#eaecef" font-weight="600">18.4 GB</tspan></text>
+
+    <text x="0" y="266"><tspan fill="#fbb26a" font-weight="700">── POLICY ROUTING &amp; DATA PLANE </tspan><tspan fill="#525763">────────────────</tspan></text>
+    <text x="8" y="288"><tspan fill="#9ba1ae">Protected Segment:</tspan><tspan fill="#eaecef" font-weight="600"> br0</tspan><tspan fill="#9ba1ae"> (Main Home LAN)</tspan></text>
+    <text x="8" y="308"><tspan fill="#9ba1ae">PBR Table 100:    </tspan><tspan fill="#34d399" font-weight="600">✔ default dev nwg0 scope link</tspan></text>
+    <text x="8" y="328"><tspan fill="#9ba1ae">IPSet amnis_unlock:</tspan><tspan fill="#34d399" font-weight="600"> 1428</tspan><tspan fill="#9ba1ae"> entries</tspan></text>
+    <text x="8" y="348"><tspan fill="#9ba1ae">ULM Routing Lists:</tspan><tspan fill="#eaecef"> 10 active</tspan><tspan fill="#9ba1ae"> (AI, YouTube, Telegram, RU Bypass…)</tspan></text>
+    <text x="8" y="372"><tspan fill="#9ba1ae">DNS Listener:     </tspan><tspan fill="#eaecef" font-weight="600">standalone</tspan><tspan fill="#9ba1ae"> (127.0.0.1:9753 UDP+TCP)</tspan></text>
+  </g>
+
+  <!-- RIGHT PANE: Authentic amnis doctor + amnis probe --trace -->
+  <g transform="translate(562, 64)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12">
+    <text x="0" y="0"><tspan fill="#9ba1ae">root@Ultra:~# </tspan><tspan fill="#eaecef" font-weight="600">amnis doctor</tspan></text>
+
+    <rect x="0" y="12" width="496" height="32" rx="6" fill="#16181d" stroke="#2a2e38" stroke-width="1"/>
+    <text x="12" y="32"><tspan fill="#fbb26a" font-weight="700">AMNIS DOCTOR</tspan><tspan fill="#9ba1ae"> · 5-Stage Live Self-Test</tspan></text>
+
+    <text x="4" y="66"><tspan fill="#9ba1ae">[1/5] Daemon Process:      </tspan><tspan fill="#34d399">✔ RUNNING (PID 1482)</tspan></text>
+    <text x="4" y="86"><tspan fill="#9ba1ae">[2/5] AmneziaWG 3.1+ Link: </tspan><tspan fill="#34d399">✔ UP (nwg0, MTU 1340)</tspan></text>
+    <text x="4" y="106"><tspan fill="#9ba1ae">[3/5] PBR &amp; Netfilter:     </tspan><tspan fill="#34d399">✔ AMNIS_MANGLE + Table 100</tspan></text>
+    <text x="4" y="126"><tspan fill="#9ba1ae">[4/5] DNS Proxy (:9753):   </tspan><tspan fill="#34d399">✔ 2 IPv4 A record(s), AAAA=0</tspan></text>
+    <text x="4" y="146"><tspan fill="#9ba1ae">[5/5] Tunnel Egress Trace: </tspan><tspan fill="#34d399">✔ 203.0.113.10 (NL)</tspan></text>
+    <text x="4" y="172"><tspan fill="#34d399" font-weight="600">✔ All core Amnis subsystems are healthy.</tspan></text>
+
+    <line x1="0" y1="190" x2="496" y2="190" stroke="#2a2e38" stroke-width="1"/>
+
+    <text x="0" y="214"><tspan fill="#9ba1ae">root@Ultra:~# </tspan><tspan fill="#eaecef" font-weight="600">amnis probe --trace chatgpt.com</tspan></text>
+
+    <rect x="0" y="226" width="496" height="32" rx="6" fill="#16181d" stroke="#2a2e38" stroke-width="1"/>
+    <text x="12" y="246"><tspan fill="#fbb26a" font-weight="700">AMNIS DOMAIN TRACE</tspan><tspan fill="#9ba1ae"> · chatgpt.com</tspan></text>
+
+    <text x="8" y="278"><tspan fill="#9ba1ae">ULM Verdict:   </tspan><tspan fill="#34d399" font-weight="600">✔ TUNNEL (route_id=1)</tspan></text>
+    <text x="8" y="298"><tspan fill="#9ba1ae">Target IPSet:  </tspan><tspan fill="#2dd4bf" font-weight="600">amnis_unlock</tspan></text>
+    <text x="8" y="318"><tspan fill="#9ba1ae">DNS Proxy:     </tspan><tspan fill="#eaecef">127.0.0.1:9753 </tspan><tspan fill="#9ba1ae">(14ms)</tspan></text>
+    <text x="8" y="338"><tspan fill="#9ba1ae">Resolved A:    </tspan><tspan fill="#eaecef" font-weight="600">104.18.32.47, 172.64.155.209</tspan></text>
+    <text x="8" y="358"><tspan fill="#9ba1ae">Resolved AAAA: </tspan><tspan fill="#eaecef">0</tspan></text>
+    <text x="8" y="378"><tspan fill="#9ba1ae">IPSet Hits:    </tspan><tspan fill="#34d399" font-weight="600">✔ 2 / 2 (104.18.32.47, 172.64.155.209)</tspan></text>
+  </g>
+</svg>

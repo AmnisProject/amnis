@@ -1,0 +1,164 @@
+package vpn
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/AmnisProject/amnis/internal/platform/rci"
+	"github.com/AmnisProject/amnis/internal/platform/rci/flex"
+	"github.com/AmnisProject/amnis/pkg/parsers"
+)
+
+// mapToRCIConfig transforms an AmneziaWG 3.1+ TransportConfig into native Keenetic RCI models.
+func (p *NativeProvisioner) mapToRCIConfig(name string, cfg *parsers.TransportConfig) rci.InterfaceConfig {
+	mtu := DefaultMTU
+	if cfg.MTU > 0 {
+		mtu = strconv.Itoa(cfg.MTU)
+	}
+
+	rciCfg := rci.InterfaceConfig{
+		Name:        name,
+		Description: AmnisVPNDescription,
+		Up:          true,
+		IP: &rci.InterfaceIPConf{
+			Global: &rci.InterfaceGlobalConf{Auto: true},
+			MTU:    mtu,
+			TCP: &rci.InterfaceTCPConf{
+				AdjustMSS: &rci.InterfaceMSSConf{PMTU: true},
+			},
+		},
+	}
+
+	clientAddr := ""
+	if len(cfg.Address) > 0 {
+		clientAddr = cfg.Address[0]
+	} else if addr, ok := cfg.Auth["Address"]; ok {
+		clientAddr = addr
+	}
+	if clientAddr != "" {
+		parts := strings.Split(clientAddr, "/")
+		rciCfg.IP.Address = []rci.InterfaceAddrEntry{
+			{Address: parts[0], Mask: "255.255.255.255"},
+		}
+	}
+
+	if cfg.Protocol == parsers.ProtoAWG {
+		wg := &rci.WGConfig{
+			Peer: []rci.WGPeerConfig{
+				{
+					Key:      cfg.Auth["PublicKey"],
+					Endpoint: &rci.WGEndpoint{Address: cfg.Endpoint},
+					AllowIPs: []rci.WGAllowIPConf{{Address: "0.0.0.0", Mask: "0.0.0.0"}},
+				},
+			},
+		}
+
+		if privKey := cfg.Auth["PrivateKey"]; privKey != "" {
+			wg.PrivateKey = privKey
+		}
+		if psk := cfg.Auth["PresharedKey"]; psk != "" {
+			wg.Peer[0].PresharedKey = psk
+		}
+		keepalive := cfg.PersistentKeepalive
+		if keepalive <= 0 {
+			keepalive = defaultKeepaliveSec
+		}
+		wg.Peer[0].KeepaliveInterval = &rci.WGKeepalive{Interval: keepalive}
+
+		wg.ASC = p.mapObfuscation(cfg)
+		rciCfg.Wireguard = wg
+	}
+	return rciCfg
+}
+
+// mapObfuscation maps AmneziaWG 3.1+ Mode A parameters into the Keenetic RCI ASC structure.
+func (p *NativeProvisioner) mapObfuscation(cfg *parsers.TransportConfig) *rci.WGObfuscation {
+	asc := &rci.WGObfuscation{
+		Jc:   obfsFlexString(cfg.Obfs, "Jc"),
+		Jmin: obfsFlexString(cfg.Obfs, "Jmin"),
+		Jmax: obfsFlexString(cfg.Obfs, "Jmax"),
+		S1:   obfsFlexString(cfg.Obfs, "S1"),
+		S2:   obfsFlexString(cfg.Obfs, "S2"),
+		S3:   obfsFlexString(cfg.Obfs, "S3"),
+		S4:   obfsFlexString(cfg.Obfs, "S4"),
+		H1:   obfsFlexString(cfg.Obfs, "H1"),
+		H2:   obfsFlexString(cfg.Obfs, "H2"),
+		H3:   obfsFlexString(cfg.Obfs, "H3"),
+		H4:   obfsFlexString(cfg.Obfs, "H4"),
+		I1:   obfsFlexString(cfg.Obfs, "I1"),
+		I2:   obfsFlexString(cfg.Obfs, "I2"),
+		I3:   obfsFlexString(cfg.Obfs, "I3"),
+		I4:   obfsFlexString(cfg.Obfs, "I4"),
+		I5:   obfsFlexString(cfg.Obfs, "I5"),
+	}
+
+	if hpk := string(obfsFlexString(cfg.Obfs, "HeaderProtectionKey")); hpk != "" {
+		asc.HeaderProtectionKey = hpk
+	}
+	asc.RandomTrailers = obfsBool(cfg.Obfs, "RandomTrailers")
+	asc.DisableCookies = obfsBool(cfg.Obfs, "DisableCookies")
+
+	asc.ContentPaddingAdditionStart, asc.ContentPaddingAdditionEnd = obfsIntRange(cfg.Obfs, "ContentPaddingAddition")
+	asc.RekeyAfterTimeStart, asc.RekeyAfterTimeEnd = obfsIntRange(cfg.Obfs, "RekeyAfterTime")
+	asc.RekeyTimeoutStart, asc.RekeyTimeoutEnd = obfsIntRange(cfg.Obfs, "RekeyTimeout")
+	asc.RejectAfterTimeStart, asc.RejectAfterTimeEnd = obfsIntRange(cfg.Obfs, "RejectAfterTime")
+	asc.KeepaliveTimeoutStart, asc.KeepaliveTimeoutEnd = obfsIntRange(cfg.Obfs, "KeepaliveTimeout")
+	asc.MaxHandshakeAttemptsStart, asc.MaxHandshakeAttemptsEnd = obfsIntRange(cfg.Obfs, "MaxHandshakeAttempts")
+
+	return asc
+}
+
+func obfsFlexString(obfs map[string]interface{}, key string) flex.String {
+	v, ok := obfs[key]
+	if !ok || v == nil {
+		return ""
+	}
+	switch val := v.(type) {
+	case string:
+		return flex.String(val)
+	case []string:
+		if len(val) == 2 {
+			return flex.String(val[0] + "-" + val[1])
+		}
+		if len(val) == 1 {
+			return flex.String(val[0])
+		}
+	}
+	return flex.String(fmt.Sprintf("%v", v))
+}
+
+func obfsBool(obfs map[string]interface{}, key string) bool {
+	s := strings.ToLower(strings.TrimSpace(string(obfsFlexString(obfs, key))))
+	return s == "true" || s == "1" || s == "yes" || s == "on"
+}
+
+func obfsIntRange(obfs map[string]interface{}, key string) (minVal, maxVal *int) {
+	v, ok := obfs[key]
+	if !ok || v == nil {
+		return nil, nil
+	}
+	switch val := v.(type) {
+	case []string:
+		if len(val) == 2 {
+			start, err1 := strconv.Atoi(strings.TrimSpace(val[0]))
+			end, err2 := strconv.Atoi(strings.TrimSpace(val[1]))
+			if err1 == nil && err2 == nil {
+				return &start, &end
+			}
+		}
+	case string:
+		parts := strings.SplitN(val, "-", 2)
+		if len(parts) == 2 {
+			start, err1 := strconv.Atoi(strings.TrimSpace(parts[0]))
+			end, err2 := strconv.Atoi(strings.TrimSpace(parts[1]))
+			if err1 == nil && err2 == nil {
+				return &start, &end
+			}
+		}
+		if single, err := strconv.Atoi(strings.TrimSpace(val)); err == nil {
+			return &single, &single
+		}
+	}
+	return nil, nil
+}

@@ -1,0 +1,200 @@
+version: 1
+feed_base_url: "https://amnisproject.github.io/amnis/lists"
+
+lists:
+  # --- Built-in Curated Lists (Default Enabled) ---
+  - id: amnis-ai-dev
+    name: "Amnis AI & Coding Agents"
+    category: ai
+    kind: builtin
+    description: "Curated AI platforms & IDE coding agents: Antigravity, Cursor, Windsurf, Claude, OpenAI, Copilot, HF & OAuth"
+    default_enabled: true
+    route_id: 1
+    has_cidr: false
+    file: builtin/ai/amnis-ai-dev.list
+    local_path: /opt/etc/amnis/ai_domains.list
+
+  - id: amnis-dev-tools
+    name: "Amnis Developer & Cloud Tools"
+    category: dev
+    kind: builtin
+    description: "Curated developer SaaS & registries: Docker Hub, JetBrains, Notion, Figma, Atlassian, Vercel, Linear, Canva"
+    default_enabled: true
+    route_id: 1
+    has_cidr: false
+    file: builtin/dev/amnis-dev-tools.list
+    local_path: /opt/etc/amnis/lists/amnis-dev-tools.list
+
+  - id: amnis-youtube
+    name: "Amnis YouTube Full"
+    category: media
+    kind: builtin
+    description: "YouTube full ecosystem: Web, Mobile, Smart TV, Cast, Music, GGC/GVT CDN, APIs & Avatars"
+    default_enabled: true
+    route_id: 1
+    has_cidr: false
+    file: builtin/media/amnis-youtube.list
+    local_path: /opt/etc/amnis/youtube_domains.list
+
+  - id: amnis-music
+    name: "Amnis Music Streaming"
+    category: media
+    kind: builtin
+    description: "Spotify, SoundCloud, Tidal, Deezer, Bandcamp & Last.fm"
+    default_enabled: true
+    route_id: 1
+    has_cidr: false
+    file: builtin/media/amnis-music.list
+    local_path: /opt/etc/amnis/lists/amnis-music.list
+
+  - id: amnis-telegram
+    name: "Amnis Telegram Full (L7 + L3)"
+    category: messengers
+    kind: builtin
+    description: "Telegram Web, Mobile, Desktop, Media CDN, Telegraph, Mini Apps, TON + 10 official DC IPv4 CIDRs"
+    default_enabled: true
+    route_id: 1
+    has_cidr: true
+    file: builtin/messengers/amnis-telegram.list
+    local_path: /opt/etc/amnis/telegram_domains.list
+
+  - id: amnis-discord
+    name: "Amnis Discord Full"
+    category: messengers
+    kind: builtin
+    description: "Discord Web, Desktop, Mobile, Gateway, CDN, Media & Voice signaling domains"
+    default_enabled: true
+    route_id: 1
+    has_cidr: false
+    file: builtin/messengers/amnis-discord.list
+    local_path: /opt/etc/amnis/lists/amnis-discord.list
+
+  - id: amnis-meta
+    name: "Amnis Meta (Instagram & Facebook)"
+    category: social
+    kind: builtin
+    description: "Instagram, Facebook, Messenger, Threads & Meta media CDNs"
+    default_enabled: true
+    route_id: 1
+    has_cidr: false
+    file: builtin/social/amnis-meta.list
+    local_path: /opt/etc/amnis/lists/amnis-meta.list
+
+  - id: amnis-x
+    name: "Amnis X (Twitter) & Grok"
+    category: social
+    kind: builtin
+    description: "X.com, Twitter, t.co, twimg media CDN & Grok AI"
+    default_enabled: true
+    route_id: 1
+    has_cidr: false
+    file: builtin/social/amnis-x.list
+    local_path: /opt/etc/amnis/lists/amnis-x.list
+
+  - id: amnis-ru-bypass
+    name: "Amnis RU Direct Bypass (Banks & Gov)"
+    category: bypass
+    kind: builtin
+    description: "Route-0 direct WAN bypass for RU banks, Gosuslugi, local marketplaces & domestic CDNs"
+    default_enabled: true
+    route_id: 0
+    has_cidr: false
+    file: builtin/bypass/amnis-ru-bypass.list
+    local_path: /opt/etc/amnis/lists/amnis-ru-bypass.list
+
+  # --- Built-in Curated Lists (Optional, Off by Default) ---
+  - id: amnis-streaming
+    name: "Amnis Video Streaming (Netflix / Twitch)"
+    category: media
+    kind: builtin
+    description: "Netflix, Crunchyroll, Twitch, Vimeo, Disney+ & Max (optional, higher bandwidth)"
+    default_enabled: false
+    route_id: 1
+    has_cidr: false
+    file: builtin/media/amnis-streaming.list
+    local_path: /opt/etc/amnis/lists/amnis-streaming.list
+
+  - id: amnis-calls
+    name: "Amnis Voice & Messaging (Signal / WhatsApp)"
+    category: messengers
+    kind: builtin
+    description: "Signal, WhatsApp media/calls, Element/Matrix & Zoom"
+    default_enabled: false
+    route_id: 1
+    has_cidr: false
+    file: builtin/messengers/amnis-calls.list
+    local_path: /opt/etc/amnis/lists/amnis-calls.list
+
+  - id: amnis-social-other
+    name: "Amnis Social & Publishing"
+    category: social
+    kind: builtin
+    description: "LinkedIn, Medium, Substack, Patreon, Quora & Pinterest"
+    default_enabled: false
+    route_id: 1
+    has_cidr: false
+    file: builtin/social/amnis-social-other.list
+    local_path: /opt/etc/amnis/lists/amnis-social-other.list
+
+  - id: amnis-gaming
+    name: "Amnis Gaming Platforms (Optional)"
+    category: gaming
+    kind: builtin
+    description: "PlayStation, Xbox, Nintendo, Supercell, Riot, EA, Ubisoft, Epic & Battle.net (off by default)"
+    default_enabled: false
+    route_id: 1
+    has_cidr: false
+    file: builtin/gaming/amnis-gaming.list
+    local_path: /opt/etc/amnis/lists/amnis-gaming.list
+
+  # --- External Community Lists (Optional) ---
+  - id: itdog-inside
+    name: "ITDog Inside (RU Community)"
+    category: community
+    kind: external
+    description: "Curated RU blocked domains (~1,200 domains, ~16 KB)"
+    default_enabled: false
+    route_id: 1
+    has_cidr: false
+    url: "https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Russia/inside-raw.lst"
+
+  - id: itdog-geoblock
+    name: "ITDog Geoblock (Community)"
+    category: community
+    kind: external
+    description: "Foreign services blocking RU IPs (~500 domains)"
+    default_enabled: false
+    route_id: 1
+    has_cidr: false
+    url: "https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Categories/geoblock.lst"
+
+  - id: refilter-community
+    name: "Re:filter Community (Light)"
+    category: community
+    kind: external
+    description: "Lightweight Re:filter community list for MIPS (~700 domains)"
+    default_enabled: false
+    route_id: 1
+    has_cidr: false
+    url: "https://raw.githubusercontent.com/1andrevich/Re-filter-lists/main/community.lst"
+
+  - id: antifilter-community
+    name: "Antifilter Community"
+    category: community
+    kind: external
+    description: "Antifilter community domain list (~500 domains)"
+    default_enabled: false
+    route_id: 1
+    has_cidr: false
+    url: "https://community.antifilter.download/list/domains.lst"
+
+  # --- Local User Custom List ---
+  - id: custom-local
+    name: "Custom Local Domains & CIDRs"
+    category: custom
+    kind: local
+    description: "User-defined domains and IPv4 CIDRs in /opt/etc/amnis/custom_domains.list"
+    default_enabled: true
+    route_id: 1
+    has_cidr: true
+    local_path: /opt/etc/amnis/custom_domains.list

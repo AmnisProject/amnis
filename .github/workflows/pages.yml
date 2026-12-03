@@ -1,0 +1,74 @@
+name: Deploy GitHub Pages (Docs, ULM Lists & Entware opkg)
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Release"]
+    types: [completed]
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "lists/**"
+      - "assets/**"
+      - "cmd/amnis-feedgen/**"
+      - "scripts/build-opkg-feed.sh"
+      - ".github/workflows/pages.yml"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Docs, Lists OTA Feed & opkg Repo
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+      - name: Build VitePress documentation site
+        run: |
+          mkdir -p docs/public
+          cp assets/logo-mark.svg docs/public/logo-mark.svg
+          cd docs
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Assemble GitHub Pages root (/) + ULM OTA feed (/lists) + Entware feed (/opkg)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          rm -rf _site
+          mkdir -p _site/lists _site/opkg
+          cp -r docs/.vitepress/dist/. _site/
+          touch _site/.nojekyll
+          go run ./cmd/amnis-feedgen --out _site/lists
+          sh scripts/build-opkg-feed.sh --repo "${GITHUB_REPOSITORY}" --out _site/opkg
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: [build]
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

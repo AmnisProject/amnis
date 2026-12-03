@@ -1,0 +1,67 @@
+# .goreleaser.arm64.yaml
+version: 2
+project_name: amnis
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: amnis-arm64
+    main: ./cmd/amnis
+    binary: amnis
+    goos:
+      - linux
+    goarch:
+      - arm64
+    env:
+      - CGO_ENABLED=1
+      # cortex_a53 is the target micro-architecture for MT7622/MT7986
+      - CC=zig cc -target aarch64-linux-musl -mcpu=cortex_a53 -O3
+      - CXX=zig c++ -target aarch64-linux-musl -mcpu=cortex_a53 -O3
+    flags:
+      - -trimpath
+      - -tags=netgo,osusergo
+    ldflags:
+      - -s -w 
+      - -linkmode external
+      - -extldflags "-static"
+      - -X main.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.Date}}
+
+archives:
+  - formats: ["tar.gz"]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - amneziawg-go*
+
+# Software Bill of Materials (SBOM)
+sboms:
+  - artifacts: archive
+    documents:
+      - "{{ .ArtifactName }}.sbom.json"
+    args: ["scan", "$artifact", "--output", "spdx-json", "--file", "$document", "-vv"]
+
+# Cryptographic Artifact Signing (Sigstore Keyless OIDC in GitHub Actions)
+signs:
+  - cmd: cosign
+    signature: "${artifact}.bundle"
+    args:
+      - "sign-blob"
+      - "--bundle=${signature}"
+      - "${artifact}"
+      - "--yes"
+    artifacts: checksum
+
+checksum:
+  name_template: "checksums-arm64.txt"
+
+# Disable changelog generation for ARM64 — the AMD64 run is the canonical
+# source of release-notes. ARM64 only attaches its archives, SBOM and
+# signatures to the existing release.
+changelog:
+  disable: true
+
+release:
+  draft: false
+  prerelease: auto
+  mode: keep-existing

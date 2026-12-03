@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 72" width="280" height="72" role="img" aria-label="Amnis Logo Dark">
+  <defs>
+    <linearGradient id="amnis-flow-ld" x1="12" y1="44" x2="54" y2="20" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="52%" stop-color="#fbb26a"/>
+      <stop offset="100%" stop-color="#2dd4bf"/>
+    </linearGradient>
+    <linearGradient id="amnis-bg-ld" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1b1e25"/>
+      <stop offset="100%" stop-color="#0e0f12"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(4, 4)">
+    <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#amnis-bg-ld)" stroke="#2a2e38" stroke-width="2"/>
+    <path d="M 14 42 H 26 C 32 42 36 45 43 45 H 50" fill="none" stroke="#6f7685" stroke-width="3.8" stroke-linecap="round"/>
+    <path d="M 14 42 H 22 C 31 42 33 20 43 20 H 50" fill="none" stroke="url(#amnis-flow-ld)" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="14" cy="42" r="3.6" fill="#eaecef"/>
+    <circle cx="50" cy="45" r="2.8" fill="#6f7685"/>
+    <circle cx="50" cy="20" r="8" fill="#2dd4bf" fill-opacity="0.22"/>
+    <circle cx="50" cy="20" r="4.2" fill="#2dd4bf"/>
+  </g>
+  <text x="84" y="42" fill="#eaecef" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="32" font-weight="800" letter-spacing="5">AMNIS</text>
+  <text x="85" y="58" fill="#9ba1ae" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" letter-spacing="1.4">KEENETIC AWG 3.1+ ENGINE</text>
+</svg>

@@ -1,0 +1,75 @@
+name: Bug Report
+description: Report a bug, DNS leak, tunnel stall, or KeeneticOS compatibility issue
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping improve **Amnis**!
+        **Security reminder:** Never paste real VPN private keys, preshared keys, or personal server IPs. Use `amnis collect` — it automatically replaces sensitive values with `[REDACTED]`.
+
+  - type: input
+    id: router_model
+    attributes:
+      label: Keenetic Router Model & Architecture
+      description: Output of `amnis probe` or router label
+      placeholder: "e.g. Keenetic Giga KN-1011 (MIPSle) / Keenetic Ultra KN-1811 (ARM64)"
+    validations:
+      required: true
+
+  - type: input
+    id: keeneticos_version
+    attributes:
+      label: KeeneticOS Version
+      placeholder: "e.g. 5.1.10 or 5.2 Beta 0"
+    validations:
+      required: true
+
+  - type: input
+    id: amnis_version
+    attributes:
+      label: Amnis Version
+      description: Output of `amnis version`
+      placeholder: "e.g. amnis v0.56.0 (linux/arm64)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: tunnel_mode
+    attributes:
+      label: Tunnel Mode
+      options:
+        - "Native kernel (nwg0, KeeneticOS 5.2+)"
+        - "System router-owned tunnel (SystemProvisioner)"
+        - "Userspace amneziawg-go (awg0, KeeneticOS 4.x–5.1)"
+        - "Not sure / setup failed before tunnel"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the problem and steps to reproduce.
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics (`amnis doctor` / `amnis status` / `amnis probe --trace`)
+      description: Paste sanitized CLI output or attach the archive produced by `amnis collect`.
+      render: shell
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Pre-flight Checks
+      options:
+        - label: I confirmed my VPN profile uses AmneziaWG 3.1+ Mode A (legacy WG and AWG < 3.1 are unsupported).
+          required: true
+        - label: I scrubbed all private keys, passwords, and personal endpoints from my output.
+          required: true

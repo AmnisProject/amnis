@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="Amnis — Policy-Based VPN Routing &amp; AmneziaWG 3.1+ Engine for Keenetic Routers">
+  <defs>
+    <linearGradient id="bg-dark" x1="0" y1="0" x2="1200" y2="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0e0f12"/>
+      <stop offset="55%" stop-color="#14161c"/>
+      <stop offset="100%" stop-color="#0f1417"/>
+    </linearGradient>
+    <radialGradient id="glow-amber" cx="18%" cy="46%" r="44%">
+      <stop offset="0%" stop-color="#fbb26a" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#fbb26a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-teal" cx="84%" cy="28%" r="40%">
+      <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0.13"/>
+      <stop offset="100%" stop-color="#2dd4bf" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="flow-grad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="52%" stop-color="#fbb26a"/>
+      <stop offset="100%" stop-color="#2dd4bf"/>
+    </linearGradient>
+    <pattern id="grid-dark" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#2a2e38" fill-opacity="0.65"/>
+    </pattern>
+  </defs>
+
+  <rect x="1" y="1" width="1198" height="318" rx="20" fill="url(#bg-dark)" stroke="#2a2e38" stroke-width="2"/>
+  <rect x="2" y="2" width="1196" height="316" rx="19" fill="url(#grid-dark)"/>
+  <rect x="2" y="2" width="1196" height="316" rx="19" fill="url(#glow-amber)"/>
+  <rect x="2" y="2" width="1196" height="316" rx="19" fill="url(#glow-teal)"/>
+
+  <!-- Canonical Brand Mark (2.125x of 64x64 grid) -->
+  <g transform="translate(64, 92) scale(2.125)">
+    <rect x="2" y="2" width="60" height="60" rx="16" fill="#16181d" stroke="#2a2e38" stroke-width="1.2"/>
+    <path d="M 14 42 H 26 C 32 42 36 45 43 45 H 50" fill="none" stroke="#6f7685" stroke-width="3.8" stroke-linecap="round"/>
+    <path d="M 14 42 H 22 C 31 42 33 20 43 20 H 50" fill="none" stroke="url(#flow-grad)" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="14" cy="42" r="3.6" fill="#eaecef"/>
+    <circle cx="50" cy="45" r="2.8" fill="#6f7685"/>
+    <circle cx="50" cy="20" r="8" fill="#2dd4bf" fill-opacity="0.22"/>
+    <circle cx="50" cy="20" r="4.2" fill="#2dd4bf"/>
+  </g>
+
+  <!-- Title & Taglines (clamped cleanly to x=240..835) -->
+  <text x="240" y="132" fill="#eaecef" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="58" font-weight="800" letter-spacing="8">AMNIS</text>
+  <text x="242" y="168" fill="#d4d8e0" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="19" font-weight="500">Policy-Based VPN Routing &amp; DNS Micro-Proxy for Keenetic</text>
+  <text x="242" y="195" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="400">Single-binary Go engine · AmneziaWG 3.1+ Mode A · Linux Kernel 4.9</text>
+
+  <!-- Balanced Spec Pills (x=242..834) -->
+  <g transform="translate(242, 222)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" font-weight="600">
+    <rect x="0" y="0" width="146" height="30" rx="15" fill="#16181d" stroke="#2a2e38" stroke-width="1.2"/>
+    <circle cx="15" cy="15" r="3.5" fill="#fbb26a"/>
+    <text x="80" y="19" text-anchor="middle" fill="#eaecef">AWG 3.1+ Mode A</text>
+
+    <rect x="156" y="0" width="132" height="30" rx="15" fill="#16181d" stroke="#2a2e38" stroke-width="1.2"/>
+    <circle cx="171" cy="15" r="3.5" fill="#2dd4bf"/>
+    <text x="229" y="19" text-anchor="middle" fill="#eaecef">~18 MB VmRSS</text>
+
+    <rect x="298" y="0" width="136" height="30" rx="15" fill="#16181d" stroke="#2a2e38" stroke-width="1.2"/>
+    <circle cx="313" cy="15" r="3.5" fill="#fbb26a"/>
+    <text x="373" y="19" text-anchor="middle" fill="#eaecef">MIPSle · ARM64</text>
+
+    <rect x="444" y="0" width="148" height="30" rx="15" fill="#16181d" stroke="#2a2e38" stroke-width="1.2"/>
+    <circle cx="459" cy="15" r="3.5" fill="#2dd4bf"/>
+    <text x="525" y="19" text-anchor="middle" fill="#eaecef">Opt-in 53 KB UI</text>
+  </g>
+
+  <!-- Right-side Isolated Selective-Flow Card (x=900..1148, zero overlap) -->
+  <g transform="translate(900, 74)">
+    <rect x="0" y="0" width="248" height="172" rx="14" fill="#16181d" fill-opacity="0.82" stroke="#2a2e38" stroke-width="1.2"/>
+    <text x="16" y="24" fill="#9ba1ae" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="600" letter-spacing="0.8">DATA PLANE SPLIT</text>
+    <line x1="16" y1="34" x2="232" y2="34" stroke="#2a2e38" stroke-width="1"/>
+
+    <path d="M 28 118 H 84 C 110 118 118 68 152 68 H 216" fill="none" stroke="url(#flow-grad)" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M 28 118 H 96 C 118 118 128 134 156 134 H 216" fill="none" stroke="#6f7685" stroke-width="2.2" stroke-dasharray="5 5" stroke-linecap="round"/>
+
+    <circle cx="28" cy="118" r="4.2" fill="#eaecef"/>
+    <circle cx="216" cy="68" r="4.5" fill="#2dd4bf"/>
+    <circle cx="216" cy="68" r="9.5" fill="#2dd4bf" fill-opacity="0.2"/>
+    <circle cx="216" cy="134" r="3.6" fill="#6f7685"/>
+
+    <text x="148" y="56" fill="#2dd4bf" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="600">AWG 3.1+ TUNNEL</text>
+    <text x="144" y="154" fill="#9ba1ae" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5">DIRECT WAN (PPE)</text>
+    <text x="20" y="138" fill="#9ba1ae" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">LAN</text>
+  </g>
+</svg>

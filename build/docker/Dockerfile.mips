@@ -1,0 +1,50 @@
+# Amnis MIPS Production Builder: Tailscale Go 1.27.4 + GoReleaser v2, Syft, Cosign
+
+# --- Phase 1: Build Tailscale Go 1.27.4 from Source ---
+FROM alpine:3.20 AS go-builder
+ARG GO_BOOTSTRAP_VERSION=1.27.4
+RUN apk add --no-cache git bash perl gcc musl-dev curl
+RUN curl --retry 5 -fsSL "https://go.dev/dl/go${GO_BOOTSTRAP_VERSION}.linux-amd64.tar.gz" | tar -C /usr/local -xz
+ENV GOROOT_BOOTSTRAP=/usr/local/go
+RUN git clone --depth 1 -b tailscale.go1.27 https://github.com/tailscale/go /ts-go
+WORKDIR /ts-go/src
+RUN ./make.bash
+
+# --- Phase 2: Final Production CI Image ---
+FROM alpine:3.20
+
+ARG GORELEASER_VERSION=2.19.0
+ARG SYFT_VERSION=1.56.0
+ARG COSIGN_VERSION=2.4.3
+
+RUN apk add --no-cache \
+    git \
+    bash \
+    curl \
+    libc6-compat \
+    ca-certificates \
+    jq \
+    make \
+    tar
+
+RUN curl --retry 5 -fsSL "https://github.com/goreleaser/goreleaser/releases/download/v${GORELEASER_VERSION}/goreleaser_Linux_x86_64.tar.gz" | tar -C /usr/bin -xz goreleaser
+RUN curl --retry 5 -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/bin "v${SYFT_VERSION}"
+COPY --from=ghcr.io/sigstore/cosign/cosign:v2.4.3 /ko-app/cosign /usr/bin/cosign
+
+COPY --from=go-builder /ts-go /usr/local/ts-go
+ENV GOROOT=/usr/local/ts-go
+ENV PATH="/usr/local/ts-go/bin:${PATH}"
+
+ENV CGO_ENABLED=0
+ENV GOOS=linux
+ENV GOARCH=mipsle
+ENV GOMIPS=softfloat
+
+WORKDIR /workspace
+
+RUN go version && \
+    goreleaser --version && \
+    syft --version && \
+    cosign version
+
+CMD ["go", "version"]

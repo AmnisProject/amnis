@@ -1,0 +1,107 @@
+# .goreleaser.amd64.yaml
+version: 2
+project_name: amnis
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: amnis-amd64
+    main: ./cmd/amnis
+    binary: amnis
+    goos:
+      - linux
+    goarch:
+      - amd64
+    env:
+      - CGO_ENABLED=1
+      # x86_64_v2 includes SSE4.2 and Popcount (Standard for servers built after 2009)
+      - CC=zig cc -target x86_64-linux-musl -mcpu=x86_64_v2 -O3
+      - CXX=zig c++ -target x86_64-linux-musl -mcpu=x86_64_v2 -O3
+    flags:
+      - -trimpath
+      - -tags=netgo,osusergo
+    ldflags:
+      - -s -w 
+      - -linkmode external
+      - -extldflags "-static"
+      - -X main.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.Date}}
+
+archives:
+  - formats: ["tar.gz"]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - none*
+
+# Software Bill of Materials (SBOM)
+sboms:
+  - artifacts: archive
+    documents:
+      - "{{ .ArtifactName }}.sbom.json"
+    args: ["scan", "$artifact", "--output", "spdx-json", "--file", "$document", "-vv"]
+
+# Cryptographic Artifact Signing (Sigstore Keyless OIDC in GitHub Actions)
+signs:
+  - cmd: cosign
+    signature: "${artifact}.bundle"
+    args:
+      - "sign-blob"
+      - "--bundle=${signature}"
+      - "${artifact}"
+      - "--yes"
+    artifacts: checksum
+
+checksum:
+  name_template: "checksums-amd64.txt"
+
+# Conventional-commit driven changelog grouped by type.
+# This block is the canonical source of release-notes for the whole release;
+# arm64 and mipsle configurations use `release.mode: keep-existing` so they
+# only attach artifacts and never overwrite the body that this run creates.
+changelog:
+  use: git
+  sort: asc
+  abbrev: 0
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
+      - "Merge pull request"
+      - "Merge branch"
+  groups:
+    - title: "✨ Features"
+      regexp: '^.*?feat(\(.+\))??!?:.+$'
+      order: 0
+    - title: "🐛 Bug Fixes"
+      regexp: '^.*?fix(\(.+\))??!?:.+$'
+      order: 1
+    - title: "⚡ Performance"
+      regexp: '^.*?perf(\(.+\))??!?:.+$'
+      order: 2
+    - title: "♻️ Refactoring"
+      regexp: '^.*?refactor(\(.+\))??!?:.+$'
+      order: 3
+    - title: "🔧 CI/CD"
+      regexp: '^.*?ci(\(.+\))??!?:.+$'
+      order: 4
+    - title: "🧹 Other"
+      order: 999
+
+release:
+  draft: false
+  prerelease: auto
+  mode: replace
+  header: |
+    ## Amnis {{ .Tag }}
+
+    Hardened VPN management daemon for Keenetic embedded routers.
+    Multi-arch builds (amd64 / arm64 / mipsle) with SBOM and cosign signatures attached.
+  footer: |
+    ---
+    {{- if .PreviousTag }}
+    **Full Changelog**: https://github.com/{{ .Env.GITHUB_REPOSITORY }}/compare/{{ .PreviousTag }}...{{ .Tag }}
+    {{- else }}
+    **Initial Public Release**: https://github.com/{{ .Env.GITHUB_REPOSITORY }}/releases/tag/{{ .Tag }}
+    {{- end }}

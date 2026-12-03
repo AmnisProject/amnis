@@ -1,0 +1,113 @@
+<script lang="ts">
+  import { api, APIError } from '../lib/api';
+  import { getLang, setLang, t } from '../lib/i18n.svelte';
+  import { cycleTheme, isDarkEffective } from '../lib/ui.svelte';
+  import Icon, { type IconName } from '../components/Icon.svelte';
+  import LogoMark from '../components/LogoMark.svelte';
+
+  interface Props {
+    version?: string;
+    onSuccess: () => void;
+  }
+
+  let { version = '', onSuccess }: Props = $props();
+  let password = $state('');
+  let showPwd = $state(false);
+  let busy = $state(false);
+  let errorMsg = $state('');
+
+  const themeIcon = $derived<IconName>(isDarkEffective() ? 'sun' : 'moon');
+
+  async function submit(e: SubmitEvent) {
+    e.preventDefault();
+    errorMsg = '';
+    busy = true;
+    try {
+      await api.post('/api/v1/auth/login', { password });
+      password = '';
+      onSuccess();
+    } catch (err) {
+      errorMsg = err instanceof APIError ? err.message : 'Login failed';
+    } finally {
+      busy = false;
+    }
+  }
+</script>
+
+<main class="login-wrap">
+  <div class="top-actions row">
+    <button class="ghost sm" onclick={cycleTheme} aria-label="Switch theme">
+      <Icon name={themeIcon} size={15} />
+    </button>
+    <button class="ghost sm mono" onclick={() => setLang(getLang() === 'en' ? 'ru' : 'en')}>
+      {getLang().toUpperCase()}
+    </button>
+  </div>
+
+  <section class="card login-card stack">
+    <div class="brand-head">
+      <LogoMark size={44} />
+      <div>
+        <div class="row" style="gap: 8px;">
+          <h1>{t('loginTitle')}</h1>
+          {#if version}<span class="badge accent mono">{version}</span>{/if}
+        </div>
+        <p class="muted" style="margin: 2px 0 0; font-size: 13px;">{t('loginSub')}</p>
+      </div>
+    </div>
+
+    {#if errorMsg}
+      <div class="alert err" role="alert">{errorMsg}</div>
+    {/if}
+
+    <form onsubmit={submit} class="stack" style="gap: 14px;">
+      <label class="field">
+        <span>{t('passwordPlaceholder')}</span>
+        <div class="pwd-box">
+          <!-- svelte-ignore a11y_autofocus -->
+          <input
+            type={showPwd ? 'text' : 'password'}
+            bind:value={password}
+            autocomplete="current-password"
+            placeholder="••••••••"
+            autofocus
+            required
+            minlength="8"
+          />
+          <button
+            type="button"
+            class="ghost sm pwd-toggle"
+            aria-label="Toggle password visibility"
+            onclick={() => (showPwd = !showPwd)}
+          >
+            <Icon name={showPwd ? 'eyeOff' : 'eye'} size={15} />
+          </button>
+        </div>
+      </label>
+
+      <button type="submit" class="primary" disabled={busy || password.length < 8}>
+        <Icon name="lock" size={15} /> {busy ? t('signingIn') : t('loginBtn')}
+      </button>
+    </form>
+
+    <div class="muted mono" style="font-size: 11.5px; text-align: center;">
+      {t('loginResetHint')}
+    </div>
+  </section>
+</main>
+
+<style>
+  .login-wrap {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    position: relative;
+  }
+  .top-actions { position: absolute; top: 14px; right: 16px; }
+  .login-card { width: 100%; max-width: 400px; box-shadow: var(--shadow); }
+  .brand-head { display: flex; align-items: center; gap: 12px; }
+  .pwd-box { position: relative; display: flex; align-items: center; }
+  .pwd-box input { padding-right: 42px; }
+  .pwd-toggle { position: absolute; right: 4px; min-height: 30px; padding: 4px 8px; }
+</style>

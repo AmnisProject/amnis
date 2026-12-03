@@ -1,0 +1,173 @@
+package diag
+
+import (
+	"archive/tar"
+	"compress/gzip"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/AmnisProject/amnis/internal/core/config"
+	"github.com/AmnisProject/amnis/internal/platform/logger"
+)
+
+const maxCollectFileBytes = 4 * 1024 * 1024
+
+var secretLinePatterns = []*regexp.Regexp{
+	regexp.MustCompile(`(?i)("password_hash"\s*:\s*)"[^"]*"`),
+	regexp.MustCompile(`(?i)(PrivateKey\s*=\s*)\S+`),
+	regexp.MustCompile(`(?i)(PresharedKey\s*=\s*)\S+`),
+	regexp.MustCompile(`(?i)(HeaderProtectionKey\s*=\s*)\S+`),
+}
+
+// SanitizeSecrets redacts password hashes and WireGuard/AmneziaWG key material from diagnostic data.
+func SanitizeSecrets(raw []byte) []byte {
+	out := string(raw)
+	for _, re := range secretLinePatterns {
+		out = re.ReplaceAllString(out, `${1}"[REDACTED]"`)
+	}
+	return []byte(out)
+}
+
+// SanitizeAmnisJSON parses amnis.json and scrubs sensitive WebUI credentials while preserving structure.
+func SanitizeAmnisJSON(raw []byte) []byte {
+	var doc map[string]any
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return SanitizeSecrets(raw)
+	}
+	if webui, ok := doc["webui"].(map[string]any); ok {
+		if h, exists := webui["password_hash"]; exists && fmt.Sprint(h) != "" {
+			webui["password_hash"] = "[REDACTED]"
+		}
+	}
+	cleaned, err := json.MarshalIndent(doc, "", "  ")
+	if err != nil {
+		return SanitizeSecrets(raw)
+	}
+	return cleaned
+}
+
+// WriteSanitizedArchive writes a redacted diagnostic .tar.gz bundle to w.
+func WriteSanitizedArchive(ctx context.Context, w io.Writer, l *logger.Logger) error {
+	if l == nil {
+		l = logger.NewDiscard()
+	}
+
+	gw := gzip.NewWriter(w)
+	tw := tar.NewWriter(gw)
+
+	filesToCopy := []string{
+		"/opt/etc/amnis/amnis.json",
+		"/opt/etc/amnis/amnis.json.bak",
+		"/opt/etc/amnis/amnis.env",
+		"/opt/var/log/amnis.log",
+		"/opt/var/log/amnis.log.1",
+		"/opt/var/log/amnis-queries.log",
+		"/opt/var/log/amnis-queries.log.1",
+		"/opt/etc/ndm/netfilter.d/100-amnis-dns",
+		"/opt/etc/init.d/S96amnis",
+	}
+	for _, path := range filesToCopy {
+		addSanitizedFileToTar(tw, path, l)
+	}
+
+	commands := []struct {
+		name string
+		cmd  []string
+	}{
+		{"ipset.txt", []string{"ipset", "list", config.DefaultIPSetName}},
+		{"iptables-save.txt", []string{"iptables-save"}},
+		{"ip-rule.txt", []string{"ip", "rule"}},
+		{"ip-route.txt", []string{"ip", "route", "show", "table", "100"}},
+		{"ip-a.txt", []string{"ip", "a"}},
+		{"logread.txt", []string{"logread"}},
+	}
+	for _, c := range commands {
+		addCommandOutputToTar(ctx, tw, c.name, c.cmd[0], c.cmd[1:], l)
+	}
+
+	if err := tw.Close(); err != nil {
+		_ = gw.Close()
+		return fmt.Errorf("collect: finalize tar: %w", err)
+	}
+	if err := gw.Close(); err != nil {
+		return fmt.Errorf("collect: finalize gzip: %w", err)
+	}
+	return nil
+}
+
+func addSanitizedFileToTar(tw *tar.Writer, path string, l *logger.Logger) {
+	file, err := os.Open(path)
+	if err != nil {
+		if !os.IsNotExist(err) {
+			l.Warn("failed to open file", slog.String(logger.KeyPath, path), slog.Any(logger.KeyError, err))
+		}
+		return
+	}
+	defer func() { _ = file.Close() }()
+
+	info, err := file.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return
+	}
+
+	limit := info.Size()
+	if limit > maxCollectFileBytes {
+		limit = maxCollectFileBytes
+	}
+	data, err := io.ReadAll(io.LimitReader(file, limit))
+	if err != nil {
+		l.Warn("failed to read diagnostic file", slog.String(logger.KeyPath, path), slog.Any(logger.KeyError, err))
+		return
+	}
+
+	base := filepath.Base(path)
+	if strings.HasPrefix(base, "amnis.json") {
+		data = SanitizeAmnisJSON(data)
+	} else {
+		data = SanitizeSecrets(data)
+	}
+
+	header := &tar.Header{
+		Name:    "files/" + base,
+		Size:    int64(len(data)),
+		Mode:    0o644,
+		ModTime: info.ModTime(),
+	}
+	if err := tw.WriteHeader(header); err != nil {
+		l.Warn("failed to write tar header", slog.String(logger.KeyPath, path), slog.Any(logger.KeyError, err))
+		return
+	}
+	_, _ = tw.Write(data)
+}
+
+func addCommandOutputToTar(ctx context.Context, tw *tar.Writer, name, cmdName string, args []string, l *logger.Logger) {
+	cmdCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	output, err := exec.CommandContext(cmdCtx, cmdName, args...).CombinedOutput()
+	if err != nil {
+		l.Warn("diagnostic command failed", slog.String(logger.KeyCommand, cmdName), slog.Any(logger.KeyError, err))
+		output = append(output, []byte(fmt.Sprintf("\nCommand failed: %v\n", err))...)
+	}
+	output = SanitizeSecrets(output)
+
+	header := &tar.Header{
+		Name:    "commands/" + name,
+		Size:    int64(len(output)),
+		Mode:    0o644,
+		ModTime: time.Now(),
+	}
+	if err := tw.WriteHeader(header); err != nil {
+		return
+	}
+	_, _ = tw.Write(output)
+}

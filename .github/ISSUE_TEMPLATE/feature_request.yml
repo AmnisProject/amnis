@@ -1,0 +1,34 @@
+name: Feature Request
+description: Propose a new feature, ULM list category, or CLI/WebUI improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check the [Roadmap](https://github.com/AmnisProject/amnis/blob/main/docs/roadmap.md) first.
+        Note that **Amnis** intentionally targets Keenetic + Entware with **AmneziaWG 3.1+ Mode A** only (legacy WG, AWG `< 3.1`, Xray/VLESS, and OpenWrt are out of scope).
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What real-world workflow or limitation are you trying to solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the desired CLI, WebUI, ULM, or routing behavior.
+    validations:
+      required: true
+
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Embedded Constraints Impact (Optional)
+      description: Any expected impact on MIPSle RAM (< 20 MB budget), Kernel 4.9 compatibility, or Keenetic RCI.
+    validations:
+      required: false
