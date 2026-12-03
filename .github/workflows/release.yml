@@ -199,3 +199,77 @@ jobs:
             dist/*.tar.gz
             dist/*.ipk
             dist/checksums-mipsle.txt
+
+  release-openwrt:
+    name: Release OpenWrt (amd64 / arm64 / armv7 / mipsle .tar.gz + .ipk)
+    needs: [release-amd64, web-build]
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/amnisproject/cross-builder:latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: webui-dist
+          path: internal/platform/webui/dist
+      - name: Build amneziawg-go 3.1+ Mode A for OpenWrt architectures
+        run: |
+          git config --global --add safe.directory "${GITHUB_WORKSPACE}"
+          git clone --depth 1 --branch "${AWG_REF}" "${AWG_REPO}" /tmp/awg
+          cd /tmp/awg
+          for spec in "amd64:amd64:" "arm64:arm64:" "armv7:arm:GOARM=7" "mipsle:mipsle:GOMIPS=softfloat"; do
+            dir="$(printf '%s' "${spec}" | cut -d: -f1)"
+            arch="$(printf '%s' "${spec}" | cut -d: -f2)"
+            extra="$(printf '%s' "${spec}" | cut -d: -f3)"
+            mkdir -p "${GITHUB_WORKSPACE}/awg-wrt/${dir}"
+            # shellcheck disable=SC2086
+            env CGO_ENABLED=0 GOOS=linux GOARCH="${arch}" ${extra} \
+              go build -trimpath -tags=netgo,osusergo -ldflags="-s -w" \
+              -o "${GITHUB_WORKSPACE}/awg-wrt/${dir}/amneziawg-go" .
+            grep -q "header_protection_key" "${GITHUB_WORKSPACE}/awg-wrt/${dir}/amneziawg-go"
+          done
+      - name: Run GoReleaser (OpenWrt) & build OpenWrt .ipk packages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          goreleaser release --clean -f .goreleaser.openwrt.yaml
+          VER="${GITHUB_REF_NAME#v}"
+          REL_ID="$(curl -fsSL -H "Authorization: Bearer ${GITHUB_TOKEN}" "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/${GITHUB_REF_NAME}" | sed -n 's/.*"id":[[:space:]]*\([0-9]*\).*/\1/p' | head -n 1)"
+          for spec in \
+            "amnis-wrt-amd64:amd64:x86_64" \
+            "amnis-wrt-arm64:arm64:aarch64_generic" \
+            "amnis-wrt-armv7:armv7:arm_cortex-a7_neon-vfpv4" \
+            "amnis-wrt-mipsle:mipsle:mipsel_24kc"; do
+            build_id="$(printf '%s' "${spec}" | cut -d: -f1)"
+            awg_dir="$(printf '%s' "${spec}" | cut -d: -f2)"
+            ipk_arch="$(printf '%s' "${spec}" | cut -d: -f3)"
+            BIN_PATH="$(find dist -path "*${build_id}*" -type f -name amnis | head -n 1)"
+            IPK_PATH="dist/amnis-wrt_${VER}_${ipk_arch}.ipk"
+            sh scripts/build-openwrt-ipk.sh \
+              --version "${VER}" \
+              --arch "${ipk_arch}" \
+              --bin "${BIN_PATH}" \
+              --awg "awg-wrt/${awg_dir}/amneziawg-go" \
+              --out "${IPK_PATH}"
+            (cd dist && sha256sum "$(basename "${IPK_PATH}")" > "$(basename "${IPK_PATH}").sha256")
+            curl -fsSL -X POST \
+              -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              -H "Content-Type: application/octet-stream" \
+              --data-binary "@${IPK_PATH}" \
+              "https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/${REL_ID}/assets?name=$(basename "${IPK_PATH}")"
+            curl -fsSL -X POST \
+              -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              -H "Content-Type: text/plain" \
+              --data-binary "@${IPK_PATH}.sha256" \
+              "https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/${REL_ID}/assets?name=$(basename "${IPK_PATH}").sha256"
+          done
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/amnis-wrt_*.tar.gz
+            dist/amnis-wrt_*.ipk
+            dist/checksums-openwrt.txt

@@ -17,6 +17,8 @@ func ResolveArch(goarch string) (target, sumSuffix string, err error) {
 	switch goarch {
 	case "mipsle":
 		return "linux_mipsle_softfloat", "mipsle", nil
+	case "arm":
+		return "linux_armv7", "armv7", nil
 	case "arm64":
 		return "linux_arm64", "arm64", nil
 	case "amd64":
@@ -24,6 +26,20 @@ func ResolveArch(goarch string) (target, sumSuffix string, err error) {
 	default:
 		return "", "", fmt.Errorf("update: unsupported architecture %s", goarch)
 	}
+}
+
+// ReleaseAssetNames builds the release tarball and checksum filenames for the given target.
+func ReleaseAssetNames(prefix, checksumName, ver, archTarget, checksumSuffix string) (tarName, sumFile string) {
+	p := strings.TrimSpace(prefix)
+	if p == "" {
+		p = "amnis"
+	}
+	tarName = fmt.Sprintf("%s_%s_%s.tar.gz", p, strings.TrimPrefix(ver, "v"), archTarget)
+	sumFile = strings.TrimSpace(checksumName)
+	if sumFile == "" {
+		sumFile = fmt.Sprintf("checksums-%s.txt", checksumSuffix)
+	}
+	return tarName, sumFile
 }
 
 // IsSameReleaseVersion reports whether cur and target denote the exact same release tag.

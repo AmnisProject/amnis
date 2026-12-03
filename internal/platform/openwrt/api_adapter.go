@@ -39,10 +39,12 @@ func (c *APIController) DeviceInfo(_ context.Context) api.PlatformDeviceInfo {
 		mode = "kmod-3.1"
 	}
 	return api.PlatformDeviceInfo{
-		Model:           info.Model,
-		OSRelease:       info.OSRelease,
-		NativeSupported: info.HasKmodAWG,
-		AWGMode:         mode,
+		Platform:          "openwrt",
+		Model:             info.Model,
+		OSRelease:         info.OSRelease,
+		NativeSupported:   false,
+		SupportsSplitWiFi: false,
+		AWGMode:           mode,
 	}
 }
 

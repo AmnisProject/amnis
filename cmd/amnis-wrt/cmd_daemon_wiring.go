@@ -40,6 +40,7 @@ func attachOpenWrtControlAPI(
 		NetMgr:   app.netstack(), SetupSvc: app.newSetupService(cfgMgr),
 		Updater: updater.NewService(&updater.Config{
 			CurrentVersion: version, RepoURL: updater.DefaultReleaseRepo,
+			ArchivePrefix: "amnis-wrt", ChecksumName: "checksums-openwrt.txt",
 			RestartService: func(rCtx context.Context) error { return app.procdService().Restart(rCtx) },
 			Log:            app.log,
 		}),

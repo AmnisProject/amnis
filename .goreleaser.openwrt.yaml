@@ -1,0 +1,115 @@
+# .goreleaser.openwrt.yaml — OpenWrt 23.05 / 24.10 / 25.12+ (fw4/nftables) multi-arch release
+version: 2
+project_name: amnis-wrt
+
+env:
+  - CGO_ENABLED=0
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: amnis-wrt-amd64
+    main: ./cmd/amnis-wrt
+    binary: amnis
+    goos: [linux]
+    goarch: [amd64]
+    flags: [-trimpath, -tags=netgo,osusergo]
+    ldflags:
+      - -s -w -X main.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.Date}}
+
+  - id: amnis-wrt-arm64
+    main: ./cmd/amnis-wrt
+    binary: amnis
+    goos: [linux]
+    goarch: [arm64]
+    flags: [-trimpath, -tags=netgo,osusergo]
+    ldflags:
+      - -s -w -X main.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.Date}}
+
+  - id: amnis-wrt-armv7
+    main: ./cmd/amnis-wrt
+    binary: amnis
+    goos: [linux]
+    goarch: [arm]
+    goarm: ["7"]
+    flags: [-trimpath, -tags=netgo,osusergo]
+    ldflags:
+      - -s -w -X main.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.Date}}
+
+  - id: amnis-wrt-mipsle
+    main: ./cmd/amnis-wrt
+    binary: amnis
+    goos: [linux]
+    goarch: [mipsle]
+    gomips: [softfloat]
+    flags: [-trimpath, -tags=netgo,osusergo]
+    ldflags:
+      - -s -w -X main.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.Date}}
+
+archives:
+  - id: wrt-amd64
+    ids: [amnis-wrt-amd64]
+    formats: ["tar.gz"]
+    name_template: "amnis-wrt_{{ .Version }}_linux_amd64"
+    files:
+      - src: awg-wrt/amd64/amneziawg-go
+        dst: .
+        strip_parent: true
+
+  - id: wrt-arm64
+    ids: [amnis-wrt-arm64]
+    formats: ["tar.gz"]
+    name_template: "amnis-wrt_{{ .Version }}_linux_arm64"
+    files:
+      - src: awg-wrt/arm64/amneziawg-go
+        dst: .
+        strip_parent: true
+
+  - id: wrt-armv7
+    ids: [amnis-wrt-armv7]
+    formats: ["tar.gz"]
+    name_template: "amnis-wrt_{{ .Version }}_linux_armv7"
+    files:
+      - src: awg-wrt/armv7/amneziawg-go
+        dst: .
+        strip_parent: true
+
+  - id: wrt-mipsle
+    ids: [amnis-wrt-mipsle]
+    formats: ["tar.gz"]
+    name_template: "amnis-wrt_{{ .Version }}_linux_mipsle_softfloat"
+    files:
+      - src: awg-wrt/mipsle/amneziawg-go
+        dst: .
+        strip_parent: true
+
+sboms:
+  - id: openwrt-sbom
+    artifacts: archive
+    documents:
+      - "{{ .ArtifactName }}.sbom.json"
+    args: ["scan", "$artifact", "--output", "spdx-json", "--file", "$document"]
+
+signs:
+  - id: openwrt-cosign
+    artifacts: checksum
+    cmd: cosign
+    signature: "${artifact}.bundle"
+    args:
+      - "sign-blob"
+      - "--bundle=${signature}"
+      - "${artifact}"
+      - "--yes"
+
+checksum:
+  name_template: "checksums-openwrt.txt"
+
+changelog:
+  disable: true
+
+release:
+  draft: false
+  prerelease: auto
+  mode: keep-existing

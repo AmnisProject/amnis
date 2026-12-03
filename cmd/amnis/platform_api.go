@@ -28,7 +28,7 @@ func newKeeneticPlatformAPI(client rci.KeeneticClient) api.PlatformController {
 func (k *keeneticPlatformAPI) DeviceInfo(ctx context.Context) api.PlatformDeviceInfo {
 	ver, err := k.client.GetVersion(ctx)
 	if err != nil || ver == nil {
-		return api.PlatformDeviceInfo{}
+		return api.PlatformDeviceInfo{Platform: "keenetic", SupportsSplitWiFi: true}
 	}
 	model := strings.TrimSpace(ver.Model)
 	if model == "" {
@@ -44,10 +44,12 @@ func (k *keeneticPlatformAPI) DeviceInfo(ctx context.Context) api.PlatformDevice
 		mode = "native-3.1"
 	}
 	return api.PlatformDeviceInfo{
-		Model:           model,
-		OSRelease:       osLabel,
-		NativeSupported: native,
-		AWGMode:         mode,
+		Platform:          "keenetic",
+		Model:             model,
+		OSRelease:         osLabel,
+		NativeSupported:   native,
+		SupportsSplitWiFi: true,
+		AWGMode:           mode,
 	}
 }
 

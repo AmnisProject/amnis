@@ -29,6 +29,8 @@ type Config struct {
 	CurrentVersion  string
 	RepoURL         string
 	GitHubAPIBase   string
+	ArchivePrefix   string
+	ChecksumName    string
 	TargetAmnisBin  string
 	TargetAmnisLink string
 	TargetAWGBin    string
@@ -187,11 +189,10 @@ func (s *Service) StageAndVerify(ctx context.Context, targetVer, repoOverride st
 	if err != nil {
 		return nil, err
 	}
-	verNoV := strings.TrimPrefix(ver, "v")
 	repoBase := strings.TrimRight(repoURL, "/")
-	tarName := fmt.Sprintf("amnis_%s_%s.tar.gz", verNoV, archTarget)
+	tarName, sumFile := ReleaseAssetNames(s.cfg.ArchivePrefix, s.cfg.ChecksumName, ver, archTarget, checksumSuffix)
 	tarURL := fmt.Sprintf("%s/releases/download/%s/%s", repoBase, ver, tarName)
-	sumURL := fmt.Sprintf("%s/releases/download/%s/checksums-%s.txt", repoBase, ver, checksumSuffix)
+	sumURL := fmt.Sprintf("%s/releases/download/%s/%s", repoBase, ver, sumFile)
 
 	tmpDir, err := os.MkdirTemp("", "amnis-ota-*")
 	if err != nil {

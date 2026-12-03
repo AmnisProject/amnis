@@ -18,10 +18,13 @@ const maxLogTailReadBytes = 256 * 1024
 func (s *Server) handleSystemInfo(w http.ResponseWriter, r *http.Request) {
 	caps := s.detectVPNCapabilities(r.Context())
 	model := ""
+	supportsSplitWiFi := caps.Platform == "keenetic"
 	if s.deps.Platform != nil {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
-		model = strings.TrimSpace(s.deps.Platform.DeviceInfo(ctx).Model)
+		info := s.deps.Platform.DeviceInfo(ctx)
 		cancel()
+		model = strings.TrimSpace(info.Model)
+		supportsSplitWiFi = info.SupportsSplitWiFi
 	}
 
 	segment := ""
@@ -50,6 +53,8 @@ func (s *Server) handleSystemInfo(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"version":             s.deps.Version,
+		"platform":            caps.Platform,
+		"supports_split_wifi": supportsSplitWiFi,
 		"model":               model,
 		"arch":                runtime.GOARCH,
 		"os_release":          caps.OSRelease,

@@ -160,13 +160,15 @@ func dispatchCommand(ctx context.Context, cmdArgs []string, app *App) error {
 	case "update":
 		return cli.RunUpdate(ctx, cmdArgs[1:], app.log, &cli.UpdateOptions{
 			CurrentVersion: version,
+			ArchivePrefix:  "amnis-wrt",
+			ChecksumName:   "checksums-openwrt.txt",
 			RestartService: func(rCtx context.Context) error {
 				return app.procdService().Restart(rCtx)
 			},
 		})
 	case "vpn":
 		cfg, mgr := app.config()
-		return cli.RunVPNUserspace(cmdArgs[1:], cfg, mgr, app.vpnStoreInstance(), app.log, reload)
+		return cli.RunVPNUserspace(ctx, cmdArgs[1:], cfg, mgr, app.vpnStoreInstance(), app.log, reload)
 	case "ulm":
 		cfg, mgr := app.config()
 		return cli.RunULM(ctx, cmdArgs[1:], cfg, mgr, app.astGuard(), app.log, cli.ULMOptions{OnReload: reload})

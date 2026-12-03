@@ -123,7 +123,7 @@ func ExtractAndInstallTarball(tarPath, amnisBin, amnisLink, awgBin string) (back
 			continue
 		}
 		switch filepath.Base(hdr.Name) {
-		case "amnis", "amnis-core":
+		case "amnis", "amnis-core", "amnis-wrt":
 			if mkErr := os.MkdirAll(filepath.Dir(amnisBin), 0o755); mkErr != nil {
 				backup.Rollback()
 				return nil, false, mkErr

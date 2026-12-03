@@ -158,8 +158,8 @@
       </div>
 
       <div class="node-grid mono">
-        <div><span class="muted">Model:</span> <strong>{sysInfo?.model || 'Keenetic'}</strong></div>
-        <div><span class="muted">KeeneticOS:</span> <strong>{sysInfo?.os_release || '—'}</strong></div>
+        <div><span class="muted">Model:</span> <strong>{sysInfo?.model || (sysInfo?.platform === 'openwrt' ? 'OpenWrt' : 'Keenetic')}</strong></div>
+        <div><span class="muted">{sysInfo?.platform === 'openwrt' ? 'OpenWrt:' : 'KeeneticOS:'}</span> <strong>{sysInfo?.os_release || '—'}</strong></div>
         <div><span class="muted">Amnis:</span> <strong>{sysInfo?.version || version || '—'} ({sysInfo?.arch || '—'})</strong></div>
         <div><span class="muted">PID / Uptime:</span> <strong>{sysInfo?.pid || '—'} · {snap ? formatDurationSec(snap.system.uptime / 1e9) : '—'}</strong></div>
         <div><span class="muted">Segment / MAC:</span> <strong>{sysInfo?.segment || '—'} · {sysInfo?.xt_mac_backend || 'auto'}</strong></div>

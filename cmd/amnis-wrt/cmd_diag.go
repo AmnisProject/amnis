@@ -6,7 +6,10 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/signal"
 	"strconv"
+	"syscall"
+	"time"
 
 	"github.com/AmnisProject/amnis/internal/cli"
 	"github.com/AmnisProject/amnis/internal/core/diag"
@@ -31,15 +34,39 @@ type openwrtStatusReport struct {
 
 func runStatus(ctx context.Context, args []string, app *App) error {
 	fs := flag.NewFlagSet("status", flag.ContinueOnError)
-	var wantJSON bool
+	var wantJSON, watch bool
 	fs.BoolVar(&wantJSON, "json", false, "Output status report as JSON")
+	fs.BoolVar(&watch, "watch", false, "Live refresh every 2 seconds")
+	fs.BoolVar(&watch, "w", false, "Alias for --watch")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
 		}
 		return err
 	}
+	if !watch || wantJSON {
+		return renderStatusOnce(ctx, app, wantJSON)
+	}
 
+	watchCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	ticker := time.NewTicker(2 * time.Second)
+	defer ticker.Stop()
+	for {
+		termui.Writef(os.Stdout, "%s", termui.ClearScreen())
+		if err := renderStatusOnce(watchCtx, app, false); err != nil {
+			return err
+		}
+		cli.RenderLines(termui.Gray("  Press Ctrl+C to exit live watch mode (refreshing every 2s)..."))
+		select {
+		case <-watchCtx.Done():
+			return nil
+		case <-ticker.C:
+		}
+	}
+}
+
+func renderStatusOnce(ctx context.Context, app *App, wantJSON bool) error {
 	cfg, _ := app.config()
 	paths := platform.DefaultPaths()
 	pidFile := cli.ResolvePIDFile()

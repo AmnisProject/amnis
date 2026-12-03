@@ -152,7 +152,11 @@
     </div>
     {#if caps}
       <span class="badge {caps.native_supported ? 'stream' : 'accent'} mono">
-        {caps.native_supported ? `KeeneticOS ${caps.os_release} · Native AWG 3.1+` : `Userspace amneziawg-go · ${caps.os_release || 'Legacy'}`}
+        {caps.platform === 'openwrt'
+          ? `OpenWrt ${caps.os_release || ''} · Userspace AWG 3.1+`.trim()
+          : caps.native_supported
+            ? `KeeneticOS ${caps.os_release} · Native AWG 3.1+`
+            : `Userspace amneziawg-go · ${caps.os_release || 'Legacy'}`}
       </span>
     {/if}
   </div>
@@ -262,7 +266,9 @@
                 </button>
               </div>
             {:else}
-              <div class="muted" style="font-size: 12.5px;">{t('vpnBackendLegacyOnly')}</div>
+              <div class="muted" style="font-size: 12.5px;">
+                {caps?.platform === 'openwrt' ? t('vpnBackendOpenWrtOnly') : t('vpnBackendLegacyOnly')}
+              </div>
             {/if}
           </div>
         {/if}

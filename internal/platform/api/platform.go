@@ -8,10 +8,12 @@ import (
 
 // PlatformDeviceInfo reports router hardware/OS metadata and native AWG capabilities.
 type PlatformDeviceInfo struct {
-	Model           string
-	OSRelease       string
-	NativeSupported bool
-	AWGMode         string
+	Platform          string
+	Model             string
+	OSRelease         string
+	NativeSupported   bool
+	SupportsSplitWiFi bool
+	AWGMode           string
 }
 
 // SetupSegment describes a selectable LAN bridge/segment in the setup wizard.

@@ -16,6 +16,7 @@ import (
 )
 
 type vpnCapabilities struct {
+	Platform           string `json:"platform,omitempty"`
 	NativeSupported    bool   `json:"native_supported"`
 	UserspaceAvailable bool   `json:"userspace_available"`
 	OSRelease          string `json:"os_release"`
@@ -42,7 +43,7 @@ type vpnProfileDetails struct {
 }
 
 func (s *Server) detectVPNCapabilities(ctx context.Context) vpnCapabilities {
-	caps := vpnCapabilities{}
+	caps := vpnCapabilities{Platform: platform.DefaultPaths().Platform}
 	if _, err := os.Stat(platform.DefaultPaths().AWGBin); err == nil {
 		caps.UserspaceAvailable = true
 	}
@@ -50,6 +51,9 @@ func (s *Server) detectVPNCapabilities(ctx context.Context) vpnCapabilities {
 		vCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 		info := s.deps.Platform.DeviceInfo(vCtx)
 		cancel()
+		if info.Platform != "" {
+			caps.Platform = info.Platform
+		}
 		caps.OSRelease = info.OSRelease
 		caps.NativeSupported = info.NativeSupported
 		caps.AWGMode = info.AWGMode

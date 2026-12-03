@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
+	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/core/setup"
 	"github.com/AmnisProject/amnis/internal/core/ulm/catalog"
 	"github.com/AmnisProject/amnis/internal/platform/atomicfs"
@@ -40,22 +41,32 @@ func (s *Server) handleSetupAudit(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	var audit any
+	plat := platform.DefaultPaths().Platform
+	supportsSplitWiFi := plat == "keenetic"
 	if s.deps.Platform != nil {
 		audit = s.deps.Platform.AuditReport(ctx)
+		info := s.deps.Platform.DeviceInfo(ctx)
+		if info.Platform != "" {
+			plat = info.Platform
+		}
+		supportsSplitWiFi = info.SupportsSplitWiFi
 	}
 	disc := s.collectSetupDiscovery(ctx)
 	cat := catalog.MustLoad()
 	writeJSON(w, http.StatusOK, map[string]any{
-		"audit":            audit,
-		"segments":         disc.Segments,
-		"profiles":         disc.Profiles,
-		"has_password":     disc.HasPassword,
-		"current_bridge":   disc.CurrentBridge,
-		"current_relay":    disc.CurrentRelay,
-		"current_dns":      disc.CurrentDNS,
-		"catalog":          cat.All(),
-		"default_ulm_ids":  cat.DefaultEnabledIDs(),
-		"default_web_port": config.DefaultWebUIPort,
+		"platform":            plat,
+		"supports_split_wifi": supportsSplitWiFi,
+		"default_bridge":      platform.DefaultPaths().DefaultBridge,
+		"audit":               audit,
+		"segments":            disc.Segments,
+		"profiles":            disc.Profiles,
+		"has_password":        disc.HasPassword,
+		"current_bridge":      disc.CurrentBridge,
+		"current_relay":       disc.CurrentRelay,
+		"current_dns":         disc.CurrentDNS,
+		"catalog":             cat.All(),
+		"default_ulm_ids":     cat.DefaultEnabledIDs(),
+		"default_web_port":    config.DefaultWebUIPort,
 	})
 }
 

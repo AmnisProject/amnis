@@ -22,6 +22,8 @@ type UpdateOptions struct {
 	CurrentVersion  string
 	ServiceScript   string
 	GitHubAPIBase   string
+	ArchivePrefix   string
+	ChecksumName    string
 	TargetAmnisBin  string
 	TargetAmnisLink string
 	TargetAWGBin    string
@@ -75,6 +77,8 @@ func RunUpdate(ctx context.Context, args []string, l *logger.Logger, opts *Updat
 		CurrentVersion:  eff.CurrentVersion,
 		RepoURL:         repoURL,
 		GitHubAPIBase:   eff.GitHubAPIBase,
+		ArchivePrefix:   eff.ArchivePrefix,
+		ChecksumName:    eff.ChecksumName,
 		TargetAmnisBin:  eff.TargetAmnisBin,
 		TargetAmnisLink: eff.TargetAmnisLink,
 		TargetAWGBin:    eff.TargetAWGBin,
