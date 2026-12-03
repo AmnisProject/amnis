@@ -1,6 +1,7 @@
 package dns
 
 import (
+	"context"
 	"encoding/binary"
 	"errors"
 	"log/slog"
@@ -43,15 +44,15 @@ func (b *AmnisDNSBridge) handleUDPPacket(
 	upstream **net.UDPConn,
 ) {
 	start := time.Now()
-	upstreamAddr, listenPort, disableIPv6, allowFallback := b.snapshotSettings()
+	snap := b.snapshotSettings()
 
 	// Loopback guard prevents infinite recursion if NDM misroutes port 53 or our listen port back to us.
-	if clientAddr.IP.IsLoopback() && (clientAddr.Port == 53 || clientAddr.Port == listenPort) {
+	if clientAddr.IP.IsLoopback() && (clientAddr.Port == 53 || clientAddr.Port == snap.listenPort) {
 		b.l.Warn("DNS loopback detected, dropping query", slog.String("client", clientAddr.String()))
 		return
 	}
 
-	info, ok := b.inspectQuery(data, disableIPv6)
+	info, ok := b.inspectQuery(data, snap.disableIPv6)
 	if !ok {
 		return
 	}
@@ -61,7 +62,7 @@ func (b *AmnisDNSBridge) handleUDPPacket(
 		return
 	}
 
-	rn, usedUpstream, err := b.relayUDP(data, respBuf, info.txID, upstreamAddr, allowFallback, upstream)
+	rn, usedUpstream, err := b.relayUDP(data, respBuf, info.domain, info.txID, snap, upstream)
 	if err != nil {
 		b.l.Warn("DNS upstream relay failed",
 			slog.String("domain", info.domain),
@@ -78,7 +79,7 @@ func (b *AmnisDNSBridge) handleUDPPacket(
 
 	_, _ = conn.WriteToUDP(respBuf[:rn], clientAddr)
 	took := time.Since(start)
-	b.recordQueryEvent("udp", clientIP, devName, strings.TrimSuffix(info.domain, "."), status, uint32(info.routeID), info.listName, usedUpstream, upstreamAddr, ips, took)
+	b.recordQueryEvent("udp", clientIP, devName, strings.TrimSuffix(info.domain, "."), status, uint32(info.routeID), info.listName, usedUpstream, snap.upstreamAddr, ips, took)
 
 	b.qlog.Info("dns query processed",
 		slog.String(logger.KeyOp, "dns-snoop"),
@@ -146,11 +147,30 @@ func (b *AmnisDNSBridge) inspectQuery(data []byte, disableIPv6 bool) (queryInspe
 
 func (b *AmnisDNSBridge) relayUDP(
 	data, respBuf []byte,
+	domain string,
 	expectedID uint16,
-	upstreamAddr string,
-	allowFallback bool,
+	snap dnsSettingsSnapshot,
 	cached **net.UDPConn,
 ) (n int, usedUpstream string, err error) {
+	// 1. Private Split-DNS zones take strict precedence and never leak to public DoH/WAN.
+	if zoneDomain, zoneUp, ok := snap.splitZones.Resolve(domain); ok {
+		n, err := dialAndExchangeUDP(zoneUp, data, respBuf, expectedID)
+		return n, "zone:" + zoneDomain, err
+	}
+
+	// 2. Built-in Go DoH when enabled and no explicit LocalUpstream (e.g. AGH) overrides it.
+	if snap.builtInDoH && snap.upstreamAddr == defaultLocalUpstream && snap.dohClient != nil {
+		ctx := snap.ctx
+		if ctx == nil {
+			ctx = context.Background()
+		}
+		if out, label, dohErr := snap.dohClient.Exchange(ctx, data, expectedID); dohErr == nil && len(out) <= len(respBuf) {
+			copy(respBuf, out)
+			return len(out), label, nil
+		}
+	}
+
+	upstreamAddr := snap.upstreamAddr
 	if *cached == nil {
 		c, err := net.DialTimeout("udp", upstreamAddr, fallbackDialTimeout)
 		if err == nil {
@@ -175,7 +195,7 @@ func (b *AmnisDNSBridge) relayUDP(
 		}
 	}
 
-	if allowFallback {
+	if snap.allowFallback {
 		n, err := dialAndExchangeUDP(plaintextFallback, data, respBuf, expectedID)
 		return n, plaintextFallback, err
 	}

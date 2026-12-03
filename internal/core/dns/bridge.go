@@ -50,6 +50,9 @@ type AmnisDNSBridge struct {
 	upstreamAddr           string
 	disableIPv6            bool
 	allowPlaintextFallback bool
+	builtInDoH             bool
+	dohClient              *DoHClient
+	splitZones             *SplitZoneRouter
 
 	conn        *net.UDPConn
 	tcpListener *net.TCPListener
@@ -234,10 +237,4 @@ func (b *AmnisDNSBridge) Probe(_ context.Context) error {
 		return fmt.Errorf("dns: service not running (status: %s)", b.status)
 	}
 	return nil
-}
-
-func (b *AmnisDNSBridge) snapshotSettings() (upstream string, listenPort int, disableIPv6, allowFallback bool) {
-	b.mu.RLock()
-	defer b.mu.RUnlock()
-	return b.upstreamAddr, b.listenPort, b.disableIPv6, b.allowPlaintextFallback
 }
