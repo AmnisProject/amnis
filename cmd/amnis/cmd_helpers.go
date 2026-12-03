@@ -95,7 +95,7 @@ func registerVPNPayloads(
 			userspaceIdx++
 			uv.SetRouteID(pol.RouteID)
 			uv.SetConfig(effCfg)
-			orchestrator.Register(uv)
+			orchestrator.Register(wrapWithFailover(&conn, store, tCfg, uv, l))
 			if primaryIface == "" {
 				primaryIface = ifaceName
 			}
@@ -115,7 +115,7 @@ func registerVPNPayloads(
 		}
 		nv.SetRouteID(pol.RouteID)
 		nv.SetConfig(effCfg)
-		orchestrator.Register(nv)
+		orchestrator.Register(wrapWithFailover(&conn, store, tCfg, nv, l))
 		if primaryIface == "" && conn.Interface != "" {
 			primaryIface = conn.Interface
 		}
