@@ -48,7 +48,7 @@ func KeeneticEntwarePaths() *Paths {
 		CacheDir:          "/opt/var/amnis/cache",
 		LogFile:           "/opt/var/log/amnis.log",
 		QueryLogFile:      "/opt/var/log/amnis-queries.log",
-		PIDFile:           "/opt/var/run/amnis.pid",
+		PIDFile:           "/var/run/amnis.pid",
 		AmnisBin:          "/opt/sbin/amnis",
 		AmnisLink:         "/opt/bin/amnis",
 		AWGBin:            "/opt/bin/amneziawg-go",
