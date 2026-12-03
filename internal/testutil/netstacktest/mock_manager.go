@@ -41,6 +41,7 @@ type MockFirewall struct {
 	AnchorBridge string
 	AppliedRules []string
 	DeviceRules  []netstack.DeviceRule
+	SubnetRules  []netstack.SubnetRule
 	Cleanups     int
 	ApplyErr     error
 }

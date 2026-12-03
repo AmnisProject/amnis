@@ -50,10 +50,19 @@ type DeviceTraffic struct {
 	VPNTxBytes uint64
 }
 
+// SubnetRule describes an explicit IPv4 CIDR routed through a VPN policy table
+// before the global RFC1918 LAN bypass rules in AMNIS_MANGLE.
+type SubnetRule struct {
+	CIDR    string
+	RouteID uint32
+	Fwmark  uint32
+}
+
 // FirewallManager defines the contract for iptables mangle/NAT/FORWARD orchestration.
 type FirewallManager interface {
 	SetAnchorBridge(bridge string)
 	ApplyMangleRules(ctx context.Context, mark uint32, ipsetName string) error
+	ApplySubnetRules(ctx context.Context, rules []SubnetRule) error
 	ApplyDeviceRules(ctx context.Context, ipset IPSetManager, rules []DeviceRule) (string, error)
 	SyncDeviceAccounting(ctx context.Context, vpnIface string, clientIPs []string) error
 	ReadDeviceAccounting(ctx context.Context) (map[string]DeviceTraffic, error)
