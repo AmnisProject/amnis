@@ -111,6 +111,7 @@ func TestDependencyInversion(t *testing.T) {
 		"internal/core/devices/",
 		"internal/core/diag/",
 		"internal/core/dns/",
+		"internal/core/platform/",
 		"internal/core/setup/",
 		"internal/core/supervisor/",
 		"internal/core/ulm/",
