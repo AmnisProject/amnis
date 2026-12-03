@@ -23,7 +23,6 @@ import (
 	"github.com/AmnisProject/amnis/internal/core/vpn"
 	"github.com/AmnisProject/amnis/internal/platform/logger"
 	"github.com/AmnisProject/amnis/internal/platform/netstack"
-	"github.com/AmnisProject/amnis/internal/platform/rci"
 	"github.com/AmnisProject/amnis/internal/platform/updater"
 )
 
@@ -37,7 +36,7 @@ type Deps struct {
 	DevTracker       *devices.Tracker
 	DNSBridge        *dns.AmnisDNSBridge
 	VPNStore         *vpn.Store
-	RCI              rci.KeeneticClient
+	Platform         PlatformController
 	NetMgr           netstack.Manager
 	SetupSvc         *setup.Service
 	Updater          *updater.Service

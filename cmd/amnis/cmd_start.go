@@ -111,7 +111,7 @@ func runStart(
 	hub.Register(orchestrator)
 	hub.Register(telemetry.NewSystemProvider())
 	hub.Register(telemetry.NewIPSetProvider(telemetry.DefaultExec, config.DefaultIPSetName))
-	hub.Register(telemetry.NewVPNProvider(client))
+	hub.Register(telemetry.NewVPNProvider(keenetic.NewRCITunnelProbe(client)))
 
 	devTracker := newDeviceTracker(client, netMgr, l)
 	dnsBridge := dns.NewAmnisDNSBridge(ulmCoord, netMgr.IPSet(), l)

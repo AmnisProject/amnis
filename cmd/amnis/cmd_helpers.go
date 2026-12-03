@@ -8,14 +8,15 @@ import (
 	"os/exec"
 	"strings"
 
+	"github.com/AmnisProject/amnis/internal/cli"
 	"github.com/AmnisProject/amnis/internal/core/config"
 	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/core/supervisor"
 	"github.com/AmnisProject/amnis/internal/core/ulm"
-	"github.com/AmnisProject/amnis/internal/core/ulm/catalog"
 	"github.com/AmnisProject/amnis/internal/core/vpn"
 	"github.com/AmnisProject/amnis/internal/platform/deploy"
 	"github.com/AmnisProject/amnis/internal/platform/keenetic"
+	"github.com/AmnisProject/amnis/internal/platform/keenetic/keeneticvpn"
 	"github.com/AmnisProject/amnis/internal/platform/logger"
 	"github.com/AmnisProject/amnis/internal/platform/netstack"
 	"github.com/AmnisProject/amnis/internal/platform/rci"
@@ -47,7 +48,7 @@ func registerVPNPayloads(
 				if !strings.HasPrefix(conn.Profile, "nwg") && !strings.HasPrefix(conn.Profile, "awg") {
 					rciID = conn.Profile
 				}
-				sp := vpn.NewSystemProvisioner(conn.ID, rciID, linuxIface, client, netMgr, l)
+				sp := keeneticvpn.NewSystemProvisioner(conn.ID, rciID, linuxIface, client, netMgr, l)
 				sp.SetRouteID(pol.RouteID)
 				orchestrator.Register(sp)
 				if primaryIface == "" {
@@ -108,7 +109,7 @@ func registerVPNPayloads(
 			continue
 		}
 
-		nv := vpn.NewNativeProvisioner(conn.ID, client, netMgr, l)
+		nv := keeneticvpn.NewNativeProvisioner(conn.ID, client, netMgr, l)
 		if sc := sysctx.Get(); sc != nil && sc.Registry != nil {
 			reg := sc.Registry
 			nv.SetRefreshHook(func(rCtx context.Context) { _ = reg.Refresh(rCtx) })
@@ -137,7 +138,7 @@ func resolveSystemTunnelInterface(ctx context.Context, client rci.KeeneticClient
 		if ifaces, err := client.GetInterfaces(ctx); err == nil {
 			for i := range ifaces {
 				if strings.EqualFold(ifaces[i].ID, profile) {
-					if strings.EqualFold(ifaces[i].Type, vpn.TypeWireguard) {
+					if strings.EqualFold(ifaces[i].Type, keeneticvpn.TypeWireguard) {
 						return fmt.Sprintf("nwg%d", ifaces[i].Index)
 					}
 					return ifaces[i].ID
@@ -197,10 +198,7 @@ func hasUserspaceBinary() bool {
 
 // ensureBuiltInAIList keeps all configured built-in curated catalog lists synchronized on disk.
 func ensureBuiltInAIList(ctx context.Context, cfg *config.AmnisConfig, l *logger.Logger) {
-	if cfg == nil {
-		return
-	}
-	catalog.MustLoad().SyncConfigured(ctx, cfg.ULM.Providers, l)
+	cli.SyncBuiltInLists(ctx, cfg, l)
 }
 
 // ensureInitScriptSynced keeps an already-installed /opt/etc/init.d/S96amnis script
@@ -212,28 +210,9 @@ func ensureInitScriptSynced(ctx context.Context, l *logger.Logger) {
 }
 
 func ensureRouteIPSets(ctx context.Context, cfg *config.AmnisConfig, netMgr netstack.Manager, ulmCoord *ulm.Coordinator, l *logger.Logger) {
-	var cidrsByRoute map[ulm.RouteID][]string
-	if ulmCoord != nil {
-		cidrsByRoute = ulmCoord.CIDRsByRoute()
-	}
-	for _, pol := range config.ActiveRoutePolicies(cfg) {
-		exists, err := netMgr.IPSet().Exists(ctx, pol.IPSetName)
-		if err != nil || !exists {
-			if cErr := netMgr.IPSet().Create(ctx, pol.IPSetName, "hash:net"); cErr != nil {
-				l.Warn("failed to ensure hash:net ipset", slog.String(logger.KeySet, pol.IPSetName), slog.Any(logger.KeyError, cErr))
-			}
-			if cidrs := cidrsByRoute[ulm.RouteID(pol.RouteID)]; len(cidrs) > 0 {
-				_ = netMgr.IPSet().AddBatch(ctx, pol.IPSetName, cidrs)
-			}
-		}
-	}
+	cli.EnsureRouteIPSets(ctx, cfg, netMgr, ulmCoord, l)
 }
 
 func applyRouteMangleRules(ctx context.Context, cfg *config.AmnisConfig, netMgr netstack.Manager, l *logger.Logger) {
-	for _, pol := range config.ActiveRoutePolicies(cfg) {
-		if err := netMgr.Firewall().ApplyMangleRules(ctx, pol.Fwmark, pol.IPSetName); err != nil {
-			l.Warn("failed to apply mangle rules", slog.String(logger.KeySet, pol.IPSetName), slog.Any(logger.KeyError, err))
-		}
-	}
-	applySiteToSiteSubnets(ctx, cfg, netMgr, l)
+	cli.ApplyRouteMangleRules(ctx, cfg, netMgr, localLANPrefixes, l)
 }

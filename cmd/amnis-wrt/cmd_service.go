@@ -1,0 +1,166 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/AmnisProject/amnis/internal/cli"
+	"github.com/AmnisProject/amnis/internal/core/diag"
+	"github.com/AmnisProject/amnis/internal/core/platform"
+	"github.com/AmnisProject/amnis/internal/platform/atomicfs"
+	"github.com/AmnisProject/amnis/internal/platform/termui"
+)
+
+func isServicePaused() bool {
+	data, err := os.ReadFile(platform.DefaultPaths().EnvFile)
+	if err != nil {
+		return false
+	}
+	return strings.Contains(string(data), "AMNIS_STATE=paused")
+}
+
+func writeServiceState(state string) error {
+	envPath := platform.DefaultPaths().EnvFile
+	if err := os.MkdirAll(filepath.Dir(envPath), 0o755); err != nil {
+		return fmt.Errorf("service: mkdir %s: %w", filepath.Dir(envPath), err)
+	}
+	return atomicfs.WriteFile(envPath, []byte("AMNIS_STATE="+state+"\n"), 0o644)
+}
+
+func restartIfDaemonRunning(ctx context.Context, app *App) {
+	procd := app.procdService()
+	if !procd.IsInstalled() {
+		return
+	}
+	if _, alive := diag.IsProcessAlive(cli.ResolvePIDFile()); !alive {
+		return
+	}
+	_ = procd.Restart(ctx)
+}
+
+func runService(ctx context.Context, args []string, app *App) error {
+	if len(args) == 0 || cli.IsHelpFlag(args[0]) {
+		cli.RenderLines(
+			"Usage: amnis service <start|stop|restart|reload|enable|disable|status|pause|resume>",
+			"  Shortcuts: amnis stop | restart | pause | resume",
+		)
+		return nil
+	}
+
+	procd := app.procdService()
+	action := strings.ToLower(strings.TrimSpace(args[0]))
+
+	switch action {
+	case "status":
+		pid, alive := diag.IsProcessAlive(cli.ResolvePIDFile())
+		state := "STOPPED"
+		if alive {
+			state = fmt.Sprintf("RUNNING (PID %d)", pid)
+			if isServicePaused() {
+				state += " [PAUSED]"
+			}
+		}
+		cli.RenderLines(
+			termui.KV("Service", state),
+			termui.KV("Init Script", procd.InitPath()),
+		)
+		return nil
+
+	case "pause":
+		if err := writeServiceState("paused"); err != nil {
+			return err
+		}
+		_ = app.dnsInterceptor().RemoveHook(ctx)
+		restartIfDaemonRunning(ctx, app)
+		cli.RenderLines("  " + termui.BadgeWarn("Amnis PAUSED — DNS DNAT removed, traffic flows directly via stock OpenWrt."))
+		return nil
+
+	case "resume":
+		if err := writeServiceState("running"); err != nil {
+			return err
+		}
+		restartIfDaemonRunning(ctx, app)
+		cli.RenderLines("  " + termui.BadgeOK("Amnis RESUMED — policy routing and DNS snooping active."))
+		return nil
+
+	case "start", "stop", "restart", "reload", "enable", "disable":
+		if !procd.IsInstalled() {
+			if action == "stop" {
+				_ = app.dnsInterceptor().RemoveHook(ctx)
+				_ = app.netstack().Firewall().Cleanup(ctx)
+				cli.RenderLines("  " + termui.BadgeOK("Cleaned up nftables table inet amnis (procd script not installed)."))
+				return nil
+			}
+			return fmt.Errorf("procd init script %s not installed (run 'amnis setup' first)", procd.InitPath())
+		}
+		if err := procd.Action(ctx, action); err != nil {
+			return err
+		}
+		if action == "stop" {
+			_ = app.dnsInterceptor().RemoveHook(ctx)
+			_ = app.netstack().Firewall().Cleanup(ctx)
+		}
+		cli.RenderLines("  " + termui.BadgeOK("procd service "+action+" completed."))
+		return nil
+
+	default:
+		return fmt.Errorf("unknown service action: %s", action)
+	}
+}
+
+func runUninstall(ctx context.Context, args []string, app *App) error {
+	fs := flag.NewFlagSet("uninstall", flag.ContinueOnError)
+	var full, yes bool
+	fs.BoolVar(&full, "full", false, "Also wipe /etc/amnis configs, VPN profiles, cache, and logs")
+	fs.BoolVar(&yes, "yes", false, "Skip interactive confirmation prompt")
+	fs.BoolVar(&yes, "y", false, "Alias for --yes")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return nil
+		}
+		return err
+	}
+
+	ok, err := cli.ConfirmDestructive("Uninstall Amnis from OpenWrt?", yes)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		cli.RenderLines("  " + termui.BoldAmber("Uninstall cancelled."))
+		return nil
+	}
+
+	procd := app.procdService()
+	if procd.IsInstalled() {
+		_ = procd.Stop(ctx)
+		_ = procd.Remove(ctx)
+	}
+	_ = app.dnsInterceptor().RemoveHook(ctx)
+	_ = app.netstack().Firewall().Cleanup(ctx)
+
+	paths := platform.DefaultPaths()
+	_ = os.Remove(paths.PIDFile)
+	for _, bin := range paths.UninstallBins() {
+		_ = os.Remove(bin)
+	}
+	if full {
+		for _, dir := range paths.UninstallDataDirs() {
+			_ = os.RemoveAll(dir)
+		}
+		_ = os.RemoveAll(paths.CacheDir)
+		for _, pattern := range paths.UninstallLogGlobs() {
+			if matches, err := filepath.Glob(pattern); err == nil {
+				for _, m := range matches {
+					_ = os.Remove(m)
+				}
+			}
+		}
+	}
+	cli.RenderLines("  " + termui.BadgeOK("Amnis uninstalled cleanly from OpenWrt."))
+	return nil
+}

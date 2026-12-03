@@ -1,4 +1,4 @@
-package vpn
+package keeneticvpn
 
 import (
 	"testing"
@@ -92,30 +92,6 @@ func TestNativeProvisioner_MapObfuscation(t *testing.T) {
 	}
 	if asc.H1.Value() != "1" || asc.H2.Value() != "2" {
 		t.Error("H-params mapping failed")
-	}
-}
-
-func TestBuildUAPIConfig_AWG31(t *testing.T) {
-	cfg := &parsers.TransportConfig{
-		Protocol: parsers.ProtoAWG,
-		Endpoint: "198.51.100.1:51820",
-		Auth: map[string]string{
-			"PrivateKey": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-			"PublicKey":  "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=",
-		},
-		Obfs: map[string]interface{}{
-			"Jc": "4",
-			"H1": "100-200",
-			"I1": "<b 0xc000>",
-		},
-	}
-
-	uapi, err := BuildUAPIConfig(cfg)
-	if err != nil {
-		t.Fatalf("BuildUAPIConfig failed: %v", err)
-	}
-	if uapi == "" {
-		t.Fatal("expected non-empty UAPI payload")
 	}
 }
 

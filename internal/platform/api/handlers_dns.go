@@ -147,16 +147,13 @@ func (s *Server) handleDNSConfigPut(w http.ResponseWriter, r *http.Request) {
 		s.deps.DNSBridge.SetSplitZones(activeZones)
 	}
 
-	if s.deps.RCI != nil {
-		rciCtx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
-		_ = s.deps.RCI.SetIPv6State(rciCtx, !req.DisableIPv6)
-		if localUp == "" && req.ForceDoH {
-			urls := make([]string, 0, len(cleaned))
-			for _, u := range cleaned {
-				urls = append(urls, u.URL)
-			}
-			_ = s.deps.RCI.ConfigureDoH(rciCtx, urls)
+	if s.deps.Platform != nil {
+		pCtx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		urls := make([]string, 0, len(cleaned))
+		for _, u := range cleaned {
+			urls = append(urls, u.URL)
 		}
+		s.deps.Platform.ApplyDNSPlatformSettings(pCtx, req.DisableIPv6, req.ForceDoH, localUp, urls)
 		cancel()
 	}
 

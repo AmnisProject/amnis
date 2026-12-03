@@ -103,6 +103,8 @@ func TestDependencyInversion(t *testing.T) {
 		moduleRoot + "internal/platform/tui",
 		moduleRoot + "internal/platform/deploy",
 		moduleRoot + "internal/platform/keenetic",
+		moduleRoot + "internal/platform/openwrt",
+		moduleRoot + "internal/platform/rci",
 		moduleRoot + "internal/platform/api",
 		moduleRoot + "internal/platform/webui",
 	}
@@ -114,6 +116,7 @@ func TestDependencyInversion(t *testing.T) {
 		"internal/core/platform/",
 		"internal/core/setup/",
 		"internal/core/supervisor/",
+		"internal/core/telemetry/",
 		"internal/core/ulm/",
 	}
 	forbiddenInPureDomain := []string{

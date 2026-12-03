@@ -65,3 +65,20 @@ func TestServiceCheck_CachesAndHonorsForce(t *testing.T) {
 		t.Fatalf("expected force check to bypass cache (2 hits), got hits=%d", hits.Load())
 	}
 }
+
+func TestResolveArchAndReleaseAssetNames(t *testing.T) {
+	t.Parallel()
+
+	target, sum, err := ResolveArch("arm")
+	if err != nil || target != "linux_armv7" || sum != "armv7" {
+		t.Fatalf("ResolveArch(arm) = (%q, %q, %v)", target, sum, err)
+	}
+	tarName, sumFile := ReleaseAssetNames("", "", "v1.2.0", "linux_arm64", "arm64")
+	if tarName != "amnis_1.2.0_linux_arm64.tar.gz" || sumFile != "checksums-arm64.txt" {
+		t.Fatalf("default asset names = (%q, %q)", tarName, sumFile)
+	}
+	wrtTar, wrtSum := ReleaseAssetNames("amnis-wrt", "checksums-openwrt.txt", "v1.2.0-beta.1", "linux_armv7", "armv7")
+	if wrtTar != "amnis-wrt_1.2.0-beta.1_linux_armv7.tar.gz" || wrtSum != "checksums-openwrt.txt" {
+		t.Fatalf("openwrt asset names = (%q, %q)", wrtTar, wrtSum)
+	}
+}

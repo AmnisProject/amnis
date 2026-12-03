@@ -25,6 +25,8 @@
   let passwordConfirm = $state('');
   let showPwd = $state(false);
 
+  let supportsSplitWiFi = $state(true);
+  let defaultBridge = $state('br0');
   let segments = $state<SetupSegmentView[]>([{ id: 'Bridge0', bridge: 'br0', description: 'Main Home LAN' }]);
   let segmentChoice = $state('br0');
   let splitSsid = $state('Keenetic-Amnis');
@@ -98,6 +100,14 @@
     try {
       const data = await api.get<SetupAuditResponse>('/api/v1/setup/audit');
       hasExistingPassword = !!data.has_password;
+      if (typeof data.supports_split_wifi === 'boolean') {
+        supportsSplitWiFi = data.supports_split_wifi;
+      } else if (data.platform === 'openwrt') {
+        supportsSplitWiFi = false;
+      }
+      if (data.default_bridge) {
+        defaultBridge = data.default_bridge;
+      }
 
       const discoveredSegs = data.segments ?? [];
       if (discoveredSegs.length > 0) {
@@ -107,11 +117,11 @@
         data.current_bridge ||
         (data.audit?.selected_bridge ? data.audit.selected_bridge.replace(/^Bridge/i, 'br') : '') ||
         segments[0]?.bridge ||
-        'br0';
+        defaultBridge;
       if (segments.some((s) => s.bridge === preferredBridge)) {
         segmentChoice = preferredBridge;
       } else {
-        segmentChoice = segments[0]?.bridge || 'br0';
+        segmentChoice = segments[0]?.bridge || defaultBridge;
       }
 
       const discoveredProfiles = data.profiles ?? [];
@@ -357,10 +367,12 @@
             <select bind:value={segmentChoice}>
               {#each segments as seg (seg.bridge)}
                 <option value={seg.bridge}>
-                  {seg.bridge === 'br0' ? t('wizSegmentMain') : seg.description} ({seg.bridge}{seg.address ? ` · ${seg.address}` : ''})
+                  {seg.bridge === defaultBridge ? t('wizSegmentMain') : seg.description} ({seg.bridge}{seg.address ? ` · ${seg.address}` : ''})
                 </option>
               {/each}
-              <option value={SPLIT_WIFI_VALUE}>{t('wizSegmentSplit')}</option>
+              {#if supportsSplitWiFi}
+                <option value={SPLIT_WIFI_VALUE}>{t('wizSegmentSplit')}</option>
+              {/if}
             </select>
           </label>
 

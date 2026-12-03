@@ -12,12 +12,11 @@ import (
 
 	"github.com/AmnisProject/amnis/internal/core/config"
 	"github.com/AmnisProject/amnis/internal/core/platform"
-	"github.com/AmnisProject/amnis/internal/platform/keenetic"
-	"github.com/AmnisProject/amnis/internal/platform/rci"
 	"github.com/AmnisProject/amnis/pkg/parsers"
 )
 
 type vpnCapabilities struct {
+	Platform           string `json:"platform,omitempty"`
 	NativeSupported    bool   `json:"native_supported"`
 	UserspaceAvailable bool   `json:"userspace_available"`
 	OSRelease          string `json:"os_release"`
@@ -44,27 +43,20 @@ type vpnProfileDetails struct {
 }
 
 func (s *Server) detectVPNCapabilities(ctx context.Context) vpnCapabilities {
-	caps := vpnCapabilities{}
+	caps := vpnCapabilities{Platform: platform.DefaultPaths().Platform}
 	if _, err := os.Stat(platform.DefaultPaths().AWGBin); err == nil {
 		caps.UserspaceAvailable = true
 	}
-	if s.deps.RCI != nil {
+	if s.deps.Platform != nil {
 		vCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-		ver, err := s.deps.RCI.GetVersion(vCtx)
+		info := s.deps.Platform.DeviceInfo(vCtx)
 		cancel()
-		if err == nil && ver != nil {
-			osLabel := strings.TrimSpace(ver.Title)
-			if osLabel == "" {
-				osLabel = strings.TrimSpace(ver.Release)
-			}
-			caps.OSRelease = osLabel
-			if keenetic.IsNativeAWG31Supported(ver.Release, ver.Title) {
-				caps.NativeSupported = true
-				caps.AWGMode = "native-3.1"
-			} else {
-				caps.AWGMode = "userspace-3.1"
-			}
+		if info.Platform != "" {
+			caps.Platform = info.Platform
 		}
+		caps.OSRelease = info.OSRelease
+		caps.NativeSupported = info.NativeSupported
+		caps.AWGMode = info.AWGMode
 	}
 	if caps.AWGMode == "" {
 		if caps.UserspaceAvailable {
@@ -114,47 +106,28 @@ func inspectStoreProfile(raw []byte, routeID uint32) *vpnProfileDetails {
 	return d
 }
 
-func inspectSystemInterface(iface *rci.InterfaceStatus, routeID uint32) (endpoint string, details *vpnProfileDetails) {
-	if iface == nil {
+func inspectSystemTunnel(tun *SystemTunnelInfo, routeID uint32) (endpoint string, details *vpnProfileDetails) {
+	if tun == nil {
 		return "SYSTEM", nil
 	}
 	pol := config.ResolveRoutePolicy(routeID)
-	connected := iface.Link.Value() && iface.Connected.Value()
+	connected := tun.Connected
 	d := &vpnProfileDetails{
-		Iface:      fmt.Sprintf("nwg%d", iface.Index),
-		Address:    strings.TrimSpace(iface.Address),
-		MTU:        iface.MTU,
-		Connected:  &connected,
-		ObfsParams: make(map[string]string),
-		TableID:    pol.TableID,
-		Fwmark:     fmt.Sprintf("0x%x", pol.Fwmark),
+		Iface:           tun.Iface,
+		Address:         strings.TrimSpace(tun.Address),
+		MTU:             tun.MTU,
+		PublicKeyShort:  shortKeyFingerprint(tun.PublicKey),
+		Connected:       &connected,
+		HandshakeAgeSec: tun.HandshakeAgeSec,
+		RxBytes:         tun.RxBytes,
+		TxBytes:         tun.TxBytes,
+		ObfsParams:      make(map[string]string),
+		TableID:         pol.TableID,
+		Fwmark:          fmt.Sprintf("0x%x", pol.Fwmark),
 	}
-	endpoint = "SYSTEM"
-	if iface.Wireguard != nil {
-		d.PublicKeyShort = shortKeyFingerprint(iface.Wireguard.PublicKey)
-		if len(iface.Wireguard.Peer) > 0 {
-			p := &iface.Wireguard.Peer[0]
-			if p.RemoteAddress != "" {
-				if p.RemotePort > 0 {
-					endpoint = fmt.Sprintf("%s:%d", p.RemoteAddress, p.RemotePort)
-				} else {
-					endpoint = p.RemoteAddress
-				}
-			}
-			if p.RXBytes > 0 {
-				d.RxBytes = uint64(p.RXBytes)
-			}
-			if p.TXBytes > 0 {
-				d.TxBytes = uint64(p.TXBytes)
-			}
-			if p.LastHandshake > 0 {
-				if p.LastHandshake >= 1_000_000_000 {
-					d.HandshakeAgeSec = max(0, int(time.Since(time.Unix(int64(p.LastHandshake), 0)).Seconds()))
-				} else {
-					d.HandshakeAgeSec = p.LastHandshake
-				}
-			}
-		}
+	endpoint = strings.TrimSpace(tun.Endpoint)
+	if endpoint == "" {
+		endpoint = "SYSTEM"
 	}
 	return endpoint, d
 }

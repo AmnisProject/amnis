@@ -4,14 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
-	"os/exec"
+	"net/http"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
 	"github.com/AmnisProject/amnis/internal/core/ulm"
 	"golang.org/x/net/dns/dnsmessage"
+	"golang.org/x/sys/unix"
 )
 
 // ProbeTraceResult captures a full end-to-end routing trace for a single domain.
@@ -152,14 +155,49 @@ func sendDNSQuery(addr, domain string, qtype dnsmessage.Type) ([]string, error) 
 	return out, nil
 }
 
-// ProbeTunnelTrace runs a Cloudflare trace over the given tunnel interface.
+// ProbeTunnelTrace runs a Cloudflare trace over the given tunnel interface using a
+// native SO_BINDTODEVICE socket (no external curl binary required on minimal OpenWrt/Entware).
 func ProbeTunnelTrace(ctx context.Context, ifaceName string) (string, error) {
 	cctx, cancel := context.WithTimeout(ctx, 6*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(cctx, "curl", "--interface", ifaceName, "-fsSL", "--max-time", "5", "https://1.1.1.1/cdn-cgi/trace").Output()
+
+	dialer := &net.Dialer{
+		Timeout: 4 * time.Second,
+		Control: func(_, _ string, c syscall.RawConn) error {
+			var bindErr error
+			if err := c.Control(func(fd uintptr) {
+				bindErr = unix.SetsockoptString(int(fd), unix.SOL_SOCKET, unix.SO_BINDTODEVICE, ifaceName)
+			}); err != nil {
+				return err
+			}
+			return bindErr
+		},
+	}
+	transport := &http.Transport{
+		DialContext:         dialer.DialContext,
+		TLSHandshakeTimeout: 4 * time.Second,
+		DisableKeepAlives:   true,
+	}
+	defer transport.CloseIdleConnections()
+
+	req, err := http.NewRequestWithContext(cctx, http.MethodGet, "https://1.1.1.1/cdn-cgi/trace", http.NoBody)
 	if err != nil {
 		return "", err
 	}
+	client := &http.Client{Transport: transport, Timeout: 5 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("trace HTTP %d", resp.StatusCode)
+	}
+	out, err := io.ReadAll(io.LimitReader(resp.Body, 8192))
+	if err != nil {
+		return "", err
+	}
+
 	var ipStr, locStr, coloStr string
 	for _, line := range strings.Split(string(out), "\n") {
 		switch {

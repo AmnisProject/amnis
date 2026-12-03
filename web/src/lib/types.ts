@@ -235,6 +235,7 @@ export interface ActiveConnection {
 }
 
 export interface VPNCapabilities {
+  platform?: 'keenetic' | 'openwrt' | string;
   native_supported: boolean;
   userspace_available: boolean;
   os_release: string;
@@ -280,6 +281,8 @@ export interface VPNProfilesResponse {
 
 export interface SystemInfoResponse {
   version: string;
+  platform?: 'keenetic' | 'openwrt' | string;
+  supports_split_wifi?: boolean;
   model: string;
   arch: string;
   os_release: string;
@@ -336,6 +339,9 @@ export interface SetupSegmentView {
 }
 
 export interface SetupAuditResponse {
+  platform?: 'keenetic' | 'openwrt' | string;
+  supports_split_wifi?: boolean;
+  default_bridge?: string;
   audit?: {
     selected_bridge?: string;
     selected_bridge_id?: number;

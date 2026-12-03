@@ -2,7 +2,7 @@ export type Lang = 'en' | 'ru';
 
 const dict = {
   en: {
-    brandSub: 'Keenetic AWG 3.1+ Router',
+    brandSub: 'AmneziaWG 3.1+ Router',
     navDashboard: 'Dashboard',
     navDns: 'DNS',
     navDevices: 'Devices',
@@ -196,6 +196,7 @@ const dict = {
     vpnBackendNative: 'Native KeeneticOS (nwg*)',
     vpnBackendUserspace: 'Userspace (amneziawg-go / awg0)',
     vpnBackendLegacyOnly: 'This router runs KeeneticOS < 5.2 — only Userspace (amneziawg-go) is supported.',
+    vpnBackendOpenWrtOnly: 'OpenWrt uses bundled Userspace amneziawg-go 3.1+ (Mode A).',
     vpnInspectorTitle: 'Selected Tunnel Parameters',
     vpnObfsTitle: 'AWG 3.1+ Mode A Obfuscation',
     vpnDeleteProfileTitle: 'Delete VPN profile?',
@@ -314,7 +315,7 @@ const dict = {
     foSwitches: 'switches',
   },
   ru: {
-    brandSub: 'Роутер Keenetic · AWG 3.1+',
+    brandSub: 'Роутер · AmneziaWG 3.1+',
     navDashboard: 'Обзор',
     navDns: 'DNS',
     navDevices: 'Устройства',
@@ -508,6 +509,7 @@ const dict = {
     vpnBackendNative: 'Нативный KeeneticOS (nwg*)',
     vpnBackendUserspace: 'Userspace (amneziawg-go / awg0)',
     vpnBackendLegacyOnly: 'На этом роутере KeeneticOS < 5.2 — доступен только режим Userspace (amneziawg-go).',
+    vpnBackendOpenWrtOnly: 'На OpenWrt используется встроенный Userspace amneziawg-go 3.1+ (Mode A).',
     vpnInspectorTitle: 'Параметры выбранного туннеля',
     vpnObfsTitle: 'Обфускация AWG 3.1+ Mode A',
     vpnDeleteProfileTitle: 'Удалить профиль VPN?',

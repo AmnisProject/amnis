@@ -8,11 +8,9 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/signal"
 	"strings"
-	"syscall"
-	"time"
 
+	"github.com/AmnisProject/amnis/internal/cli"
 	"github.com/AmnisProject/amnis/internal/core/config"
 	"github.com/AmnisProject/amnis/internal/core/vpn"
 	"github.com/AmnisProject/amnis/internal/platform/api"
@@ -33,9 +31,7 @@ func isDaemonCommand(cmdArgs []string) bool {
 func runSetup(ctx context.Context, client rci.KeeneticClient, store *vpn.Store, mgr *config.Manager, l *logger.Logger, args []string) error {
 	setupCmd := flag.NewFlagSet("setup", flag.ContinueOnError)
 	var presetPath string
-	var stdinJSON bool
-	var useWebUI bool
-	var useCLI bool
+	var stdinJSON, useWebUI, useCLI bool
 	setupCmd.StringVar(&presetPath, "preset", "", "Path to JSON setup preset")
 	setupCmd.BoolVar(&stdinJSON, "stdin-json", false, "Read setup preset from stdin")
 	setupCmd.BoolVar(&useWebUI, "webui", false, "Launch Web UI setup wizard directly")
@@ -58,7 +54,6 @@ func runSetup(ctx context.Context, client rci.KeeneticClient, store *vpn.Store, 
 		if err != nil {
 			return fmt.Errorf("setup: failed to load preset: %w", err)
 		}
-
 		if preset.SplitWiFiSSID != "" && client != nil {
 			br, provErr := client.ProvisionSplitWiFiSegment(ctx, rci.SplitWiFiConfig{
 				BridgeID:   preset.Bridge,
@@ -153,72 +148,17 @@ func promptSetupInterfaceMode() (string, error) {
 	}
 }
 
-func renderSetupMessage(msg string) {
-	_, _ = fmt.Fprintln(os.Stdout, msg)
-}
+func renderSetupMessage(msg string) { _, _ = fmt.Fprintln(os.Stdout, msg) }
 
 func runWebSetupWizard(ctx context.Context, client rci.KeeneticClient, store *vpn.Store, mgr *config.Manager, l *logger.Logger) error {
-	doneCh := make(chan struct{}, 1)
-	srv := api.NewServer(&api.Deps{
+	return cli.RunWebSetupWizard(ctx, &api.Deps{
 		ConfigMgr:     mgr,
 		VPNStore:      store,
-		RCI:           client,
+		Platform:      newKeeneticPlatformAPI(client),
 		SetupSvc:      newSetupServiceForCLI(mgr, l),
 		StaticHandler: webui.Handler(),
 		PIDFile:       resolvePIDFile(),
 		Version:       version,
-		SetupMode:     true,
-		OnSetupDone: func() {
-			select {
-			case doneCh <- struct{}{}:
-			default:
-			}
-		},
-		Log: l,
+		Log:           l,
 	})
-	token, err := srv.Auth().IssueSetupToken()
-	if err != nil {
-		return fmt.Errorf("webui setup: failed to issue token: %w", err)
-	}
-	if err := srv.Start(ctx); err != nil {
-		return fmt.Errorf("webui setup: %w (hint: stop existing daemon or run 'amnis setup --cli')", err)
-	}
-	defer func() {
-		shutCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		defer cancel()
-		_ = srv.Stop(shutCtx)
-	}()
-
-	url := fmt.Sprintf("http://%s/?setup=%s", srv.ListenAddr(), token)
-	renderWebUISetupBanner(url)
-
-	sigCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
-	ttl := time.NewTimer(30 * time.Minute)
-	defer ttl.Stop()
-
-	select {
-	case <-doneCh:
-		time.Sleep(500 * time.Millisecond)
-		renderWebUIMessage("\n  " + tui.BadgeOK("WebUI Setup Complete! Amnis is now running."))
-		renderWebUIMessage("  Run " + tui.BoldAmber("amnis status") + " or " + tui.BoldCyan("amnis webui status") + " to verify.")
-		return nil
-	case <-ttl.C:
-		renderWebUIMessage("\n  " + tui.BadgeWarn("One-time setup link expired after 30 minutes. Run 'amnis setup --webui' to generate a new link."))
-		return nil
-	case <-sigCtx.Done():
-		renderWebUIMessage("\n  " + tui.Orange("WebUI setup cancelled."))
-		return nil
-	}
-}
-
-func renderWebUISetupBanner(url string) {
-	fmt.Println(tui.Banner("AMNIS WEB-UI SETUP", "One-time LAN setup link (expires in 30 minutes)"))
-	fmt.Printf("  Open in your browser or scan QR on your phone:\n\n    %s\n\n", tui.BoldCyan(url))
-	if qrStr, err := tui.RenderQR(url); err == nil {
-		fmt.Print(qrStr)
-		fmt.Println()
-	}
-	fmt.Println(tui.Gray("  Waiting for setup completion in browser... Press Ctrl+C to cancel."))
 }

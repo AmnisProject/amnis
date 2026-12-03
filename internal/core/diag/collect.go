@@ -65,23 +65,13 @@ func WriteSanitizedArchive(ctx context.Context, w io.Writer, l *logger.Logger) e
 	gw := gzip.NewWriter(w)
 	tw := tar.NewWriter(gw)
 
-	filesToCopy := platform.DefaultPaths().DiagCollectFiles()
+	paths := platform.DefaultPaths()
+	filesToCopy := paths.DiagCollectFiles()
 	for _, path := range filesToCopy {
 		addSanitizedFileToTar(tw, path, l)
 	}
 
-	commands := []struct {
-		name string
-		cmd  []string
-	}{
-		{"ipset.txt", []string{"ipset", "list", config.DefaultIPSetName}},
-		{"iptables-save.txt", []string{"iptables-save"}},
-		{"ip-rule.txt", []string{"ip", "rule"}},
-		{"ip-route.txt", []string{"ip", "route", "show", "table", "100"}},
-		{"ip-a.txt", []string{"ip", "a"}},
-		{"logread.txt", []string{"logread"}},
-	}
-	for _, c := range commands {
+	for _, c := range diagCommandsForPlatform(paths.Platform) {
 		addCommandOutputToTar(ctx, tw, c.name, c.cmd[0], c.cmd[1:], l)
 	}
 
@@ -161,4 +151,30 @@ func addCommandOutputToTar(ctx context.Context, tw *tar.Writer, name, cmdName st
 		return
 	}
 	_, _ = tw.Write(output)
+}
+
+type diagCommand struct {
+	name string
+	cmd  []string
+}
+
+func diagCommandsForPlatform(platformName string) []diagCommand {
+	if platformName == "openwrt" {
+		return []diagCommand{
+			{"nft-amnis.txt", []string{"nft", "list", "table", "inet", "amnis"}},
+			{"ip-rule.txt", []string{"ip", "rule"}},
+			{"ip-route.txt", []string{"ip", "route", "show", "table", "100"}},
+			{"ip-a.txt", []string{"ip", "a"}},
+			{"ubus-board.txt", []string{"ubus", "call", "system", "board"}},
+			{"logread.txt", []string{"logread"}},
+		}
+	}
+	return []diagCommand{
+		{"ipset.txt", []string{"ipset", "list", config.DefaultIPSetName}},
+		{"iptables-save.txt", []string{"iptables-save"}},
+		{"ip-rule.txt", []string{"ip", "rule"}},
+		{"ip-route.txt", []string{"ip", "route", "show", "table", "100"}},
+		{"ip-a.txt", []string{"ip", "a"}},
+		{"logread.txt", []string{"logread"}},
+	}
 }

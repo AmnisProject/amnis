@@ -39,7 +39,7 @@ func (c *Catalog) SyncBuiltin(_ context.Context, id, dstOverride string) error {
 	if err != nil {
 		return err
 	}
-	dst := entry.LocalPath
+	dst := entry.ResolvedLocalPath()
 	if dstOverride != "" {
 		dst = dstOverride
 	}
@@ -64,7 +64,7 @@ func (c *Catalog) SyncConfigured(ctx context.Context, providers []config.Provide
 		}
 		seen[entry.ID] = true
 
-		dst := entry.LocalPath
+		dst := entry.ResolvedLocalPath()
 		if dst == "" {
 			continue
 		}

@@ -132,7 +132,7 @@ func (c *Catalog) UpdateFromFeed(
 			return updated, fmt.Errorf("catalog: refusing empty OTA list %q", id)
 		}
 
-		dst := entry.LocalPath
+		dst := entry.ResolvedLocalPath()
 		if dstResolver != nil {
 			dst = dstResolver(entry)
 		}

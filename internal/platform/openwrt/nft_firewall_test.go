@@ -1,0 +1,118 @@
+package openwrt
+
+import (
+	"context"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/AmnisProject/amnis/internal/platform/logger"
+	"github.com/AmnisProject/amnis/internal/platform/netstack"
+)
+
+func TestNFTFirewallManager_FullRulesetLifecycle(t *testing.T) {
+	t.Parallel()
+	fc := &fakeCommander{}
+	fw := NewNFTFirewallManager(logger.NewDiscard())
+	fw.exec = fc
+	fw.fw4IncludePath = filepath.Join(t.TempDir(), "100-amnis-vpn.nft")
+
+	ctx := context.Background()
+	fw.SetAnchorBridge("br-lan")
+
+	if err := fw.ApplyMangleRules(ctx, 0x64, "amnis_unlock"); err != nil {
+		t.Fatalf("ApplyMangleRules(1): %v", err)
+	}
+	if err := fw.ApplyMangleRules(ctx, 0x65, "amnis_unlock_2"); err != nil {
+		t.Fatalf("ApplyMangleRules(2): %v", err)
+	}
+	if err := fw.ApplySubnetRules(ctx, []netstack.SubnetRule{
+		{CIDR: "10.20.0.0/16", RouteID: 1, Fwmark: 0x64},
+	}); err != nil {
+		t.Fatalf("ApplySubnetRules: %v", err)
+	}
+	backend, err := fw.ApplyDeviceRules(ctx, nil, []netstack.DeviceRule{
+		{MAC: "AA:BB:CC:DD:EE:FF", Mode: "direct"},
+		{MAC: "11:22:33:44:55:66", Mode: "full_vpn", RouteID: 1, Fwmark: 0x64},
+	})
+	if err != nil {
+		t.Fatalf("ApplyDeviceRules: %v", err)
+	}
+	if backend != BackendNFTEther {
+		t.Errorf("backend = %q, want %q", backend, BackendNFTEther)
+	}
+	if err := fw.SetBlockQUIC(ctx, true); err != nil {
+		t.Fatalf("SetBlockQUIC: %v", err)
+	}
+	if err := fw.EnableMasquerade(ctx, "awg0"); err != nil {
+		t.Fatalf("EnableMasquerade: %v", err)
+	}
+	if err := fw.SyncDeviceAccounting(ctx, "awg0", []string{"192.168.1.50"}); err != nil {
+		t.Fatalf("SyncDeviceAccounting: %v", err)
+	}
+
+	var combined strings.Builder
+	combined.WriteString("add table inet fw4\nadd chain inet fw4 forward\n")
+	for _, c := range fc.calls {
+		combined.WriteString(c.stdin)
+	}
+	all := combined.String()
+	for _, want := range []string{
+		`iifname != "br-lan" return`,
+		`jump amnis_s2s`,
+		`ct mark & 0xff == 0x64 meta mark set meta mark & 0xffffff00 | 0x64`,
+		`ip daddr @amnis_unlock meta mark set meta mark & 0xffffff00 | 0x64`,
+		`ip daddr @amnis_unlock_2 meta mark set meta mark & 0xffffff00 | 0x65`,
+		`meta mark & 0xff == 0x64 ct mark set ct mark & 0xffffff00 | 0x64`,
+		`ip daddr 10.20.0.0/16 meta mark set meta mark & 0xffffff00 | 0x64 ct mark set ct mark & 0xffffff00 | 0x64 accept`,
+		`ether saddr aa:bb:cc:dd:ee:ff accept`,
+		`ether saddr 11:22:33:44:55:66 meta mark set meta mark & 0xffffff00 | 0x64`,
+		`udp dport 443 meta mark & 0xff != 0 reject with icmpx type port-unreachable`,
+		`oifname "awg0" tcp flags syn / syn,rst tcp option maxseg size set rt mtu`,
+		`oifname "awg0" masquerade`,
+		`comment "rx:192.168.1.50"`,
+	} {
+		if !strings.Contains(all, want) {
+			t.Errorf("generated nft scripts missing %q", want)
+		}
+	}
+
+	// Validate generated nftables script against the real kernel nft parser if unshare+nft are available.
+	if _, nftErr := exec.LookPath("nft"); nftErr == nil {
+		if _, unshareErr := exec.LookPath("unshare"); unshareErr == nil {
+			cmd := exec.CommandContext(ctx, "unshare", "-r", "-n", "nft", "-c", "-f", "-")
+			cmd.Stdin = strings.NewReader(all)
+			if out, kErr := cmd.CombinedOutput(); kErr != nil {
+				// Skip only if user namespaces are restricted in the test environment.
+				if !strings.Contains(string(out), "Operation not permitted") {
+					t.Fatalf("kernel nft -c syntax check failed: %v\noutput:\n%s", kErr, string(out))
+				}
+			}
+		}
+	}
+
+	if err := fw.Cleanup(ctx); err != nil {
+		t.Fatalf("Cleanup: %v", err)
+	}
+	last := fc.calls[len(fc.calls)-1]
+	if last.name != "nft" || strings.Join(last.args, " ") != "delete table inet amnis" {
+		t.Fatalf("unexpected Cleanup command: %+v", last)
+	}
+}
+
+func TestParseNFTAccountingOutput(t *testing.T) {
+	t.Parallel()
+	raw := `table inet amnis {
+	chain amnis_acct {
+		iifname "awg0" ip daddr 192.168.1.50 counter packets 10 bytes 12345 comment "rx:192.168.1.50"
+		oifname "awg0" ip saddr 192.168.1.50 counter packets 8 bytes 6789 comment "tx:192.168.1.50"
+	}
+}
+`
+	stats := parseNFTAccountingOutput(raw)
+	got := stats["192.168.1.50"]
+	if got.VPNRxBytes != 12345 || got.VPNTxBytes != 6789 {
+		t.Fatalf("got %+v, want rx=12345 tx=6789", got)
+	}
+}

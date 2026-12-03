@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"path/filepath"
 	"strings"
+
+	"github.com/AmnisProject/amnis/internal/core/platform"
 )
 
 var (
@@ -28,6 +30,17 @@ type TrustPolicy struct {
 
 // NewDefaultPolicy creates a policy with standard trusted sources for Amnis.
 func NewDefaultPolicy() *TrustPolicy {
+	p := platform.DefaultPaths()
+	allowed := []string{
+		"/opt",
+		"/tmp",
+		"/var/run",
+	}
+	for _, dir := range []string{p.ConfigDir, p.DataDir, p.CacheDir} {
+		if dir != "" {
+			allowed = append(allowed, dir)
+		}
+	}
 	return &TrustPolicy{
 		AllowedDomains: []string{
 			"github.com",
@@ -41,11 +54,7 @@ func NewDefaultPolicy() *TrustPolicy {
 			"dns.google",
 			"cloudflare-dns.com",
 		},
-		AllowedPaths: []string{
-			"/opt",
-			"/tmp",
-			"/var/run",
-		},
+		AllowedPaths: allowed,
 	}
 }
 

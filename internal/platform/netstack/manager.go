@@ -13,15 +13,18 @@ type Netstack struct {
 	firewall FirewallManager
 }
 
-// NewManager initializes the full network stack orchestrator.
+// NewManager initializes the full network stack orchestrator with the default iptables firewall.
 func NewManager(l *logger.Logger, ipset IPSetManager) *Netstack {
-	// 1. Initialize low-level kernel manager
+	return NewManagerWith(l, ipset, nil)
+}
+
+// NewManagerWith initializes the network stack orchestrator with custom IPSet and Firewall backends
+// (for example, nftables sets and firewall on OpenWrt) while sharing Linux Netlink LinkMonitor and PBR.
+func NewManagerWith(l *logger.Logger, ipset IPSetManager, fw FirewallManager) *Netstack {
 	kernel := NewLinkMonitor(l)
-
-	// 2. Initialize firewall orchestrator
-	fw := NewFirewallManager(l)
-
-	// 3. Initialize high-level PBR orchestrator with kernel and firewall dependencies
+	if fw == nil {
+		fw = NewFirewallManager(l)
+	}
 	pbr := NewPBRManager(l, kernel, fw)
 
 	return &Netstack{

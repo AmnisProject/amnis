@@ -14,9 +14,9 @@ import (
 
 	"github.com/AmnisProject/amnis/internal/core/config"
 	"github.com/AmnisProject/amnis/internal/core/platform"
-	"github.com/AmnisProject/amnis/internal/core/vpn"
 	"github.com/AmnisProject/amnis/internal/platform/atomicfs"
 	"github.com/AmnisProject/amnis/internal/platform/keenetic"
+	"github.com/AmnisProject/amnis/internal/platform/keenetic/keeneticvpn"
 	"github.com/AmnisProject/amnis/internal/platform/logger"
 	"github.com/AmnisProject/amnis/internal/platform/netstack"
 	"github.com/AmnisProject/amnis/internal/platform/rci"
@@ -224,7 +224,7 @@ func cleanupAmnisVPNInterfaces(ctx context.Context, client rci.KeeneticClient, l
 	}
 	deleted := 0
 	for i := range ifaces {
-		if ifaces[i].Type == vpn.TypeWireguard && strings.HasPrefix(ifaces[i].ID, vpn.AmnisPrefix) {
+		if ifaces[i].Type == keeneticvpn.TypeWireguard && strings.HasPrefix(ifaces[i].ID, keeneticvpn.AmnisPrefix) {
 			if err := client.DeleteInterface(ctx, ifaces[i].ID); err != nil {
 				l.Warn("failed to delete VPN interface", slog.String("iface", ifaces[i].ID), slog.Any("error", err))
 				continue

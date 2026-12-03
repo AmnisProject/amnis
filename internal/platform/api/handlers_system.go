@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/AmnisProject/amnis/internal/core/platform"
-	"github.com/AmnisProject/amnis/internal/platform/keenetic"
+	"github.com/AmnisProject/amnis/internal/core/setup"
 )
 
 const maxLogTailReadBytes = 256 * 1024
@@ -18,15 +18,13 @@ const maxLogTailReadBytes = 256 * 1024
 func (s *Server) handleSystemInfo(w http.ResponseWriter, r *http.Request) {
 	caps := s.detectVPNCapabilities(r.Context())
 	model := ""
-	if s.deps.RCI != nil {
+	supportsSplitWiFi := caps.Platform == "keenetic"
+	if s.deps.Platform != nil {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
-		if ver, err := s.deps.RCI.GetVersion(ctx); err == nil && ver != nil {
-			model = strings.TrimSpace(ver.Model)
-			if model == "" {
-				model = strings.TrimSpace(ver.Device)
-			}
-		}
+		info := s.deps.Platform.DeviceInfo(ctx)
 		cancel()
+		model = strings.TrimSpace(info.Model)
+		supportsSplitWiFi = info.SupportsSplitWiFi
 	}
 
 	segment := ""
@@ -55,13 +53,15 @@ func (s *Server) handleSystemInfo(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"version":             s.deps.Version,
+		"platform":            caps.Platform,
+		"supports_split_wifi": supportsSplitWiFi,
 		"model":               model,
 		"arch":                runtime.GOARCH,
 		"os_release":          caps.OSRelease,
 		"awg_mode":            caps.AWGMode,
 		"native_supported":    caps.NativeSupported,
 		"userspace_available": caps.UserspaceAvailable,
-		"segment":             keenetic.NormalizeBridgeName(segment),
+		"segment":             setup.NormalizeBridgeName(segment),
 		"webui_addr":          lanAddr,
 		"xt_mac_backend":      xtBackend,
 		"disable_ipv6":        disableIPv6,

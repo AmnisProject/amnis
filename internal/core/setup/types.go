@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
+	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/platform/logger"
 )
 
@@ -61,10 +62,14 @@ type Deps struct {
 	StartService func(ctx context.Context) error
 }
 
-// NormalizeBridgeName converts RCI bridge names ("Bridge0") to Linux kernel names ("br0").
+// NormalizeBridgeName converts RCI bridge names ("Bridge0") to Linux kernel names ("br0"),
+// falling back to the active platform's default LAN bridge ("br0" on Keenetic, "br-lan" on OpenWrt).
 func NormalizeBridgeName(bridge string) string {
 	b := strings.ToLower(strings.TrimSpace(bridge))
 	if b == "" {
+		if def := platform.DefaultPaths().DefaultBridge; def != "" {
+			return def
+		}
 		return "br0"
 	}
 	if strings.HasPrefix(b, "bridge") {

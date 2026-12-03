@@ -9,7 +9,6 @@ import (
 
 	"github.com/AmnisProject/amnis/internal/core/config"
 	"github.com/AmnisProject/amnis/internal/core/setup"
-	"github.com/AmnisProject/amnis/internal/core/vpn"
 	"github.com/AmnisProject/amnis/internal/platform/atomicfs"
 	"github.com/AmnisProject/amnis/pkg/parsers"
 )
@@ -72,46 +71,39 @@ func (s *Server) handleVPNProfilesList(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if s.deps.RCI != nil {
+	if s.deps.Platform != nil {
 		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
-		ifaces, err := s.deps.RCI.GetInterfaceSnapshot(ctx)
-		if err != nil {
-			ifaces, err = s.deps.RCI.GetInterfaces(ctx)
-		}
+		tunnels := s.deps.Platform.ListSystemTunnels(ctx)
 		cancel()
-		if err == nil {
-			for i := range ifaces {
-				if ifaces[i].Type != "Wireguard" {
-					continue
+		for i := range tunnels {
+			tun := &tunnels[i]
+			var routeID uint32 = 1
+			isActive := false
+			var rHost string
+			var rPort uint16
+			var rOn bool
+			if c, ok := activeByProfile[tun.Name]; ok {
+				isActive = true
+				routeID = c.RouteID
+				if c.Relay != nil {
+					rOn = c.Relay.Enabled
+					rHost = c.Relay.Host
+					rPort = c.Relay.Port
 				}
-				var routeID uint32 = 1
-				isActive := false
-				var rHost string
-				var rPort uint16
-				var rOn bool
-				if c, ok := activeByProfile[ifaces[i].ID]; ok {
-					isActive = true
-					routeID = c.RouteID
-					if c.Relay != nil {
-						rOn = c.Relay.Enabled
-						rHost = c.Relay.Host
-						rPort = c.Relay.Port
-					}
-				}
-				ep, det := inspectSystemInterface(&ifaces[i], routeID)
-				profiles = append(profiles, vpnProfileView{
-					Name:      ifaces[i].ID,
-					Endpoint:  ep,
-					Source:    "system",
-					Backend:   "system",
-					Active:    isActive,
-					RouteID:   routeID,
-					RelayHost: rHost,
-					RelayPort: rPort,
-					RelayOn:   rOn,
-					Details:   det,
-				})
 			}
+			ep, det := inspectSystemTunnel(tun, routeID)
+			profiles = append(profiles, vpnProfileView{
+				Name:      tun.Name,
+				Endpoint:  ep,
+				Source:    "system",
+				Backend:   "system",
+				Active:    isActive,
+				RouteID:   routeID,
+				RelayHost: rHost,
+				RelayPort: rPort,
+				RelayOn:   rOn,
+				Details:   det,
+			})
 		}
 	}
 
@@ -210,9 +202,9 @@ func (s *Server) handleVPNActivePut(w http.ResponseWriter, r *http.Request) {
 
 	nextRelay := req.Relay
 	restartRequired := true
-	if strings.HasPrefix(profile, "Wireguard") && s.deps.RCI != nil {
+	if strings.HasPrefix(profile, "Wireguard") && s.deps.Platform != nil {
 		rCtx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
-		updated, _, rErr := vpn.ApplySystemRelay(rCtx, s.deps.RCI, profile, prevRelay, nextRelay)
+		updated, rErr := s.deps.Platform.ApplySystemRelay(rCtx, profile, prevRelay, nextRelay)
 		cancel()
 		if rErr != nil {
 			writeError(w, http.StatusBadGateway, rErr.Error())
