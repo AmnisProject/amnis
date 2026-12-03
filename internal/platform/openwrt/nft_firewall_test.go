@@ -58,9 +58,11 @@ func TestNFTFirewallManager_FullRulesetLifecycle(t *testing.T) {
 	for _, want := range []string{
 		`iifname != "br-lan" return`,
 		`jump amnis_s2s`,
+		`ct mark & 0xff == 0x64 meta mark set meta mark & 0xffffff00 | 0x64`,
 		`ip daddr @amnis_unlock meta mark set meta mark & 0xffffff00 | 0x64`,
 		`ip daddr @amnis_unlock_2 meta mark set meta mark & 0xffffff00 | 0x65`,
-		`ip daddr 10.20.0.0/16 meta mark set meta mark & 0xffffff00 | 0x64 ct mark set 0x64 accept`,
+		`meta mark & 0xff == 0x64 ct mark set ct mark & 0xffffff00 | 0x64`,
+		`ip daddr 10.20.0.0/16 meta mark set meta mark & 0xffffff00 | 0x64 ct mark set ct mark & 0xffffff00 | 0x64 accept`,
 		`ether saddr aa:bb:cc:dd:ee:ff accept`,
 		`ether saddr 11:22:33:44:55:66 meta mark set meta mark & 0xffffff00 | 0x64`,
 		`udp dport 443 meta mark & 0xff != 0 reject with icmpx type port-unreachable`,

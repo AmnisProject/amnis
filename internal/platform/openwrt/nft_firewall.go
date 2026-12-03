@@ -167,10 +167,10 @@ func (m *NFTFirewallManager) buildPreroutingScriptLocked() string {
 	fmt.Fprintf(&b, "add rule inet %s %s jump %s\n", m.table, chainPrerouting, chainS2S)
 	fmt.Fprintf(&b, "add rule inet %s %s ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4 } return\n", m.table, chainPrerouting)
 
-	minMark := config.DefaultFwmark
-	maxMark := config.DefaultFwmark + config.MaxRouteID - 1
-	fmt.Fprintf(&b, "add rule inet %s %s ct mark & %s >= 0x%x ct mark & %s <= 0x%x meta mark set ct mark & %s\n",
-		m.table, chainPrerouting, markMaskHex, minMark, markMaskHex, maxMark, markMaskHex)
+	for _, mk := range marks {
+		fmt.Fprintf(&b, "add rule inet %s %s ct mark & %s == 0x%x meta mark set meta mark & %s | 0x%x\n",
+			m.table, chainPrerouting, markMaskHex, mk, markClear, mk)
+	}
 	fmt.Fprintf(&b, "add rule inet %s %s jump %s\n", m.table, chainPrerouting, chainDevices)
 
 	for _, mk := range marks {
@@ -178,8 +178,10 @@ func (m *NFTFirewallManager) buildPreroutingScriptLocked() string {
 		fmt.Fprintf(&b, "add rule inet %s %s meta mark & %s == 0 ip daddr @%s meta mark set meta mark & %s | 0x%x\n",
 			m.table, chainPrerouting, markMaskHex, setName, markClear, mk)
 	}
-	fmt.Fprintf(&b, "add rule inet %s %s meta mark & %s >= 0x%x meta mark & %s <= 0x%x ct mark set meta mark & %s\n",
-		m.table, chainPrerouting, markMaskHex, minMark, markMaskHex, maxMark, markMaskHex)
+	for _, mk := range marks {
+		fmt.Fprintf(&b, "add rule inet %s %s meta mark & %s == 0x%x ct mark set ct mark & %s | 0x%x\n",
+			m.table, chainPrerouting, markMaskHex, mk, markClear, mk)
+	}
 	return b.String()
 }
 

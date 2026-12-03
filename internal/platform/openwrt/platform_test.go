@@ -14,12 +14,20 @@ import (
 func TestDNSInterceptor_InstallAndRemove(t *testing.T) {
 	t.Parallel()
 	fc := &fakeCommander{}
+	var routeLocalBridge string
 	d := NewDNSInterceptor(logger.NewDiscard())
 	d.exec = fc
+	d.enableRouteLocalfn = func(bridge string) error {
+		routeLocalBridge = bridge
+		return nil
+	}
 
 	ctx := context.Background()
 	if err := d.InstallHook(ctx, "br-lan", 9753); err != nil {
 		t.Fatalf("InstallHook: %v", err)
+	}
+	if routeLocalBridge != "br-lan" {
+		t.Fatalf("route_localnet bridge = %q, want br-lan", routeLocalBridge)
 	}
 	if len(fc.calls) != 1 {
 		t.Fatalf("expected 1 nft call, got %d", len(fc.calls))
@@ -27,8 +35,8 @@ func TestDNSInterceptor_InstallAndRemove(t *testing.T) {
 	script := fc.calls[0].stdin
 	for _, want := range []string{
 		`type nat hook prerouting priority dstnat - 10; policy accept;`,
-		`iifname "br-lan" udp dport 53 redirect to :9753`,
-		`iifname "br-lan" tcp dport 53 redirect to :9753`,
+		`iifname "br-lan" meta nfproto ipv4 udp dport 53 dnat ip to 127.0.0.1:9753`,
+		`iifname "br-lan" meta nfproto ipv4 tcp dport 53 dnat ip to 127.0.0.1:9753`,
 	} {
 		if !strings.Contains(script, want) {
 			t.Errorf("DNS hook script missing %q:\n%s", want, script)

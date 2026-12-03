@@ -187,7 +187,7 @@ func (m *NFTSetManager) Exists(ctx context.Context, name string) (bool, error) {
 		if isNFTNotFound(err) {
 			return false, nil
 		}
-		return false, nil
+		return false, fmt.Errorf("nftset: exists %s: %w", name, err)
 	}
 	return true, nil
 }

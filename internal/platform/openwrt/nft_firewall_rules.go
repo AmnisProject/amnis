@@ -24,8 +24,8 @@ func (m *NFTFirewallManager) ApplySubnetRules(ctx context.Context, rules []netst
 		if !ok || r.Fwmark == 0 {
 			continue
 		}
-		fmt.Fprintf(&b, "add rule inet %s %s ip daddr %s meta mark set meta mark & %s | 0x%x ct mark set 0x%x accept\n",
-			m.table, chainS2S, cidr, markClear, r.Fwmark, r.Fwmark)
+		fmt.Fprintf(&b, "add rule inet %s %s ip daddr %s meta mark set meta mark & %s | 0x%x ct mark set ct mark & %s | 0x%x accept\n",
+			m.table, chainS2S, cidr, markClear, r.Fwmark, markClear, r.Fwmark)
 		applied++
 	}
 	m.mu.Unlock()

@@ -97,6 +97,9 @@ func TestNFTSetManager_ListAndExists(t *testing.T) {
 			if name == "nft" && len(args) >= 5 && args[4] == "missing_set" {
 				return nil, errors.New("Error: No such file or directory")
 			}
+			if name == "nft" && len(args) >= 5 && args[4] == "denied_set" {
+				return nil, errors.New("Operation not permitted")
+			}
 			return []byte(nftOut), nil
 		},
 	}
@@ -118,5 +121,9 @@ func TestNFTSetManager_ListAndExists(t *testing.T) {
 	ok, err = mgr.Exists(context.Background(), "missing_set")
 	if err != nil || ok {
 		t.Fatalf("Exists(missing_set) = %v, %v; want false, nil", ok, err)
+	}
+	ok, err = mgr.Exists(context.Background(), "denied_set")
+	if err == nil || ok {
+		t.Fatalf("Exists(denied_set) = %v, %v; want false, non-nil error", ok, err)
 	}
 }
