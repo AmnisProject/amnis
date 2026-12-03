@@ -14,14 +14,17 @@ regexes = [
 ]
 
 [[allowlists]]
-description = "Allow synthetic test keys (prefixed with 'test' -> dGVzd) ONLY in test fixtures and unit tests"
+description = "Allow synthetic test keys (dGVzd..., repeated A/B/C/D dummies, and fixed test strings) ONLY in test fixtures and unit tests"
 condition = "AND"
 paths = [
     '''pkg/parsers/testdata/.*''',
     '''.*_test\.go$'''
 ]
 regexes = [
-    '''dGVzd[a-zA-Z0-9+/=]+'''
+    '''dGVzd[a-zA-Z0-9+/=]+''',
+    '''^(?:A{43}|B{43}|C{43}|D{43})=$''',
+    '''^(?:082){21}0$''',
+    '''^existing-secret-123$'''
 ]
 
 [[rules]]
