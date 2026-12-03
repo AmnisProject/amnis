@@ -44,6 +44,7 @@ type Deps struct {
 	StaticHandler    http.Handler
 	ServiceAction    func(ctx context.Context, action string) error
 	IsPaused         func() bool
+	FailoverState    func() *vpn.FailoverState
 	OnSetupDone      func()
 	CustomListPath   string
 	CustomBypassPath string
