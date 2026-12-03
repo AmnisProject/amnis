@@ -16,12 +16,14 @@ import (
 func runDNS(args []string, cfg *config.AmnisConfig, mgr *config.Manager) error {
 	if len(args) > 0 && isHelpFlag(args[0]) {
 		renderLines(
-			"Usage: amnis dns <list|add|del|doh|quic> [options]",
+			"Usage: amnis dns <list|add|del|doh|doh-builtin|quic|zone> [options]",
 			"  list [--json]                     Show DNS hardening & configured DoH upstreams",
 			"  add <https://url> [--name label]  Add a trusted DoH upstream and reload daemon",
 			"  del <name-or-url>                 Remove a DoH upstream and reload daemon",
 			"  doh <on|off>                      Toggle Force Trusted DoH enforcement",
+			"  doh-builtin <on|off>              Toggle built-in Go RFC 8484 DoH client",
 			"  quic <on|off>                     Toggle QUIC (UDP/443) block on VPN (SmartTube/YouTube fix)",
+			"  zone <list|add|del>               Manage private Split-DNS zones",
 		)
 		return nil
 	}
@@ -42,10 +44,14 @@ func runDNS(args []string, cfg *config.AmnisConfig, mgr *config.Manager) error {
 		return runDNSDel(args[1:], mgr)
 	case "doh":
 		return runDNSToggle(args[1:], "doh", mgr)
+	case "doh-builtin":
+		return runDNSToggle(args[1:], "doh-builtin", mgr)
 	case "quic":
 		return runDNSToggle(args[1:], "quic", mgr)
+	case "zone":
+		return runDNSZone(args[1:], cfg, mgr)
 	default:
-		return fmt.Errorf("unknown dns command: %s (expected list|add|del|doh|quic)", args[0])
+		return fmt.Errorf("unknown dns command: %s (expected list|add|del|doh|doh-builtin|quic|zone)", args[0])
 	}
 }
 
@@ -63,9 +69,12 @@ func runDNSToggle(args []string, feature string, mgr *config.Manager) error {
 		return fmt.Errorf("usage: amnis dns %s <on|off>", feature)
 	}
 	if err := mgr.Update(func(c *config.AmnisConfig) error {
-		if feature == "doh" {
+		switch feature {
+		case "doh":
 			c.DNS.ForceDoH = enabled
-		} else {
+		case "doh-builtin":
+			c.DNS.BuiltInDoH = enabled
+		default:
 			c.Network.BlockQUIC = enabled
 		}
 		return nil

@@ -1,6 +1,7 @@
 package dns
 
 import (
+	"context"
 	"encoding/binary"
 	"errors"
 	"io"
@@ -65,8 +66,8 @@ func (b *AmnisDNSBridge) handleTCPConn(client *net.TCPConn) {
 		return
 	}
 
-	upstreamAddr, _, disableIPv6, allowFallback := b.snapshotSettings()
-	info, ok := b.inspectQuery(query, disableIPv6)
+	snap := b.snapshotSettings()
+	info, ok := b.inspectQuery(query, snap.disableIPv6)
 	if !ok {
 		return
 	}
@@ -76,7 +77,7 @@ func (b *AmnisDNSBridge) handleTCPConn(client *net.TCPConn) {
 		return
 	}
 
-	resp, usedUpstream, err := b.relayTCP(query, info.txID, upstreamAddr, allowFallback)
+	resp, usedUpstream, err := b.relayTCP(query, info.domain, info.txID, snap)
 	if err != nil {
 		b.l.Warn("TCP DNS upstream relay failed",
 			slog.String("domain", info.domain),
@@ -96,7 +97,7 @@ func (b *AmnisDNSBridge) handleTCPConn(client *net.TCPConn) {
 
 	_ = writeTCPDNSFrame(client, resp)
 	took := time.Since(start)
-	b.recordQueryEvent("tcp", clientIP, devName, strings.TrimSuffix(info.domain, "."), status, uint32(info.routeID), info.listName, usedUpstream, upstreamAddr, ips, took)
+	b.recordQueryEvent("tcp", clientIP, devName, strings.TrimSuffix(info.domain, "."), status, uint32(info.routeID), info.listName, usedUpstream, snap.upstreamAddr, ips, took)
 
 	b.qlog.Info("dns query processed",
 		slog.String(logger.KeyOp, "dns-snoop-tcp"),
@@ -106,7 +107,21 @@ func (b *AmnisDNSBridge) handleTCPConn(client *net.TCPConn) {
 		slog.Duration(logger.KeyTook, took))
 }
 
-func (b *AmnisDNSBridge) relayTCP(query []byte, expectedID uint16, upstreamAddr string, allowFallback bool) (resp []byte, usedUpstream string, err error) {
+func (b *AmnisDNSBridge) relayTCP(query []byte, domain string, expectedID uint16, snap dnsSettingsSnapshot) (resp []byte, usedUpstream string, err error) {
+	if zoneDomain, zoneUp, ok := snap.splitZones.Resolve(domain); ok {
+		resp, err := exchangeTCP(zoneUp, query, expectedID)
+		return resp, "zone:" + zoneDomain, err
+	}
+	if snap.builtInDoH && snap.upstreamAddr == defaultLocalUpstream && snap.dohClient != nil {
+		ctx := snap.ctx
+		if ctx == nil {
+			ctx = context.Background()
+		}
+		if out, label, dohErr := snap.dohClient.Exchange(ctx, query, expectedID); dohErr == nil {
+			return out, label, nil
+		}
+	}
+	upstreamAddr := snap.upstreamAddr
 	if resp, err := exchangeTCP(upstreamAddr, query, expectedID); err == nil {
 		return resp, upstreamAddr, nil
 	}
@@ -115,7 +130,7 @@ func (b *AmnisDNSBridge) relayTCP(query []byte, expectedID uint16, upstreamAddr 
 			return resp, defaultLocalUpstream, nil
 		}
 	}
-	if allowFallback {
+	if snap.allowFallback {
 		resp, err := exchangeTCP(plaintextFallback, query, expectedID)
 		return resp, plaintextFallback, err
 	}

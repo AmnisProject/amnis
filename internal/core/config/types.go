@@ -83,6 +83,9 @@ func (c *AmnisConfig) Validate() error {
 	if err := ValidateSubnetRoutes(c.Network.SiteToSiteSubnets); err != nil {
 		return err
 	}
+	if err := ValidateSplitDNSZones(c.DNS.SplitZones); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -101,6 +104,9 @@ func (c *AmnisConfig) Clone() *AmnisConfig {
 	}
 	if c.DNS.Upstreams != nil {
 		cp.DNS.Upstreams = append([]DoHServer(nil), c.DNS.Upstreams...)
+	}
+	if c.DNS.SplitZones != nil {
+		cp.DNS.SplitZones = append([]SplitDNSZone(nil), c.DNS.SplitZones...)
 	}
 	if c.ULM.Providers != nil {
 		cp.ULM.Providers = make([]ProviderConfig, len(c.ULM.Providers))
@@ -138,12 +144,14 @@ type NetworkConfig struct {
 
 // DNSConfig defines the secure DNS orchestration layer.
 type DNSConfig struct {
-	Mode                   string      `json:"mode"`
-	ForceDoH               bool        `json:"force_doh"`
-	AllowPlaintextFallback bool        `json:"allow_plaintext_fallback,omitempty"`
-	LocalUpstream          string      `json:"local_upstream,omitempty"`
-	Upstreams              []DoHServer `json:"upstreams"`
-	ListenPort             int         `json:"listen_port"`
+	Mode                   string         `json:"mode"`
+	ForceDoH               bool           `json:"force_doh"`
+	BuiltInDoH             bool           `json:"builtin_doh,omitempty"`
+	AllowPlaintextFallback bool           `json:"allow_plaintext_fallback,omitempty"`
+	LocalUpstream          string         `json:"local_upstream,omitempty"`
+	Upstreams              []DoHServer    `json:"upstreams"`
+	SplitZones             []SplitDNSZone `json:"split_zones,omitempty"`
+	ListenPort             int            `json:"listen_port"`
 }
 
 // ULMConfig defines the Unlock List Manager layer.
