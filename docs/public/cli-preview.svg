@@ -44,7 +44,7 @@
     <text x="8" y="372"><tspan fill="#9ba1ae">DNS Listener:     </tspan><tspan fill="#eaecef" font-weight="600">standalone</tspan><tspan fill="#9ba1ae"> (127.0.0.1:9753 UDP+TCP)</tspan></text>
   </g>
 
-  <!-- RIGHT PANE: Authentic amnis doctor + amnis probe --trace -->
+  <!-- RIGHT PANE: Authentic amnis doctor and amnis probe trace -->
   <g transform="translate(562, 64)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12">
     <text x="0" y="0"><tspan fill="#9ba1ae">root@Ultra:~# </tspan><tspan fill="#eaecef" font-weight="600">amnis doctor</tspan></text>
 
