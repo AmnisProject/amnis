@@ -178,6 +178,7 @@ func (m *iptablesManager) Cleanup(ctx context.Context) error {
 		}
 	}
 	m.deleteAll(ctx, "-t", tableMangle, "-D", "PREROUTING", "-j", amnisChain)
+	m.cleanupSubnets(ctx)
 	_ = m.run(ctx, "-t", tableMangle, "-F", amnisChain)
 	_ = m.run(ctx, "-t", tableMangle, "-F", devicesChain)
 	_ = m.run(ctx, "-t", tableMangle, "-X", devicesChain)

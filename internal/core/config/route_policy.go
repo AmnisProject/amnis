@@ -64,6 +64,11 @@ func ActiveRoutePolicies(cfg *AmnisConfig) []RoutePolicy {
 				seen[ResolveRoutePolicy(dev.RouteID).RouteID] = struct{}{}
 			}
 		}
+		for _, sub := range cfg.Network.SiteToSiteSubnets {
+			if sub.RouteID > 1 {
+				seen[ResolveRoutePolicy(sub.RouteID).RouteID] = struct{}{}
+			}
+		}
 	}
 
 	ids := make([]uint32, 0, len(seen))

@@ -47,9 +47,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/v1/ulm/lists/{id}", s.requireAuth(false, s.handleULMListUpdate))
 	mux.HandleFunc("DELETE /api/v1/ulm/lists/{id}", s.requireAuth(false, s.handleULMListDelete))
 
-	// Per-Device Policies
+	// Per-Device Policies & Site-to-Site Subnets
 	mux.HandleFunc("GET /api/v1/devices", s.requireAuth(false, s.handleDevicesList))
 	mux.HandleFunc("PUT /api/v1/devices/{mac}", s.requireAuth(false, s.handleDeviceSet))
+	mux.HandleFunc("GET /api/v1/network/subnets", s.requireAuth(false, s.handleSubnetsGet))
+	mux.HandleFunc("PUT /api/v1/network/subnets", s.requireAuth(false, s.handleSubnetsPut))
 
 	// VPN & Relay
 	mux.HandleFunc("GET /api/v1/vpn/profiles", s.requireAuth(false, s.handleVPNProfilesList))

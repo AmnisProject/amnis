@@ -80,6 +80,9 @@ func (c *AmnisConfig) Validate() error {
 	if err := ValidateDevicePolicies(c.Devices); err != nil {
 		return err
 	}
+	if err := ValidateSubnetRoutes(c.Network.SiteToSiteSubnets); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -92,6 +95,9 @@ func (c *AmnisConfig) Clone() *AmnisConfig {
 
 	if c.Network.BridgeDNSSnapshot != nil {
 		cp.Network.BridgeDNSSnapshot = append([]string(nil), c.Network.BridgeDNSSnapshot...)
+	}
+	if c.Network.SiteToSiteSubnets != nil {
+		cp.Network.SiteToSiteSubnets = append([]SubnetRoute(nil), c.Network.SiteToSiteSubnets...)
 	}
 	if c.DNS.Upstreams != nil {
 		cp.DNS.Upstreams = append([]DoHServer(nil), c.DNS.Upstreams...)
@@ -123,10 +129,11 @@ func (c *AmnisConfig) Clone() *AmnisConfig {
 
 // NetworkConfig defines parameters for the Ironclad Data Plane.
 type NetworkConfig struct {
-	AnchorInterface   string   `json:"anchor_interface"`
-	DisableIPv6       bool     `json:"disable_ipv6"`
-	BlockQUIC         bool     `json:"block_quic,omitempty"`
-	BridgeDNSSnapshot []string `json:"bridge_dns_snapshot,omitempty"`
+	AnchorInterface   string        `json:"anchor_interface"`
+	DisableIPv6       bool          `json:"disable_ipv6"`
+	BlockQUIC         bool          `json:"block_quic,omitempty"`
+	BridgeDNSSnapshot []string      `json:"bridge_dns_snapshot,omitempty"`
+	SiteToSiteSubnets []SubnetRoute `json:"site_to_site_subnets,omitempty"`
 }
 
 // DNSConfig defines the secure DNS orchestration layer.
