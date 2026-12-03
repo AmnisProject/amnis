@@ -15,6 +15,7 @@ import (
 
 const (
 	chainPrerouting  = "prerouting"
+	chainOutput      = "output"
 	chainForward     = "forward"
 	chainPostrouting = "postrouting"
 	chainS2S         = "amnis_s2s"
@@ -29,18 +30,19 @@ const (
 var _ netstack.FirewallManager = (*NFTFirewallManager)(nil)
 
 // NFTFirewallManager implements netstack.FirewallManager over an isolated `table inet amnis`
-// without modifying OpenWrt's `table inet fw4`.
+// with minimal, self-cleaning `fw4` forward accept hooks for VPN tunnel interfaces.
 type NFTFirewallManager struct {
-	mu           sync.Mutex
-	log          *logger.Logger
-	exec         Commander
-	table        string
-	anchorBridge string
-	mangleRoutes map[uint32]string
-	masqIfaces   map[string]struct{}
-	blockQUIC    bool
-	acctIface    string
-	acctClients  map[string]struct{}
+	mu             sync.Mutex
+	log            *logger.Logger
+	exec           Commander
+	table          string
+	fw4IncludePath string
+	anchorBridge   string
+	mangleRoutes   map[uint32]string
+	masqIfaces     map[string]struct{}
+	blockQUIC      bool
+	acctIface      string
+	acctClients    map[string]struct{}
 }
 
 // NewNFTFirewallManager constructs an nftables-backed FirewallManager for OpenWrt fw4.
@@ -49,13 +51,14 @@ func NewNFTFirewallManager(l *logger.Logger) *NFTFirewallManager {
 		l = logger.NewDiscard()
 	}
 	return &NFTFirewallManager{
-		log:          l.WithComponent("openwrt-nftfw"),
-		exec:         realCommander{},
-		table:        NFTTableName,
-		anchorBridge: DefaultBridge,
-		mangleRoutes: make(map[uint32]string),
-		masqIfaces:   make(map[string]struct{}),
-		acctClients:  make(map[string]struct{}),
+		log:            l.WithComponent("openwrt-nftfw"),
+		exec:           realCommander{},
+		table:          NFTTableName,
+		fw4IncludePath: fw4ForwardIncludePath,
+		anchorBridge:   DefaultBridge,
+		mangleRoutes:   make(map[uint32]string),
+		masqIfaces:     make(map[string]struct{}),
+		acctClients:    make(map[string]struct{}),
 	}
 }
 
@@ -105,19 +108,24 @@ func (m *NFTFirewallManager) EnableMasquerade(ctx context.Context, outIface stri
 
 	m.mu.Lock()
 	m.masqIfaces[iface] = struct{}{}
+	ifaces := make([]string, 0, len(m.masqIfaces))
+	for k := range m.masqIfaces {
+		ifaces = append(ifaces, k)
+	}
 	script := m.buildForwardAndPostScriptLocked()
 	m.mu.Unlock()
 
 	if _, err := m.exec.RunStdin(ctx, script, "nft", "-f", "-"); err != nil {
 		return fmt.Errorf("nftfw: enable masquerade on %s: %w", iface, err)
 	}
+	m.syncFW4ForwardRules(ctx, ifaces)
 	m.log.Info("enabled nftables masquerade and tcpmss clamping",
 		slog.String(logger.KeyOp, "firewall-apply"),
 		slog.String(logger.KeyIface, iface))
 	return nil
 }
 
-// Cleanup atomically destroys the entire `table inet amnis` without touching `table inet fw4`.
+// Cleanup atomically destroys the entire `table inet amnis` and removes Amnis rules from `fw4`.
 func (m *NFTFirewallManager) Cleanup(ctx context.Context) error {
 	m.log.Warn("cleaning up Amnis nftables table", slog.String(logger.KeyOp, "firewall-cleanup"))
 
@@ -129,6 +137,7 @@ func (m *NFTFirewallManager) Cleanup(ctx context.Context) error {
 	m.blockQUIC = false
 	m.mu.Unlock()
 
+	m.syncFW4ForwardRules(ctx, nil)
 	if _, err := m.exec.Run(ctx, "nft", "delete", "table", "inet", m.table); err != nil && !isNFTNotFound(err) {
 		return fmt.Errorf("nftfw: delete table inet %s: %w", m.table, err)
 	}
@@ -142,6 +151,7 @@ func (m *NFTFirewallManager) writeBootstrapLocked(b *strings.Builder) {
 	fmt.Fprintf(b, "add chain inet %s %s\n", m.table, chainQUIC)
 	fmt.Fprintf(b, "add chain inet %s %s\n", m.table, chainAcct)
 	fmt.Fprintf(b, "add chain inet %s %s { type filter hook prerouting priority mangle; policy accept; }\n", m.table, chainPrerouting)
+	fmt.Fprintf(b, "add chain inet %s %s { type route hook output priority mangle; policy accept; }\n", m.table, chainOutput)
 	fmt.Fprintf(b, "add chain inet %s %s { type filter hook forward priority -10; policy accept; }\n", m.table, chainForward)
 	fmt.Fprintf(b, "add chain inet %s %s { type nat hook postrouting priority srcnat; policy accept; }\n", m.table, chainPostrouting)
 }
@@ -182,6 +192,8 @@ func (m *NFTFirewallManager) buildPreroutingScriptLocked() string {
 		fmt.Fprintf(&b, "add rule inet %s %s meta mark & %s == 0x%x ct mark set ct mark & %s | 0x%x\n",
 			m.table, chainPrerouting, markMaskHex, mk, markClear, mk)
 	}
+	fmt.Fprintf(&b, "flush chain inet %s %s\n", m.table, chainOutput)
+	fmt.Fprintf(&b, "add rule inet %s %s jump %s\n", m.table, chainOutput, chainS2S)
 	return b.String()
 }
 

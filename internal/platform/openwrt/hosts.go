@@ -144,7 +144,7 @@ func mergeARPTable(dst map[string]platform.DiscoveredHost, raw string) {
 		flags := strings.TrimSpace(fields[2])
 		macRaw := strings.TrimSpace(fields[3])
 		iface := strings.TrimSpace(fields[5])
-		if macRaw == "00:00:00:00:00:00" {
+		if macRaw == "00:00:00:00:00:00" || !isLANHostInterface(iface) {
 			continue
 		}
 		mac, err := config.NormalizeMAC(macRaw)
@@ -181,8 +181,12 @@ func mergeUbusHostHints(dst map[string]platform.DiscoveredHost, raw []byte) {
 		if err != nil {
 			continue
 		}
-		cur := dst[mac]
-		cur.MAC = mac
+		// Only enrich LAN hosts already discovered via DHCP leases or LAN bridge ARP,
+		// preventing WAN neighbors from leaking into the per-device policy list.
+		cur, known := dst[mac]
+		if !known {
+			continue
+		}
 		if cur.IP == "" && len(hint.IPAddrs) > 0 {
 			cur.IP = strings.TrimSpace(hint.IPAddrs[0])
 		}
@@ -194,4 +198,8 @@ func mergeUbusHostHints(dst map[string]platform.DiscoveredHost, raw []byte) {
 		}
 		dst[mac] = cur
 	}
+}
+
+func isLANHostInterface(iface string) bool {
+	return strings.HasPrefix(iface, "br-") || strings.HasPrefix(iface, "br0") || strings.HasPrefix(iface, "lan")
 }

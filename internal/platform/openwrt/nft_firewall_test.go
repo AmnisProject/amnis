@@ -3,6 +3,7 @@ package openwrt
 import (
 	"context"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -15,6 +16,7 @@ func TestNFTFirewallManager_FullRulesetLifecycle(t *testing.T) {
 	fc := &fakeCommander{}
 	fw := NewNFTFirewallManager(logger.NewDiscard())
 	fw.exec = fc
+	fw.fw4IncludePath = filepath.Join(t.TempDir(), "100-amnis-vpn.nft")
 
 	ctx := context.Background()
 	fw.SetAnchorBridge("br-lan")
@@ -51,6 +53,7 @@ func TestNFTFirewallManager_FullRulesetLifecycle(t *testing.T) {
 	}
 
 	var combined strings.Builder
+	combined.WriteString("add table inet fw4\nadd chain inet fw4 forward\n")
 	for _, c := range fc.calls {
 		combined.WriteString(c.stdin)
 	}
