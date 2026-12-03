@@ -44,6 +44,9 @@ func TestPathProfiles(t *testing.T) {
 			if tc.paths.InitScript != tc.wantInit {
 				t.Errorf("InitScript = %q, want %q", tc.paths.InitScript, tc.wantInit)
 			}
+			if tc.paths.PIDFile != "/var/run/amnis.pid" {
+				t.Errorf("PIDFile = %q, want /var/run/amnis.pid (must match S96amnis and amnis.init)", tc.paths.PIDFile)
+			}
 			if tc.name == "openwrt" && strings.Contains(tc.paths.ConfigFile, "/opt/") {
 				t.Errorf("OpenWrt ConfigFile must not use /opt/: %q", tc.paths.ConfigFile)
 			}
