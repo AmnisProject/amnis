@@ -234,4 +234,5 @@ func applyRouteMangleRules(ctx context.Context, cfg *config.AmnisConfig, netMgr 
 			l.Warn("failed to apply mangle rules", slog.String(logger.KeySet, pol.IPSetName), slog.Any(logger.KeyError, err))
 		}
 	}
+	applySiteToSiteSubnets(ctx, cfg, netMgr, l)
 }

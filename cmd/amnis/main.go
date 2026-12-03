@@ -153,6 +153,9 @@ func dispatchCommand(ctx context.Context, cmdArgs []string, app *App) error {
 	case "dns":
 		cfg, mgr := app.config()
 		return runDNS(cmdArgs[1:], cfg, mgr)
+	case "route":
+		cfg, mgr := app.config()
+		return runRoute(cmdArgs[1:], cfg, mgr)
 	case "service":
 		_, mgr := app.config()
 		return runService(ctx, cmdArgs[1:], mgr, app.log)
@@ -214,6 +217,7 @@ func printUsage() {
 	fmt.Println("  ulm <catalog|list|add-list|sync|..> Manage unlock lists & OTA feed")
 	fmt.Println("  devices <list|set|reset> [--json]   Per-device MAC policies")
 	fmt.Println("  dns <list|add|del> [--json]         Manage trusted DoH upstreams")
+	fmt.Println("  route <list|add|del> [--json]       Manage site-to-site RFC1918 subnet routes")
 	fmt.Println("  webui <status|enable|disable|passwd> Manage opt-in LAN WebUI")
 	fmt.Println("\nDiagnostics:")
 	fmt.Println("  probe [--trace domain] [--json]     Router inventory or domain trace")
