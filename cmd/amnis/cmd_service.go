@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
+	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/core/vpn"
 	"github.com/AmnisProject/amnis/internal/platform/atomicfs"
 	"github.com/AmnisProject/amnis/internal/platform/keenetic"
@@ -23,12 +24,12 @@ import (
 )
 
 var (
-	serviceScriptPath = "/opt/etc/init.d/S96amnis"
-	netfilterHookPath = "/opt/etc/ndm/netfilter.d/100-amnis-dns"
-	amnisEnvPath      = "/opt/etc/amnis/amnis.env"
-	uninstallBinPaths = []string{"/opt/sbin/amnis", "/opt/bin/amnis", "/opt/bin/amneziawg-go"}
-	uninstallDataDirs = []string{"/opt/etc/amnis", "/opt/var/amnis"}
-	uninstallLogGlobs = []string{"/opt/var/log/amnis.log*", "/opt/var/log/amnis-queries.log*"}
+	serviceScriptPath = platform.DefaultPaths().InitScript
+	netfilterHookPath = platform.DefaultPaths().NetfilterHook
+	amnisEnvPath      = platform.DefaultPaths().EnvFile
+	uninstallBinPaths = platform.DefaultPaths().UninstallBins()
+	uninstallDataDirs = platform.DefaultPaths().UninstallDataDirs()
+	uninstallLogGlobs = platform.DefaultPaths().UninstallLogGlobs()
 	serviceRunner     = exec.Command
 	installHook       = keenetic.InstallNDMHook
 	removeHook        = keenetic.RemoveNDMHook
@@ -191,7 +192,7 @@ func uninstallService(ctx context.Context, mgr *config.Manager, l *logger.Logger
 	_ = os.Remove(serviceScriptPath)
 	_ = os.Remove(amnisEnvPath)
 	_ = os.Remove(resolvePIDFile())
-	_ = os.Remove("/opt/var/run/amnis.pid")
+	_ = os.Remove(platform.DefaultPaths().PIDFile)
 
 	for _, p := range uninstallBinPaths {
 		_ = os.Remove(p)

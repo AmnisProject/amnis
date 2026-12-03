@@ -14,9 +14,6 @@ import (
 	"github.com/AmnisProject/amnis/internal/platform/logger"
 )
 
-// DefaultEnvPath is the canonical Entware environment file written during activation.
-const DefaultEnvPath = "/opt/etc/amnis/amnis.env"
-
 // HookSpec describes the NDM netfilter hook parameters produced by setup activation.
 type HookSpec struct {
 	Bridge   string

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
+	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/platform/logger"
 )
 
@@ -64,17 +65,7 @@ func WriteSanitizedArchive(ctx context.Context, w io.Writer, l *logger.Logger) e
 	gw := gzip.NewWriter(w)
 	tw := tar.NewWriter(gw)
 
-	filesToCopy := []string{
-		"/opt/etc/amnis/amnis.json",
-		"/opt/etc/amnis/amnis.json.bak",
-		"/opt/etc/amnis/amnis.env",
-		"/opt/var/log/amnis.log",
-		"/opt/var/log/amnis.log.1",
-		"/opt/var/log/amnis-queries.log",
-		"/opt/var/log/amnis-queries.log.1",
-		"/opt/etc/ndm/netfilter.d/100-amnis-dns",
-		"/opt/etc/init.d/S96amnis",
-	}
+	filesToCopy := platform.DefaultPaths().DiagCollectFiles()
 	for _, path := range filesToCopy {
 		addSanitizedFileToTar(tw, path, l)
 	}

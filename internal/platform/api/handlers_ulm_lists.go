@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
+	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/platform/atomicfs"
 )
 
@@ -17,7 +18,7 @@ const maxLocalListBytes = 512 * 1024
 func (s *Server) userListsDir() string {
 	base := filepath.Dir(s.deps.CustomListPath)
 	if base == "" || base == "." {
-		base = "/opt/etc/amnis"
+		base = platform.DefaultPaths().ConfigDir
 	}
 	return filepath.Join(base, "lists")
 }

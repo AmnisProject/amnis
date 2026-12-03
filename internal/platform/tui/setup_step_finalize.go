@@ -8,12 +8,11 @@ import (
 	"strings"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
+	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/core/setup"
 	"github.com/AmnisProject/amnis/internal/platform/deploy"
 	"github.com/AmnisProject/amnis/internal/platform/keenetic"
 )
-
-const defaultEnvFile = setup.DefaultEnvPath
 
 func (w *SetupWizard) runInteractiveHardeningAndFinalize() error {
 	writeln(w.out, Section("[4/4]", "ROUTER HARDENING & ACTIVATION"))
@@ -127,9 +126,10 @@ func saveAndActivateSetup(ctx context.Context, state *SetupContext, mgr *config.
 		plan.Bridge = state.AuditReport.SelectedBridge
 	}
 
+	paths := platform.DefaultPaths()
 	svc := setup.NewService(setup.Deps{
 		ConfigMgr: mgr,
-		EnvPath:   defaultEnvFile,
+		EnvPath:   paths.EnvFile,
 		InstallHook: func(hCtx context.Context, spec setup.HookSpec) error {
 			return keenetic.InstallNDMHook(hCtx, keenetic.HookConfig{
 				Bridge:   spec.Bridge,
@@ -140,9 +140,9 @@ func saveAndActivateSetup(ctx context.Context, state *SetupContext, mgr *config.
 		},
 		DeployInit: deploy.InitScript,
 		StartService: func(sCtx context.Context) error {
-			if _, statErr := os.Stat("/opt/etc/init.d/S96amnis"); statErr == nil {
-				if startErr := exec.CommandContext(sCtx, "/opt/etc/init.d/S96amnis", "restart").Run(); startErr != nil {
-					return fmt.Errorf("failed to restart S96amnis service: %w", startErr)
+			if _, statErr := os.Stat(paths.InitScript); statErr == nil {
+				if startErr := exec.CommandContext(sCtx, paths.InitScript, "restart").Run(); startErr != nil {
+					return fmt.Errorf("failed to restart init service: %w", startErr)
 				}
 			}
 			return nil

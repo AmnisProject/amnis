@@ -10,13 +10,14 @@ import (
 	"path/filepath"
 
 	"github.com/AmnisProject/amnis/internal/core/diag"
+	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/platform/logger"
 	"github.com/AmnisProject/amnis/internal/platform/tui"
 )
 
 func runCollect(ctx context.Context, l *logger.Logger, args ...string) error {
 	fs := flag.NewFlagSet("collect", flag.ContinueOnError)
-	outputFile := "/opt/etc/amnis/amnis-diag-dump.tar.gz"
+	outputFile := platform.DefaultPaths().DiagArchiveFile
 	fs.StringVar(&outputFile, "output", outputFile, "Diagnostic archive output path")
 	fs.StringVar(&outputFile, "o", outputFile, "Alias for --output")
 	if err := fs.Parse(args); err != nil {

@@ -9,13 +9,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/platform/keenetic"
 )
 
-const (
-	defaultSystemLogPath = "/opt/var/log/amnis.log"
-	maxLogTailReadBytes  = 256 * 1024
-)
+const maxLogTailReadBytes = 256 * 1024
 
 func (s *Server) handleSystemInfo(w http.ResponseWriter, r *http.Request) {
 	caps := s.detectVPNCapabilities(r.Context())
@@ -84,17 +82,18 @@ func (s *Server) handleSystemLogs(w http.ResponseWriter, r *http.Request) {
 		levelFilter = "all"
 	}
 
-	lines, err := readLogTail(defaultSystemLogPath, limit, levelFilter)
+	logPath := platform.DefaultPaths().LogFile
+	lines, err := readLogTail(logPath, limit, levelFilter)
 	if err != nil {
 		writeJSON(w, http.StatusOK, map[string]any{
-			"path":  defaultSystemLogPath,
+			"path":  logPath,
 			"lines": []string{},
 			"note":  err.Error(),
 		})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"path":  defaultSystemLogPath,
+		"path":  logPath,
 		"lines": lines,
 	})
 }

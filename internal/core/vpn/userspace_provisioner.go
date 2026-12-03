@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
+	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/core/supervisor"
 	"github.com/AmnisProject/amnis/internal/platform/logger"
 	"github.com/AmnisProject/amnis/internal/platform/netstack"
@@ -18,7 +19,6 @@ import (
 )
 
 const (
-	defaultUserspaceBin = "/opt/bin/amneziawg-go"
 	uapiSocketDir       = "/var/run/amneziawg"
 	defaultUserspaceMTU = 1324
 )
@@ -51,7 +51,7 @@ func NewUserspaceProvisioner(id string, ns netstack.Manager, l *logger.Logger) *
 		serviceID:    id,
 		ifaceName:    "awg0",
 		routeID:      1,
-		binPath:      defaultUserspaceBin,
+		binPath:      platform.DefaultPaths().AWGBin,
 		sockDir:      uapiSocketDir,
 		net:          ns,
 		log:          l.WithComponent("vpn-uapi-" + id),

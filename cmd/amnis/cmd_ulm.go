@@ -9,13 +9,14 @@ import (
 	"strings"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
+	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/core/ulm"
 	"github.com/AmnisProject/amnis/internal/platform/atomicfs"
 	"github.com/AmnisProject/amnis/internal/platform/logger"
 	"github.com/AmnisProject/amnis/internal/platform/tui"
 )
 
-var customDomainsPath = "/opt/etc/amnis/custom_domains.list"
+var customDomainsPath = platform.DefaultPaths().CustomDomainsFile
 
 // runULM dispatches Unlock List Manager subcommands.
 func runULM(ctx context.Context, args []string, cfg *config.AmnisConfig, mgr *config.Manager, ulmGuard ulm.StreamFetcher, l *logger.Logger) error {

@@ -10,29 +10,27 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/core/ulm/catalog"
 	"github.com/AmnisProject/amnis/internal/platform/atomicfs"
 	"github.com/AmnisProject/amnis/internal/platform/logger"
 )
 
-// initScriptDst is the default location for the Amnis init script on Keenetic.
-// It is a variable to allow overrides during testing.
-var initScriptDst = "/opt/etc/init.d/S96amnis"
-
 // DefaultInitScriptDst is the production path for S96amnis.
-const DefaultInitScriptDst = "/opt/etc/init.d/S96amnis"
+var DefaultInitScriptDst = platform.KeeneticEntwarePaths().InitScript
 
 // DefaultAIDomainsDst is the production path for the built-in curated AI & coding agents list.
-const DefaultAIDomainsDst = "/opt/etc/amnis/ai_domains.list"
+var DefaultAIDomainsDst = platform.KeeneticEntwarePaths().ListFile("ai_domains.list")
 
 // DefaultYouTubeDomainsDst is the production path for the built-in curated YouTube full list.
-const DefaultYouTubeDomainsDst = "/opt/etc/amnis/youtube_domains.list"
+var DefaultYouTubeDomainsDst = platform.KeeneticEntwarePaths().ListFile("youtube_domains.list")
 
 // DefaultTelegramDomainsDst is the production path for the built-in curated Telegram full list.
-const DefaultTelegramDomainsDst = "/opt/etc/amnis/telegram_domains.list"
+var DefaultTelegramDomainsDst = platform.KeeneticEntwarePaths().ListFile("telegram_domains.list")
 
-// aiDomainsDst, youtubeDomainsDst, and telegramDomainsDst allow overrides during testing.
+// initScriptDst, aiDomainsDst, youtubeDomainsDst, and telegramDomainsDst allow overrides during testing.
 var (
+	initScriptDst      = DefaultInitScriptDst
 	aiDomainsDst       = DefaultAIDomainsDst
 	youtubeDomainsDst  = DefaultYouTubeDomainsDst
 	telegramDomainsDst = DefaultTelegramDomainsDst
