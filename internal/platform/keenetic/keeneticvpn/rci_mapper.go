@@ -1,4 +1,4 @@
-package vpn
+package keeneticvpn
 
 import (
 	"fmt"
@@ -9,6 +9,8 @@ import (
 	"github.com/AmnisProject/amnis/internal/platform/rci/flex"
 	"github.com/AmnisProject/amnis/pkg/parsers"
 )
+
+const defaultKeepaliveSec = 25
 
 // mapToRCIConfig transforms an AmneziaWG 3.1+ TransportConfig into native Keenetic RCI models.
 func (p *NativeProvisioner) mapToRCIConfig(name string, cfg *parsers.TransportConfig) rci.InterfaceConfig {

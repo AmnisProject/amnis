@@ -11,6 +11,7 @@ import (
 
 	"github.com/AmnisProject/amnis/internal/core/config"
 	"github.com/AmnisProject/amnis/internal/core/vpn"
+	"github.com/AmnisProject/amnis/internal/platform/keenetic/keeneticvpn"
 	"github.com/AmnisProject/amnis/internal/platform/rci"
 	"github.com/AmnisProject/amnis/internal/platform/tui"
 )
@@ -142,7 +143,7 @@ func runVPNApply(args []string, mgr *config.Manager) error {
 		}
 		id := strings.TrimSuffix(profile, filepath.Ext(profile))
 		c.Connections = append(c.Connections, config.ActiveConnection{
-			ID: id, Profile: profile, Interface: vpn.AmnisPrefix + id, Backend: backend,
+			ID: id, Profile: profile, Interface: keeneticvpn.AmnisPrefix + id, Backend: backend,
 			Enabled: true, RouteID: uint32(len(c.Connections) + 1),
 		})
 		return nil

@@ -180,7 +180,7 @@ func attachControlAPI(
 		DevTracker: devTracker,
 		DNSBridge:  dnsBridge,
 		VPNStore:   vpn.NewStore(cfg.Payload.VPNProfilesDir, guard, l),
-		RCI:        client,
+		Platform:   newKeeneticPlatformAPI(client),
 		NetMgr:     netMgr,
 		SetupSvc:   newSetupServiceForCLI(cfgMgr, l),
 		Updater: updater.NewService(&updater.Config{

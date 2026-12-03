@@ -55,7 +55,7 @@ func BuildUAPIConfig(cfg *parsers.TransportConfig) (string, error) {
 	var b strings.Builder
 	b.WriteString("set=1\nprivate_key=" + privHex + "\n")
 	for _, k := range obfsKeys {
-		if val := string(obfsFlexString(cfg.Obfs, k)); val != "" && val != "0" {
+		if val := ObfsString(cfg.Obfs, k); val != "" && val != "0" {
 			b.WriteString(strings.ToLower(k) + "=" + val + "\n")
 		}
 	}
@@ -92,7 +92,7 @@ func appendAWG31UAPI(b *strings.Builder, obfs map[string]interface{}) error {
 	if len(obfs) == 0 {
 		return nil
 	}
-	if hpk := strings.TrimSpace(string(obfsFlexString(obfs, "HeaderProtectionKey"))); hpk != "" {
+	if hpk := strings.TrimSpace(ObfsString(obfs, "HeaderProtectionKey")); hpk != "" {
 		if hpkHex, err := keyToHex(hpk); err == nil {
 			b.WriteString("header_protection_key=" + hpkHex + "\n")
 		} else if len(hpk) == 64 && isValidHex(hpk) {
@@ -110,14 +110,14 @@ func appendAWG31UAPI(b *strings.Builder, obfs map[string]interface{}) error {
 		{"MaxHandshakeAttempts", "max_handshake_attempts"},
 	}
 	for _, rk := range rangeUAPIKeys {
-		if val := string(obfsFlexString(obfs, rk.cfgKey)); val != "" {
+		if val := ObfsString(obfs, rk.cfgKey); val != "" {
 			b.WriteString(rk.uapiKey + "=" + val + "\n")
 		}
 	}
-	if obfsBool(obfs, "RandomTrailers") {
+	if ObfsBool(obfs, "RandomTrailers") {
 		b.WriteString("random_trailers=true\n")
 	}
-	if obfsBool(obfs, "DisableCookies") {
+	if ObfsBool(obfs, "DisableCookies") {
 		b.WriteString("disable_cookies=true\n")
 	}
 	return nil

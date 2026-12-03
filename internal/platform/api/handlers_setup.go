@@ -11,7 +11,6 @@ import (
 	"github.com/AmnisProject/amnis/internal/core/setup"
 	"github.com/AmnisProject/amnis/internal/core/ulm/catalog"
 	"github.com/AmnisProject/amnis/internal/platform/atomicfs"
-	"github.com/AmnisProject/amnis/internal/platform/keenetic"
 	"github.com/AmnisProject/amnis/pkg/parsers"
 )
 
@@ -41,10 +40,8 @@ func (s *Server) handleSetupAudit(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	var audit any
-	if s.deps.RCI != nil {
-		if rep, err := keenetic.RunAudit(ctx, s.deps.RCI); err == nil {
-			audit = rep
-		}
+	if s.deps.Platform != nil {
+		audit = s.deps.Platform.AuditReport(ctx)
 	}
 	disc := s.collectSetupDiscovery(ctx)
 	cat := catalog.MustLoad()

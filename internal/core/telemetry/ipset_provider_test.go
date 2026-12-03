@@ -100,3 +100,24 @@ func TestIPSetProvider_TTLCachingAndErrorRetention(t *testing.T) {
 		t.Errorf("after exec error IPSetCount = %d, want retained 5", snap.Intelligence.IPSetCount)
 	}
 }
+
+func TestNFTSetProvider_Provide_ParsesOutput(t *testing.T) {
+	t.Parallel()
+	nftOut := `table inet amnis {
+	set amnis_unlock {
+		type ipv4_addr
+		flags interval
+		auto-merge
+		elements = { 198.51.100.1, 198.51.100.10-198.51.100.20,
+			     203.0.113.0/24 }
+	}
+}
+`
+	runner := &fakeRunner{out: []byte(nftOut)}
+	p := NewNFTSetProvider(runner.Run, "amnis", "amnis_unlock")
+	snap := &Snapshot{}
+	p.Provide(context.Background(), snap)
+	if snap.Intelligence.IPSetCount != 3 {
+		t.Fatalf("IPSetCount = %d, want 3", snap.Intelligence.IPSetCount)
+	}
+}

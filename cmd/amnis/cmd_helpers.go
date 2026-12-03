@@ -16,6 +16,7 @@ import (
 	"github.com/AmnisProject/amnis/internal/core/vpn"
 	"github.com/AmnisProject/amnis/internal/platform/deploy"
 	"github.com/AmnisProject/amnis/internal/platform/keenetic"
+	"github.com/AmnisProject/amnis/internal/platform/keenetic/keeneticvpn"
 	"github.com/AmnisProject/amnis/internal/platform/logger"
 	"github.com/AmnisProject/amnis/internal/platform/netstack"
 	"github.com/AmnisProject/amnis/internal/platform/rci"
@@ -47,7 +48,7 @@ func registerVPNPayloads(
 				if !strings.HasPrefix(conn.Profile, "nwg") && !strings.HasPrefix(conn.Profile, "awg") {
 					rciID = conn.Profile
 				}
-				sp := vpn.NewSystemProvisioner(conn.ID, rciID, linuxIface, client, netMgr, l)
+				sp := keeneticvpn.NewSystemProvisioner(conn.ID, rciID, linuxIface, client, netMgr, l)
 				sp.SetRouteID(pol.RouteID)
 				orchestrator.Register(sp)
 				if primaryIface == "" {
@@ -108,7 +109,7 @@ func registerVPNPayloads(
 			continue
 		}
 
-		nv := vpn.NewNativeProvisioner(conn.ID, client, netMgr, l)
+		nv := keeneticvpn.NewNativeProvisioner(conn.ID, client, netMgr, l)
 		if sc := sysctx.Get(); sc != nil && sc.Registry != nil {
 			reg := sc.Registry
 			nv.SetRefreshHook(func(rCtx context.Context) { _ = reg.Refresh(rCtx) })
@@ -137,7 +138,7 @@ func resolveSystemTunnelInterface(ctx context.Context, client rci.KeeneticClient
 		if ifaces, err := client.GetInterfaces(ctx); err == nil {
 			for i := range ifaces {
 				if strings.EqualFold(ifaces[i].ID, profile) {
-					if strings.EqualFold(ifaces[i].Type, vpn.TypeWireguard) {
+					if strings.EqualFold(ifaces[i].Type, keeneticvpn.TypeWireguard) {
 						return fmt.Sprintf("nwg%d", ifaces[i].Index)
 					}
 					return ifaces[i].ID

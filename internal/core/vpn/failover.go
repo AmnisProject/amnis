@@ -21,7 +21,6 @@ type FailoverTarget interface {
 
 var (
 	_ FailoverTarget        = (*UserspaceProvisioner)(nil)
-	_ FailoverTarget        = (*NativeProvisioner)(nil)
 	_ supervisor.SelfHealer = (*FailoverController)(nil)
 )
 

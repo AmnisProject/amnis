@@ -162,7 +162,7 @@ func runWebSetupWizard(ctx context.Context, client rci.KeeneticClient, store *vp
 	srv := api.NewServer(&api.Deps{
 		ConfigMgr:     mgr,
 		VPNStore:      store,
-		RCI:           client,
+		Platform:      newKeeneticPlatformAPI(client),
 		SetupSvc:      newSetupServiceForCLI(mgr, l),
 		StaticHandler: webui.Handler(),
 		PIDFile:       resolvePIDFile(),

@@ -8,6 +8,7 @@ import (
 
 	"github.com/AmnisProject/amnis/internal/core/config"
 	"github.com/AmnisProject/amnis/internal/core/vpn"
+	"github.com/AmnisProject/amnis/internal/platform/keenetic/keeneticvpn"
 	"github.com/AmnisProject/amnis/internal/platform/rci"
 	"github.com/AmnisProject/amnis/internal/platform/tui"
 )
@@ -44,7 +45,7 @@ func renderVPNTable(ctx context.Context, cfg *config.AmnisConfig, store *vpn.Sto
 	}
 	liveMap := make(map[string]rci.InterfaceStatus)
 	for i := range liveIfaces {
-		if liveIfaces[i].Type == vpn.TypeWireguard {
+		if liveIfaces[i].Type == keeneticvpn.TypeWireguard {
 			liveMap[liveIfaces[i].ID] = liveIfaces[i]
 		}
 	}
@@ -100,7 +101,7 @@ func renderVPNTable(ctx context.Context, cfg *config.AmnisConfig, store *vpn.Sto
 	}
 
 	for i := range liveIfaces {
-		if liveIfaces[i].Type == vpn.TypeWireguard && !strings.HasPrefix(liveIfaces[i].ID, vpn.AmnisPrefix) {
+		if liveIfaces[i].Type == keeneticvpn.TypeWireguard && !strings.HasPrefix(liveIfaces[i].ID, keeneticvpn.AmnisPrefix) {
 			ip := "-"
 			if liveIfaces[i].IP != nil && len(liveIfaces[i].IP.Address) > 0 {
 				ip = liveIfaces[i].IP.Address[0].Address

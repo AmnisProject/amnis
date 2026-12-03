@@ -17,8 +17,39 @@ import (
 	"github.com/AmnisProject/amnis/internal/core/telemetry"
 	"github.com/AmnisProject/amnis/internal/platform/logger"
 	"github.com/AmnisProject/amnis/internal/testutil/netstacktest"
-	"github.com/AmnisProject/amnis/internal/testutil/rcitest"
 )
+
+type fakePlatformController struct {
+	segments []SetupSegment
+	tunnels  []SystemTunnelInfo
+}
+
+func (f *fakePlatformController) DeviceInfo(context.Context) PlatformDeviceInfo {
+	return PlatformDeviceInfo{Model: "TestRouter", OSRelease: "5.2.0", NativeSupported: true, AWGMode: "native-3.1"}
+}
+
+func (f *fakePlatformController) AuditReport(context.Context) any {
+	return nil
+}
+
+func (f *fakePlatformController) ListLANSegments(context.Context) []SetupSegment {
+	return f.segments
+}
+
+func (f *fakePlatformController) ListSystemTunnels(context.Context) []SystemTunnelInfo {
+	return f.tunnels
+}
+
+func (f *fakePlatformController) ApplySystemRelay(_ context.Context, _ string, _, next *config.RelayConfig) (*config.RelayConfig, error) {
+	return next, nil
+}
+
+func (f *fakePlatformController) ProvisionSplitWiFi(context.Context, SplitWiFiSpec) (string, error) {
+	return "Bridge2", nil
+}
+
+func (f *fakePlatformController) ApplyDNSPlatformSettings(context.Context, bool, bool, string, []string) {
+}
 
 func newTestAPIServer(t *testing.T, withPassword string) (*Server, *config.Manager) {
 	t.Helper()
@@ -61,7 +92,7 @@ func newTestAPIServer(t *testing.T, withPassword string) (*Server, *config.Manag
 		ConfigMgr:        mgr,
 		Hub:              hub,
 		DevTracker:       devTracker,
-		RCI:              rcitest.NewMockClient(),
+		Platform:         &fakePlatformController{},
 		NetMgr:           netstacktest.NewMockManager(),
 		SetupSvc:         setupSvc,
 		CustomListPath:   filepath.Join(tmp, "custom_domains.list"),

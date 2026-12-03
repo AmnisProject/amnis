@@ -11,8 +11,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/AmnisProject/amnis/internal/platform/rci"
 )
 
 const (
@@ -20,32 +18,37 @@ const (
 	defaultVPNTimeout    = 2 * time.Second
 )
 
+// VPNTunnelState describes a live VPN tunnel snapshot reported by a platform or local UAPI probe.
+type VPNTunnelState struct {
+	HandshakeAge time.Duration
+	RxBytes      uint64
+	TxBytes      uint64
+	Active       bool
+	Protocol     string
+	Endpoint     string
+	Iface        string
+}
+
+// TunnelProbe queries a platform-specific tunnel controller (e.g. Keenetic RCI) for active VPN state.
+// Returning ok=false indicates a transient probe failure so cached state is retained.
+type TunnelProbe func(ctx context.Context) (VPNTunnelState, bool)
+
 // VPNProvider publishes active tunnel telemetry into NetworkSnapshot.
 type VPNProvider struct {
-	client     rci.KeeneticClient
-	localProbe func() (vpnState, bool)
+	probe      TunnelProbe
+	localProbe func() (VPNTunnelState, bool)
 	ttl        time.Duration
 	timeout    time.Duration
 
 	mu         sync.RWMutex
-	state      vpnState
+	state      VPNTunnelState
 	lastUpdate time.Time
 }
 
-type vpnState struct {
-	handshakeAge time.Duration
-	rxBytes      uint64
-	txBytes      uint64
-	active       bool
-	protocol     string
-	endpoint     string
-	iface        string
-}
-
-// NewVPNProvider returns a provider backed by RCI with local userspace awg fallback.
-func NewVPNProvider(client rci.KeeneticClient) *VPNProvider {
+// NewVPNProvider returns a provider backed by an optional platform TunnelProbe with local userspace awg fallback.
+func NewVPNProvider(probe TunnelProbe) *VPNProvider {
 	return &VPNProvider{
-		client:     client,
+		probe:      probe,
 		localProbe: detectUserspaceAWGTunnel,
 		ttl:        defaultVPNRefreshTTL,
 		timeout:    defaultVPNTimeout,
@@ -68,43 +71,43 @@ func (p *VPNProvider) Provide(ctx context.Context, s *Snapshot) {
 		}
 	}
 
-	s.Network.VPNActive = state.active
-	s.Network.VPNProtocol = state.protocol
-	s.Network.VPNEndpoint = state.endpoint
-	s.Network.VPNIface = state.iface
-	s.Network.VPNHandshakeAge = state.handshakeAge
-	s.Network.VPNRxBytes = state.rxBytes
-	s.Network.VPNTxBytes = state.txBytes
+	s.Network.VPNActive = state.Active
+	s.Network.VPNProtocol = state.Protocol
+	s.Network.VPNEndpoint = state.Endpoint
+	s.Network.VPNIface = state.Iface
+	s.Network.VPNHandshakeAge = state.HandshakeAge
+	s.Network.VPNRxBytes = state.RxBytes
+	s.Network.VPNTxBytes = state.TxBytes
 }
 
-func (p *VPNProvider) refresh(parent context.Context) (vpnState, bool) {
+func (p *VPNProvider) refresh(parent context.Context) (VPNTunnelState, bool) {
 	if parent == nil {
 		parent = context.Background()
 	}
 
-	var state vpnState
-	rciOK := false
-	if p.client != nil {
+	var state VPNTunnelState
+	probeOK := false
+	if p.probe != nil {
 		ctx, cancel := context.WithTimeout(parent, p.timeout)
-		ifaces, err := p.client.GetInterfaceSnapshot(ctx)
+		st, ok := p.probe(ctx)
 		cancel()
-		if err == nil {
-			rciOK = true
-			state = pickActiveTunnel(ifaces)
+		if ok {
+			probeOK = true
+			state = st
 		}
 	}
 
-	// Always probe local userspace awg* interface if no native RCI tunnel is active,
-	// including when RCI client is nil or temporarily unavailable.
-	if !state.active && p.localProbe != nil {
+	// Always probe local userspace awg* interface if no platform tunnel is active,
+	// including when probe is nil (e.g. OpenWrt) or temporarily unavailable.
+	if !state.Active && p.localProbe != nil {
 		if localState, ok := p.localProbe(); ok {
 			state = localState
-			rciOK = true
+			probeOK = true
 		}
 	}
 
-	if !rciOK {
-		return vpnState{}, false
+	if !probeOK {
+		return VPNTunnelState{}, false
 	}
 
 	p.mu.Lock()
@@ -115,10 +118,10 @@ func (p *VPNProvider) refresh(parent context.Context) (vpnState, bool) {
 	return state, true
 }
 
-func detectUserspaceAWGTunnel() (vpnState, bool) {
+func detectUserspaceAWGTunnel() (VPNTunnelState, bool) {
 	ifaces, err := net.Interfaces()
 	if err != nil {
-		return vpnState{}, false
+		return VPNTunnelState{}, false
 	}
 	for i := range ifaces {
 		name := ifaces[i].Name
@@ -128,18 +131,18 @@ func detectUserspaceAWGTunnel() (vpnState, bool) {
 			if ep == "" {
 				ep = name
 			}
-			return vpnState{
-				active:       true,
-				protocol:     "AmneziaWG",
-				endpoint:     ep,
-				iface:        name,
-				handshakeAge: hsAge,
-				rxBytes:      rx,
-				txBytes:      tx,
+			return VPNTunnelState{
+				Active:       true,
+				Protocol:     "AmneziaWG",
+				Endpoint:     ep,
+				Iface:        name,
+				HandshakeAge: hsAge,
+				RxBytes:      rx,
+				TxBytes:      tx,
 			}, true
 		}
 	}
-	return vpnState{}, false
+	return VPNTunnelState{}, false
 }
 
 func probeUserspaceUAPI(iface string) (endpoint string, hsAge time.Duration) {
@@ -174,7 +177,7 @@ func probeUserspaceUAPI(iface string) (endpoint string, hsAge time.Duration) {
 		}
 	}
 	if lastHS > 0 {
-		hsAge = handshakeAge(int(lastHS))
+		hsAge = NormalizeHandshakeAge(int(lastHS))
 	}
 	return endpoint, hsAge
 }
@@ -197,41 +200,8 @@ func readUint64File(path string) uint64 {
 	return v
 }
 
-func pickActiveTunnel(ifaces []rci.InterfaceStatus) vpnState {
-	for i := range ifaces {
-		iface := &ifaces[i]
-		if iface.Type != "Wireguard" {
-			continue
-		}
-		if !iface.Link.Value() || !iface.Connected.Value() {
-			continue
-		}
-		if iface.Wireguard == nil || len(iface.Wireguard.Peer) == 0 {
-			continue
-		}
-		peer := &iface.Wireguard.Peer[0]
-		var rx, tx uint64
-		if peer.RXBytes > 0 {
-			rx = uint64(peer.RXBytes)
-		}
-		if peer.TXBytes > 0 {
-			tx = uint64(peer.TXBytes)
-		}
-		return vpnState{
-			active:       true,
-			protocol:     "AmneziaWG",
-			endpoint:     peer.RemoteAddress,
-			iface:        fmt.Sprintf("nwg%d", iface.Index),
-			handshakeAge: handshakeAge(peer.LastHandshake),
-			rxBytes:      rx,
-			txBytes:      tx,
-		}
-	}
-	return vpnState{}
-}
-
-// handshakeAge normalizes KeeneticOS RCI relative seconds (e.g. 79) and Unix timestamps (> 1e9).
-func handshakeAge(raw int) time.Duration {
+// NormalizeHandshakeAge normalizes relative seconds (e.g. 79) and Unix epoch timestamps (> 1e9).
+func NormalizeHandshakeAge(raw int) time.Duration {
 	if raw <= 0 {
 		return 0
 	}

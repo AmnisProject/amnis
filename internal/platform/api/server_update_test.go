@@ -8,9 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/AmnisProject/amnis/internal/platform/rci"
 	"github.com/AmnisProject/amnis/internal/platform/updater"
-	"github.com/AmnisProject/amnis/internal/testutil/rcitest"
 )
 
 func TestServer_SetupModePortFallback(t *testing.T) {
@@ -40,14 +38,14 @@ func TestAPI_SetupAuditAndExistingProfileReapply(t *testing.T) {
 	t.Parallel()
 
 	srv, mgr := newTestAPIServer(t, "existing-secret-123")
-	mockRCI := rcitest.NewMockClient()
-	mockRCI.GetInterfacesFunc = func(context.Context) ([]rci.InterfaceStatus, error) {
-		return []rci.InterfaceStatus{
-			{ID: "Bridge0", Type: "Bridge", Description: "Home network", Address: "192.168.1.1"},
-			{ID: "Wireguard0", Type: "Wireguard", Description: "Amnezia-NL"},
-		}, nil
+	srv.deps.Platform = &fakePlatformController{
+		segments: []SetupSegment{
+			{ID: "Bridge0", Bridge: "br0", Description: "Home network", Address: "192.168.1.1"},
+		},
+		tunnels: []SystemTunnelInfo{
+			{Name: "Wireguard0", Endpoint: "SYSTEM", Iface: "nwg0"},
+		},
 	}
-	srv.deps.RCI = mockRCI
 
 	tok, err := srv.Auth().IssueSetupToken()
 	if err != nil {
@@ -67,9 +65,9 @@ func TestAPI_SetupAuditAndExistingProfileReapply(t *testing.T) {
 		t.Fatalf("audit failed: %d %s", auditRec.Code, auditRec.Body.String())
 	}
 	var auditResp struct {
-		HasPassword bool               `json:"has_password"`
-		Segments    []setupSegmentView `json:"segments"`
-		Profiles    []vpnProfileView   `json:"profiles"`
+		HasPassword bool             `json:"has_password"`
+		Segments    []SetupSegment   `json:"segments"`
+		Profiles    []vpnProfileView `json:"profiles"`
 	}
 	if err := json.Unmarshal(auditRec.Body.Bytes(), &auditResp); err != nil {
 		t.Fatalf("unmarshal audit: %v", err)

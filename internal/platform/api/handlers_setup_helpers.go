@@ -8,16 +8,7 @@ import (
 	"strings"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
-	"github.com/AmnisProject/amnis/internal/core/setup"
-	"github.com/AmnisProject/amnis/internal/platform/rci"
 )
-
-type setupSegmentView struct {
-	ID          string `json:"id"`
-	Bridge      string `json:"bridge"`
-	Description string `json:"description"`
-	Address     string `json:"address,omitempty"`
-}
 
 type splitWiFiReq struct {
 	Enabled    bool   `json:"enabled"`
@@ -27,7 +18,7 @@ type splitWiFiReq struct {
 }
 
 type setupDiscovery struct {
-	Segments      []setupSegmentView
+	Segments      []SetupSegment
 	Profiles      []vpnProfileView
 	HasPassword   bool
 	CurrentBridge string
@@ -37,7 +28,7 @@ type setupDiscovery struct {
 
 func (s *Server) collectSetupDiscovery(ctx context.Context) setupDiscovery {
 	out := setupDiscovery{
-		Segments: make([]setupSegmentView, 0),
+		Segments: make([]SetupSegment, 0),
 		Profiles: make([]vpnProfileView, 0),
 	}
 
@@ -90,54 +81,33 @@ func (s *Server) collectSetupDiscovery(ctx context.Context) setupDiscovery {
 		}
 	}
 
-	if s.deps.RCI != nil {
-		if ifaces, err := s.deps.RCI.GetInterfaces(ctx); err == nil {
-			for i := range ifaces {
-				iface := &ifaces[i]
-				if iface.Type == "Bridge" || strings.HasPrefix(iface.ID, "Bridge") {
-					br := setup.NormalizeBridgeName(iface.ID)
-					desc := strings.TrimSpace(iface.Description)
-					if desc == "" {
-						desc = iface.ID
-					}
-					out.Segments = append(out.Segments, setupSegmentView{
-						ID:          iface.ID,
-						Bridge:      br,
-						Description: desc,
-						Address:     iface.Address,
-					})
-					continue
-				}
-				if iface.Type == "Wireguard" {
-					ep := "SYSTEM"
-					if iface.Wireguard != nil && len(iface.Wireguard.Peer) > 0 {
-						peer := iface.Wireguard.Peer[0]
-						if peer.RemoteAddress != "" && peer.RemotePort > 0 {
-							ep = fmt.Sprintf("%s:%d", peer.RemoteAddress, peer.RemotePort)
-						}
-					}
-					v := vpnProfileView{
-						Name:     iface.ID,
-						Endpoint: ep,
-						Source:   "system",
-					}
-					if c, ok := activeByProfile[iface.ID]; ok {
-						v.Active = true
-						v.RouteID = c.RouteID
-						if c.Relay != nil {
-							v.RelayOn = c.Relay.Enabled
-							v.RelayHost = c.Relay.Host
-							v.RelayPort = c.Relay.Port
-						}
-					}
-					out.Profiles = append(out.Profiles, v)
+	if s.deps.Platform != nil {
+		out.Segments = append(out.Segments, s.deps.Platform.ListLANSegments(ctx)...)
+		for _, tun := range s.deps.Platform.ListSystemTunnels(ctx) {
+			ep := tun.Endpoint
+			if ep == "" {
+				ep = "SYSTEM"
+			}
+			v := vpnProfileView{
+				Name:     tun.Name,
+				Endpoint: ep,
+				Source:   "system",
+			}
+			if c, ok := activeByProfile[tun.Name]; ok {
+				v.Active = true
+				v.RouteID = c.RouteID
+				if c.Relay != nil {
+					v.RelayOn = c.Relay.Enabled
+					v.RelayHost = c.Relay.Host
+					v.RelayPort = c.Relay.Port
 				}
 			}
+			out.Profiles = append(out.Profiles, v)
 		}
 	}
 
 	if len(out.Segments) == 0 {
-		out.Segments = append(out.Segments, setupSegmentView{
+		out.Segments = append(out.Segments, SetupSegment{
 			ID:          "Bridge0",
 			Bridge:      "br0",
 			Description: "Main Home LAN",
@@ -162,10 +132,10 @@ func (s *Server) provisionSplitWiFi(ctx context.Context, req *splitWiFiReq) (str
 	if err != nil || ip.To4() == nil || ip.Equal(ipnet.IP) {
 		return "", errors.New("split Wi-Fi subnet must be a valid IPv4 gateway/mask (e.g. 192.168.22.1/24)")
 	}
-	if s.deps.RCI == nil {
+	if s.deps.Platform == nil {
 		return "Bridge2", nil
 	}
-	br, err := s.deps.RCI.ProvisionSplitWiFiSegment(ctx, rci.SplitWiFiConfig{
+	br, err := s.deps.Platform.ProvisionSplitWiFi(ctx, SplitWiFiSpec{
 		SSID:       ssid,
 		Password:   req.Password,
 		SubnetCIDR: cidr,

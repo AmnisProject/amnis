@@ -1,5 +1,5 @@
-// Package vpn orchestrates the lifecycle of AmneziaWG 3.1+ VPN tunnels (native RCI and userspace UAPI).
-package vpn
+// Package keeneticvpn orchestrates KeeneticOS HTTP RCI native and system-managed WireGuard/AmneziaWG tunnels.
+package keeneticvpn
 
 import (
 	"context"
@@ -11,11 +11,14 @@ import (
 
 	"github.com/AmnisProject/amnis/internal/core/config"
 	"github.com/AmnisProject/amnis/internal/core/supervisor"
+	"github.com/AmnisProject/amnis/internal/core/vpn"
 	"github.com/AmnisProject/amnis/internal/platform/logger"
 	"github.com/AmnisProject/amnis/internal/platform/netstack"
 	"github.com/AmnisProject/amnis/internal/platform/rci"
 	"github.com/AmnisProject/amnis/pkg/parsers"
 )
+
+var _ vpn.FailoverTarget = (*NativeProvisioner)(nil)
 
 const (
 	// AmnisVPNDescription tags Keenetic RCI interfaces managed by Amnis.

@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/AmnisProject/amnis/internal/core/platform"
-	"github.com/AmnisProject/amnis/internal/platform/keenetic"
+	"github.com/AmnisProject/amnis/internal/core/setup"
 )
 
 const maxLogTailReadBytes = 256 * 1024
@@ -18,14 +18,9 @@ const maxLogTailReadBytes = 256 * 1024
 func (s *Server) handleSystemInfo(w http.ResponseWriter, r *http.Request) {
 	caps := s.detectVPNCapabilities(r.Context())
 	model := ""
-	if s.deps.RCI != nil {
+	if s.deps.Platform != nil {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
-		if ver, err := s.deps.RCI.GetVersion(ctx); err == nil && ver != nil {
-			model = strings.TrimSpace(ver.Model)
-			if model == "" {
-				model = strings.TrimSpace(ver.Device)
-			}
-		}
+		model = strings.TrimSpace(s.deps.Platform.DeviceInfo(ctx).Model)
 		cancel()
 	}
 
@@ -61,7 +56,7 @@ func (s *Server) handleSystemInfo(w http.ResponseWriter, r *http.Request) {
 		"awg_mode":            caps.AWGMode,
 		"native_supported":    caps.NativeSupported,
 		"userspace_available": caps.UserspaceAvailable,
-		"segment":             keenetic.NormalizeBridgeName(segment),
+		"segment":             setup.NormalizeBridgeName(segment),
 		"webui_addr":          lanAddr,
 		"xt_mac_backend":      xtBackend,
 		"disable_ipv6":        disableIPv6,
