@@ -8,6 +8,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [1.2.0] - 2026-12-04
+
+Multi-Platform OpenWrt (`fw4` / `nftables`) Target, Monorepo CLI Consolidation & Unified Platform-Aware WebUI release — validated on **KN-1811 Ultra** (`arm64`, KeeneticOS `5.2`) and across **OpenWrt `23.05.5`, `24.10.8`, and `25.12.6`** (`128 MB RAM` PVE lab).
+
+### Added
+- **Native OpenWrt 23.05 / 24.10 / 25.12+ Target (`cmd/amnis-wrt`, `internal/platform/openwrt/`)**:
+  - Isolated atomic `table inet amnis` (`nft -f -`, zero new Go dependencies) with `flags interval; auto-merge;` sets, `fw4` forward include + `flow_offloading=1` coexistence, 8-bit `ct mark` / `meta mark` preservation (`mwan3`/`sqm` safe), `route_localnet=1` + `dnat ip to 127.0.0.1:9753` anti-blackhole DNS interception, `output` chain for Site-to-Site Split-DNS, native `ether saddr` per-device MAC policies, `procd` init service (`amnis.init`), and LAN-only `ubus`/DHCP leases/ARP host discovery.
+  - Multi-arch GoReleaser v2 pipeline (`.goreleaser.openwrt.yaml`, `amd64` / `arm64` / `armv7` / `mipsle` softfloat with bundled `amneziawg-go` 3.1+ Mode A, SPDX SBOM, Keyless Cosign, SLSA provenance), native OpenWrt `.ipk` builder (`scripts/build-openwrt-ipk.sh`), and POSIX installer (`scripts/install-openwrt.sh` supporting both `opkg` and `apk`).
+  - Reproducible multi-version PVE validation runbook (`docs/how-to/openwrt-pve-validation-lab.md`) and architectural decision record (`docs/adr/0001-openwrt-monorepo-target.md`).
+- **Unified Platform-Aware WebUI & Control API (`web/`, `internal/platform/api/`)**:
+  - Decoupled Control API via `api.PlatformController` with `platform`, `supports_split_wifi`, and `default_bridge` capabilities; the single embedded Svelte 5 SPA (`75.8 KB gzip`) now adapts natively between Keenetic (`br0`, Split Wi-Fi, Native/Userspace AWG) and OpenWrt (`br-lan`, Userspace AWG 3.1+).
+- **Monorepo CLI & TermUI Consolidation (`internal/cli/`, `internal/platform/termui/`)**:
+  - Extracted vendor-neutral ANSI/QR/TTY (`termui`) and shared CLI/daemon handlers (`internal/cli`), achieving **88.1%** shared production Go code in `cmd/amnis-wrt` (`>90%` including WebUI) with strict transitive compile-time isolation (`TestPlatformIsolation`).
+  - Added configurable OTA `ArchivePrefix` / `ChecksumName` (`amnis-wrt` + `checksums-openwrt.txt`) and `GOARCH=arm` (`armv7`) support in `internal/platform/updater/`.
+  - Added pure-Go `SO_BINDTODEVICE` egress probe in `amnis doctor` stage 5 (removing `curl` runtime dependency on minimal routers).
+
+### Fixed
+- Aligned `KeeneticEntwarePaths().PIDFile` with `S96amnis` (`/var/run/amnis.pid`) so `amnis doctor` and `amnis status` consistently track the RAM tmpfs PID file on Keenetic routers.
+- Resolved `Entry.ResolvedLocalPath()` in ULM 2.0 catalog and `AstGuard` sandbox paths to honor the active platform's `ConfigDir` (`/etc/amnis` vs `/opt/etc/amnis`).
+- Installed `curl` prerequisite in `scripts/install-openwrt.sh` to avoid stock `uclient-fetch` timeouts on long GitHub Releases `302` redirects.
+
+---
+
 ## [1.1.0] - 2026-12-03
 
 Core Resilience & Platform Abstraction release — hardware-validated on **KN-1011** (`mipsle` softfloat, `awg0`) and **KN-1811** (`arm64`, `nwg0`).
@@ -42,6 +65,7 @@ Initial public open-source release of **Amnis** for Keenetic routers (MIPSle sof
   - CI-only releases via `GoReleaser v2` + `Zig CC` + public GHCR builders (`mipsle` softfloat, `arm64`, `amd64`), native Entware `.ipk` packages & `/opkg` feed, fail-closed SHA-256 checksums, SPDX SBOMs, Keyless Sigstore Cosign signatures, and SLSA Build Provenance attestations.
   - Bilingual English & Russian VitePress documentation site ([amnisproject.github.io/amnis](https://amnisproject.github.io/amnis)), including USB and internal-flash Entware setup guides.
 
-[Unreleased]: https://github.com/AmnisProject/amnis/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/AmnisProject/amnis/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/AmnisProject/amnis/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/AmnisProject/amnis/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/AmnisProject/amnis/releases/tag/v1.0.0

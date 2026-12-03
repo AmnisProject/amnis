@@ -96,8 +96,8 @@ release:
   header: |
     ## Amnis {{ .Tag }}
 
-    Hardened VPN management daemon for Keenetic embedded routers.
-    Multi-arch builds (amd64 / arm64 / mipsle) with SBOM and cosign signatures attached.
+    Policy-based AmneziaWG 3.1+ Mode A & DNS micro-proxy daemon for **Keenetic (Entware)** and **OpenWrt 23.05 / 24.10 / 25.12+ (`fw4` / `nftables`)** routers.
+    Multi-arch builds (`amd64` / `arm64` / `armv7` / `mipsle` softfloat, `.tar.gz` + Entware & OpenWrt `.ipk`) with SPDX SBOM, Keyless Cosign signatures, and SLSA Build Provenance attached.
   footer: |
     ---
     {{- if .PreviousTag }}
