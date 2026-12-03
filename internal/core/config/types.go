@@ -46,13 +46,14 @@ type AmnisConfig struct {
 
 // ActiveConnection links a stored AmneziaWG 3.1+ profile file to a router interface.
 type ActiveConnection struct {
-	ID        string       `json:"id"`
-	Profile   string       `json:"profile"`
-	Interface string       `json:"interface"`
-	Backend   string       `json:"backend,omitempty"` // "" | "auto" | "native" | "userspace"
-	RouteID   uint32       `json:"route_id"`
-	Enabled   bool         `json:"enabled"`
-	Relay     *RelayConfig `json:"relay,omitempty"`
+	ID        string          `json:"id"`
+	Profile   string          `json:"profile"`
+	Interface string          `json:"interface"`
+	Backend   string          `json:"backend,omitempty"` // "" | "auto" | "native" | "userspace"
+	RouteID   uint32          `json:"route_id"`
+	Enabled   bool            `json:"enabled"`
+	Relay     *RelayConfig    `json:"relay,omitempty"`
+	Failover  *FailoverConfig `json:"failover,omitempty"`
 }
 
 // Validate performs structural and logical sanity checks.
@@ -71,6 +72,9 @@ func (c *AmnisConfig) Validate() error {
 	}
 	for _, conn := range c.Connections {
 		if err := conn.Relay.Validate(); err != nil {
+			return fmt.Errorf("config: connection %q: %w", conn.ID, err)
+		}
+		if err := conn.Failover.Validate(conn.Profile, conn.Relay); err != nil {
 			return fmt.Errorf("config: connection %q: %w", conn.ID, err)
 		}
 	}
@@ -123,6 +127,10 @@ func (c *AmnisConfig) Clone() *AmnisConfig {
 			if conn.Relay != nil {
 				relayCopy := *conn.Relay
 				conn.Relay = &relayCopy
+			}
+			if conn.Failover != nil {
+				foCopy := *conn.Failover
+				conn.Failover = &foCopy
 			}
 			cp.Connections[i] = conn
 		}

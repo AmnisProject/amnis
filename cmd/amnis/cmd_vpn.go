@@ -19,7 +19,7 @@ import (
 func runVPN(ctx context.Context, args []string, cfg *config.AmnisConfig, mgr *config.Manager, store *vpn.Store, client rci.KeeneticClient) error {
 	if len(args) > 0 && isHelpFlag(args[0]) {
 		renderLines(
-			"Usage: amnis vpn <list|inspect|add|set|apply|del|relay> [options]",
+			"Usage: amnis vpn <list|inspect|add|set|apply|del|relay|failover> [options]",
 			"  list [--json]                                         List stored & system VPN profiles",
 			"  inspect [profile] [--json]                            Show tunnel & AWG 3.1+ obfuscation params",
 			"  add <source> [--id name]                              Import a profile into store",
@@ -27,6 +27,7 @@ func runVPN(ctx context.Context, args []string, cfg *config.AmnisConfig, mgr *co
 			"  apply <profile> [--backend auto|native|userspace]     Activate an existing profile",
 			"  del <profile_name>                                    Remove a profile and reload daemon",
 			"  relay <status|set|on|off|clear> [--conn]              Manage cascade relay override",
+			"  failover <status|set|on|off|clear>                    Manage multi-tunnel & relay auto-failover",
 		)
 		return nil
 	}
@@ -47,12 +48,14 @@ func runVPN(ctx context.Context, args []string, cfg *config.AmnisConfig, mgr *co
 		return runVPNSet(ctx, args[1:], mgr, store)
 	case "relay":
 		return runVPNRelay(args[1:], mgr)
+	case "failover":
+		return runVPNFailover(args[1:], cfg, mgr)
 	case "apply":
 		return runVPNApply(args[1:], mgr)
 	case "del", "rm":
 		return runVPNDel(args[1:], mgr, store)
 	default:
-		return fmt.Errorf("unknown vpn command: %s (expected list|inspect|add|set|apply|del|relay)", args[0])
+		return fmt.Errorf("unknown vpn command: %s (expected list|inspect|add|set|apply|del|relay|failover)", args[0])
 	}
 }
 

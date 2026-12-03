@@ -53,11 +53,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/network/subnets", s.requireAuth(false, s.handleSubnetsGet))
 	mux.HandleFunc("PUT /api/v1/network/subnets", s.requireAuth(false, s.handleSubnetsPut))
 
-	// VPN & Relay
+	// VPN, Relay & Auto-Failover
 	mux.HandleFunc("GET /api/v1/vpn/profiles", s.requireAuth(false, s.handleVPNProfilesList))
 	mux.HandleFunc("POST /api/v1/vpn/profiles", s.requireAuth(false, s.handleVPNProfileImport))
 	mux.HandleFunc("DELETE /api/v1/vpn/profiles/{name}", s.requireAuth(false, s.handleVPNProfileDelete))
 	mux.HandleFunc("PUT /api/v1/vpn/active", s.requireAuth(false, s.handleVPNActivePut))
+	mux.HandleFunc("GET /api/v1/vpn/failover", s.requireAuth(false, s.handleVPNFailoverGet))
+	mux.HandleFunc("PUT /api/v1/vpn/failover", s.requireAuth(false, s.handleVPNFailoverPut))
 
 	// Diagnostics, System & OTA Updates
 	mux.HandleFunc("GET /api/v1/diagnostics/doctor", s.requireAuth(false, s.handleDiagnosticsDoctor))
