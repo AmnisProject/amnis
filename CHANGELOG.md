@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Platform Abstraction (`internal/core/platform`)**: Introduced `PlatformPaths` (`KeeneticEntwarePaths()`, `OpenWrtPaths()`), narrow router adapter interfaces (`DNSInterceptor`, `HostDiscovery`, `ServiceLifecycle`, `RouterIdentity`), and an AST guard (`TestNoHardcodedOptPaths`) isolating `/opt/` paths to platform adapters.
+- **Site-to-Site RFC1918 Subnet Routing (`AMNIS_S2S`)**: Added `network.site_to_site_subnets`, LAN overlap anti-lockout validation, `amnis route list|add|del`, hot-applied `GET/PUT /api/v1/network/subnets`, and WebUI controls (`SiteToSiteCard.svelte`).
+- **Built-in Go DoH Client & Private Split-DNS Zones**: Added a zero-dependency RFC 8484 DoH client (`internal/core/dns/doh.go`, HTTP/2 pool + upstream failover), longest-suffix `SplitZoneRouter` (`internal/core/dns/split_zones.go`, UDP+TCP, zero public DNS leak), `amnis dns doh-builtin|zone`, and hot-applied `/api/v1/dns/config` + WebUI controls.
+- **Multi-Tunnel & Relay Auto-Failover**: Added `active_connections[].failover` (`relay_fallback` | `backup_profile` | `both`), anti-flap `FailoverController` with optional `auto_failback`, `amnis vpn failover status|set|on|off|clear`, `GET/PUT /api/v1/vpn/failover`, and WebUI controls (`VpnFailoverCard.svelte`).
+
 ### Fixed
 - Removed invalid double-hyphen from XML comment in `assets/cli-preview.svg`.
 - Resolved build-time npm Dependabot alerts in VitePress documentation dependencies (`docs/package.json` overrides for `vite`, `esbuild`, and `katex`).

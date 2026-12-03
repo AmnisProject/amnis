@@ -30,11 +30,12 @@ amnis [глобальные флаги] <команда> [параметры]
 | `amnis status [-w\|--watch] [--json]` | Сводка состояния (туннель, DNS-харденинг, ULM/IPSet, `VmRSS`, RX/TX, последние логи). `-w` — живое обновление. |
 | `amnis doctor [--json]` | 5-этапная живая E2E-самодиагностика (конфиг, DNS-прокси, IPSet, PBR/mangle, handshake VPN). |
 | `amnis update [--check] [--version vX.Y.Z] [--force]` | OTA-обновление `/opt/sbin/amnis` и `/opt/bin/amneziawg-go` с проверкой SHA-256, smoke-check и откатом `.bak`. |
-| `amnis vpn [list\|inspect\|add\|set\|apply\|del\|relay]` | Управление профилями AWG 3.1+ Mode A (`inspect [--json]`, `--backend auto\|native\|userspace`, `relay set\|on\|off\|clear\|status`). |
+| `amnis vpn [list\|inspect\|add\|set\|apply\|del\|relay\|failover]` | Управление профилями AWG 3.1+ Mode A (`inspect [--json]`, `--backend auto\|native\|userspace`, `relay`, `failover status\|set\|on\|off\|clear`). |
 | `amnis ulm [catalog\|list\|add-domain\|remove-domain\|add-list\|remove-list\|sync\|update]` | Управление 13 встроенными и своими/внешними списками (`--bypass` для `route_id=0`, GitHub `blob → raw`), OTA-фидом (`update`) и локальными доменами/CIDR. |
 | `amnis devices [list\|set\|reset] [--json]` | Список клиентов LAN (`show ip hotspot`), MAC-политики (`split`, `full`, `direct`) и FastNAT-safe учёт VPN-трафика. |
 | `amnis webui [status\|enable\|disable\|passwd]` | Включение/отключение локального WebUI (`br0:9780`), QR-код для входа и смена пароля (`bcrypt`). |
-| `amnis dns [list\|add\|del\|doh\|quic] [--json]` | Управление доверенными DoH-серверами, `ForceDoH` (`doh on\|off`) и VPN-блокировкой QUIC (`quic on\|off`). |
+| `amnis dns [list\|add\|del\|doh\|doh-builtin\|quic\|zone] [--json]` | Управление доверенными DoH-серверами, `ForceDoH`, встроенным Go DoH (`doh-builtin on\|off`), приватными зонами Split-DNS (`zone list\|add\|del`) и VPN-блокировкой QUIC (`quic on\|off`). |
+| `amnis route [list\|add\|del] [--json]` | Маршрутизация подсетей Site-to-Site RFC1918 (`AMNIS_S2S` до обхода LAN, с анти-lockout защитой локального LAN). |
 | `amnis service <start\|stop\|restart\|status\|pause\|resume\|logs\|uninstall>` | Управление init-скриптом, просмотр логов (`logs [--queries\|--resources] [--level info\|warn\|error]`) или удаление. |
 | `amnis probe [--trace <domain>] [--json]` | Инвентаризация роутера или живая трассировка домена: ULM (`Matched List`) → DNS → IPSet → PBR. |
 | `amnis collect [-o <archive.tar.gz>]` | Сбор обезличенного (`[REDACTED]`) архива диагностики (конфиг, `iptables-save`, `ipset`, маршруты, логи). |
@@ -62,8 +63,9 @@ amnis [глобальные флаги] <команда> [параметры]
 - `network.anchor_interface` — управляемый сегмент (`br0` или `br2..br9` для Split Wi-Fi).
 - `network.disable_ipv6` — отключение IPv6 и вырезание `AAAA`-записей (`true` по умолчанию).
 - `network.block_quic` — блокировка `UDP/443` строго для VPN-трафика (`AMNIS_QUIC`, фикс видео в SmartTube/AndroidTV).
-- `dns.force_doh` / `dns.upstreams` / `dns.local_upstream` — доверенные DoH-апстримы и опциональный локальный AdGuard Home.
-- `active_connections[]` — активные туннели (`profile`, `interface`, `backend`, `route_id`, опциональный `relay { enabled, host, port, orig_endpoint }`).
+- `network.site_to_site_subnets` — подсети Site-to-Site (`cidr`, `route_id`, `comment`), маршрутизируемые через `AMNIS_S2S` до обхода RFC1918 (с анти-lockout проверкой LAN).
+- `dns.force_doh` / `dns.builtin_doh` / `dns.upstreams` / `dns.split_zones` / `dns.local_upstream` — доверенные DoH-апстримы, встроенный Go DoH (RFC 8484), приватные зоны Split-DNS (`domain → ip:port`) и опциональный локальный AdGuard Home.
+- `active_connections[]` — активные туннели (`profile`, `interface`, `backend`, `route_id`, опциональные `relay` и `failover { enabled, mode, backup_profile, fail_threshold, cooldown_sec, auto_failback }`).
 - `devices[]` — политики устройств по MAC (`mac`, `mode`: `split` | `full` | `direct`, `route_id`, `name`).
 - `webui` — настройки опционального WebUI (`enabled: false`, `port: 9780`, `password_hash`).
 

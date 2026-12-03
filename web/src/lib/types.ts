@@ -118,14 +118,61 @@ export interface DoHServer {
   url: string;
 }
 
+export interface SplitDNSZone {
+  domain: string;
+  upstream: string;
+}
+
+export interface SubnetRoute {
+  cidr: string;
+  route_id: number;
+  comment?: string;
+}
+
+export interface SubnetsResponse {
+  subnets: SubnetRoute[];
+  local_lan_cidrs: string[];
+}
+
+export interface FailoverConfig {
+  enabled: boolean;
+  mode?: string;
+  backup_profile?: string;
+  fail_threshold?: number;
+  cooldown_sec?: number;
+  auto_failback?: boolean;
+  failback_interval_sec?: number;
+}
+
+export interface FailoverState {
+  enabled: boolean;
+  mode?: string;
+  active_kind?: string;
+  active_profile?: string;
+  active_endpoint?: string;
+  failover_active: boolean;
+  slots_count: number;
+  switch_count: number;
+  consecutive_failures: number;
+  last_switch_at?: string;
+  last_reason?: string;
+}
+
+export interface FailoverResponse {
+  config: FailoverConfig;
+  state?: FailoverState | null;
+}
+
 export interface DNSConfigResponse {
   disable_ipv6: boolean;
   block_quic?: boolean;
   force_doh: boolean;
+  builtin_doh?: boolean;
   allow_plaintext_fallback: boolean;
   local_upstream?: string;
   listen_port: number;
   upstreams: DoHServer[];
+  split_zones?: SplitDNSZone[];
   default_upstreams: DoHServer[];
 }
 

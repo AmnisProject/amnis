@@ -4,6 +4,8 @@
   import { t } from '../lib/i18n.svelte';
   import { confirmAction, globalState, toast } from '../lib/ui.svelte';
   import Icon from '../components/Icon.svelte';
+  import SiteToSiteCard from '../components/SiteToSiteCard.svelte';
+  import VpnFailoverCard from '../components/VpnFailoverCard.svelte';
   import type { VPNCapabilities, VPNProfilesResponse, VPNProfileView } from '../lib/types';
 
   let profiles = $state<VPNProfileView[]>([]);
@@ -331,6 +333,9 @@
       </div>
     </form>
   </section>
+
+  <VpnFailoverCard {profiles} />
+  <SiteToSiteCard />
 </div>
 
 <style>
