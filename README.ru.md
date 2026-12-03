@@ -25,7 +25,7 @@
   <a href="#архитектура">Архитектура</a> ·
   <a href="#совместимость-и-замеры">Замеры</a> ·
   <a href="#основные-команды-cli">CLI</a> ·
-  <a href="https://amnisproject.github.io/amnis">Документация (EN)</a>
+  <a href="https://amnisproject.github.io/amnis/ru/">Документация (RU)</a>
 </p>
 
 </div>
@@ -34,7 +34,7 @@
 
 ## Быстрый старт
 
-Подключитесь к роутеру по SSH в **Entware** (порт `222`) и запустите установщик с проверкой SHA-256:
+Подключитесь к роутеру по SSH в **Entware** (порт `222`) — [пошаговая инструкция по установке Entware на USB или встроенную память (ARM64 / MIPSle)](https://amnisproject.github.io/amnis/ru/how-to/entware-setup) — и запустите установщик с проверкой SHA-256:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/AmnisProject/amnis/main/scripts/install.sh | sh
@@ -82,7 +82,7 @@ sha256sum -c checksums-arm64.txt --ignore-missing
 
 ### Встроенный Svelte 5 WebUI по желанию (`72 КБ` gzip · Dark/Light/Auto · RU + EN · Выключен по умолчанию)
 
-<img src="assets/webui-preview.svg" alt="Превью встроенного Svelte 5 WebUI: дашборд и DNS-инспектор" width="100%">
+<img src="assets/webui-preview-ru.svg" alt="Превью встроенного Svelte 5 WebUI: состояние системы, трафик VPN, DNS и защита" width="100%">
 
 ---
 
@@ -192,4 +192,4 @@ Amnis спроектирован вокруг одного принципа: **�
 
 ## Документация и лицензия
 
-Полная инженерная документация (SSoT на английском): [amnisproject.github.io/amnis](https://amnisproject.github.io/amnis) · [`docs/index.md`](docs/index.md) · [История изменений](CHANGELOG.md) · [Безопасность](SECURITY.md) · [Лицензия MIT](LICENSE).
+Документация: [amnisproject.github.io/amnis/ru/](https://amnisproject.github.io/amnis/ru/) (RU) · [amnisproject.github.io/amnis](https://amnisproject.github.io/amnis) (EN) · [История изменений](CHANGELOG.md) · [Безопасность](SECURITY.md) · [Лицензия MIT](LICENSE).

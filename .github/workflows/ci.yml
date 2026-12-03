@@ -65,6 +65,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
           name: webui-dist
@@ -88,9 +90,15 @@ jobs:
           go install golang.org/x/vuln/cmd/govulncheck@latest
           govulncheck ./...
       - name: Run Gitleaks secret scan
-        uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          GITLEAKS_VER="8.30.1"
+          TMP_DIR="$(mktemp -d)"
+          trap 'rm -rf "${TMP_DIR}"' EXIT
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VER}/gitleaks_${GITLEAKS_VER}_linux_x64.tar.gz" -o "${TMP_DIR}/gitleaks.tar.gz"
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VER}/gitleaks_${GITLEAKS_VER}_checksums.txt" -o "${TMP_DIR}/checksums.txt"
+          (cd "${TMP_DIR}" && grep "gitleaks_${GITLEAKS_VER}_linux_x64.tar.gz" checksums.txt | sed "s/gitleaks_${GITLEAKS_VER}_linux_x64.tar.gz/gitleaks.tar.gz/" | sha256sum -c -)
+          tar -xzf "${TMP_DIR}/gitleaks.tar.gz" -C "${TMP_DIR}" gitleaks
+          "${TMP_DIR}/gitleaks" git --config .gitleaks.toml --verbose
       - name: Cross-compile sanity check (amd64 / arm64 / mipsle softfloat)
         run: |
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /dev/null ./cmd/amnis

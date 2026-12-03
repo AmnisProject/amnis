@@ -57,7 +57,7 @@ amnis setup
 
 | Section | Start Here |
 | :--- | :--- |
-| **How-To Guides** | [Installation & Setup](how-to/installation-and-setup.md) · [Development & CI/CD](how-to/amnis-development-pipeline.md) · [Hardware Validation](how-to/hardware-validation-pipeline.md) |
+| **How-To Guides** | [Entware Setup (USB & Flash)](how-to/entware-setup.md) · [Installation & Setup](how-to/installation-and-setup.md) · [Development & CI/CD](how-to/amnis-development-pipeline.md) · [Hardware Validation](how-to/hardware-validation-pipeline.md) |
 | **Explanation** | [Amnis Architecture](explanation/amnis-architecture.md) · [Ironclad PBR Orchestration](explanation/ironclad-pbr-orchestration.md) · [ULM Manifesto](explanation/ulm-manifesto.md) |
 | **Reference** | [CLI & Configuration](reference/cli-and-config-spec.md) · [Ironclad DNS Core](reference/ironclad-dns-core-spec.md) · [Keenetic RCI Spec](reference/keenetic-rci-ultimate-spec.md) · [MIPS Standard](reference/mips-compatibility-standard.md) · [Engineering Standards](reference/engineering-standards.md) · [Logging Standard](reference/logging-standard.md) |
 | **Platform Research** | [Hardware Profiles](research/hardware-profiles.md) · [TSPU & AWG 3.1+ Analysis](research/tspu-and-awg31-analysis.md) · [MIPS Chronicle](research/mips-stabilization-chronicle.md) · [PPE / HWNAT / WED](research/hardware-acceleration-ppe-wed.md) · [IPSet Netlink](research/ipset-netlink-realization.md) |

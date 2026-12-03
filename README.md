@@ -34,7 +34,7 @@
 
 ## Quick Start
 
-Connect to your Keenetic router over Entware SSH (default port `222`) and run the fail-closed installer:
+Connect to your Keenetic router over Entware SSH (default port `222` — [Entware setup guide for USB / internal flash, ARM64 & MIPSle](https://amnisproject.github.io/amnis/how-to/entware-setup)) and run the fail-closed installer:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/AmnisProject/amnis/main/scripts/install.sh | sh

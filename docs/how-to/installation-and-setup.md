@@ -6,7 +6,7 @@ This guide covers installing, configuring, upgrading, and cleanly removing **Amn
 
 ## 1. Prerequisites
 
-- **Router**: Keenetic router with Entware installed on `/opt` (MIPSle `MT7621` or ARM64 `MT7622`/`MT7981`/`MT7986`).
+- **Router**: Keenetic router with Entware installed on `/opt` (MIPSle `MT7621` or ARM64 `MT7622`/`MT7981`/`MT7986`). Need Entware first? Follow our [Entware Setup Guide (USB & Internal Flash, ARM64 / MIPSle)](entware-setup.md).
 - **Firmware**:
   - **KeeneticOS 5.2+**: Uses native kernel RCI AmneziaWG 3.1+ Mode A (`nwgX`).
   - **KeeneticOS 4.x – 5.1**: Uses bundled userspace `amneziawg-go` v3.1+ Mode A (`awg0` via `/dev/net/tun`).

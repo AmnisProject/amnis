@@ -1,0 +1,233 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 624" width="1080" height="624" role="img" aria-label="Превью встроенного Svelte 5 WebUI Amnis (Русский)">
+  <defs>
+    <linearGradient id="sp-stream" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="#2dd4bf" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="sp-amber" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fbb26a" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#fbb26a" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="ui-mark-flow" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="52%" stop-color="#fbb26a"/>
+      <stop offset="100%" stop-color="#2dd4bf"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Browser Frame -->
+  <rect x="1" y="1" width="1078" height="622" rx="14" fill="#0e0f12" stroke="#2a2e38" stroke-width="2"/>
+  <rect x="2" y="2" width="1076" height="36" rx="13" fill="#16181d"/>
+  <line x1="2" y1="38" x2="1078" y2="38" stroke="#2a2e38" stroke-width="1"/>
+  <circle cx="22" cy="20" r="5.5" fill="#f87171"/>
+  <circle cx="40" cy="20" r="5.5" fill="#fbb26a"/>
+  <circle cx="58" cy="20" r="5.5" fill="#34d399"/>
+  <rect x="285" y="9" width="510" height="22" rx="6" fill="#0e0f12" stroke="#2a2e38" stroke-width="1"/>
+  <text x="540" y="24" text-anchor="middle" fill="#9ba1ae" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5">http://192.168.1.1:9780/#dashboard · Локальный встроенный SPA (72 КБ gzip)</text>
+
+  <!-- App Topbar -->
+  <rect x="2" y="39" width="1076" height="50" fill="#16181d"/>
+  <line x1="2" y1="89" x2="1078" y2="89" stroke="#2a2e38" stroke-width="1"/>
+
+  <g transform="translate(24, 50) scale(0.43)">
+    <rect x="2" y="2" width="60" height="60" rx="16" fill="#0e0f12" stroke="#2a2e38" stroke-width="2"/>
+    <path d="M 14 42 H 26 C 32 42 36 45 43 45 H 50" fill="none" stroke="#6f7685" stroke-width="3.8" stroke-linecap="round"/>
+    <path d="M 14 42 H 22 C 31 42 33 20 43 20 H 50" fill="none" stroke="url(#ui-mark-flow)" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="50" cy="20" r="4.2" fill="#2dd4bf"/>
+  </g>
+  <text x="59" y="69" fill="#fbb26a" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14.5" font-weight="800" letter-spacing="2.2">AMNIS</text>
+  <text x="122" y="69" fill="#9ba1ae" font-family="ui-monospace, monospace" font-size="11">v1.0.0</text>
+
+  <!-- Nav Tabs -->
+  <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="500">
+    <rect x="208" y="50" width="76" height="28" rx="7" fill="#fbb26a" fill-opacity="0.14" stroke="#fbb26a" stroke-opacity="0.45"/>
+    <text x="246" y="68" text-anchor="middle" fill="#fbb26a" font-weight="600">Обзор</text>
+    <text x="316" y="68" text-anchor="middle" fill="#9ba1ae">DNS</text>
+    <text x="390" y="68" text-anchor="middle" fill="#9ba1ae">Устройства</text>
+    <text x="470" y="68" text-anchor="middle" fill="#9ba1ae">Списки</text>
+    <text x="530" y="68" text-anchor="middle" fill="#9ba1ae">VPN</text>
+    <text x="596" y="68" text-anchor="middle" fill="#9ba1ae">Система</text>
+  </g>
+
+  <!-- Header Controls -->
+  <rect x="854" y="52" width="94" height="24" rx="12" fill="#2dd4bf" fill-opacity="0.14"/>
+  <circle cx="868" cy="64" r="3.5" fill="#2dd4bf"/>
+  <text x="908" y="68" text-anchor="middle" fill="#2dd4bf" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" font-weight="700">ЗАЩИЩЁН</text>
+  <rect x="956" y="52" width="28" height="24" rx="6" fill="#1f2229" stroke="#2a2e38"/>
+  <circle cx="970" cy="64" r="4" fill="none" stroke="#9ba1ae" stroke-width="1.5"/>
+  <rect x="990" y="52" width="32" height="24" rx="6" fill="#1f2229" stroke="#2a2e38"/>
+  <text x="1006" y="68" text-anchor="middle" fill="#eaecef" font-family="ui-monospace, monospace" font-size="11">RU</text>
+  <rect x="1028" y="52" width="28" height="24" rx="6" fill="#1f2229" stroke="#2a2e38"/>
+  <path d="M 1039 59 H 1044 V 69 H 1039 M 1042 64 H 1048" fill="none" stroke="#9ba1ae" stroke-width="1.5" stroke-linecap="round"/>
+
+  <!-- Page Head -->
+  <text x="24" y="118" fill="#eaecef" font-family="ui-sans-serif, system-ui, sans-serif" font-size="20" font-weight="700">Состояние системы</text>
+  <text x="24" y="136" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5">Телеметрия роутера, туннеля AmneziaWG 3.1+ и DNS-прокси в реальном времени</text>
+  <rect x="858" y="106" width="74" height="28" rx="7" fill="#1f2229" stroke="#2a2e38"/>
+  <text x="895" y="124" text-anchor="middle" fill="#eaecef" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="500">Пауза</text>
+  <rect x="940" y="106" width="116" height="28" rx="7" fill="#1f2229" stroke="#2a2e38"/>
+  <text x="998" y="124" text-anchor="middle" fill="#eaecef" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="500">Перезапустить</text>
+
+  <!-- Hero Status Strip -->
+  <rect x="24" y="150" width="1032" height="44" rx="11" fill="#16181d" stroke="#2a2e38"/>
+  <rect x="38" y="161" width="90" height="22" rx="11" fill="#34d399" fill-opacity="0.14"/>
+  <circle cx="51" cy="172" r="3.5" fill="#34d399"/>
+  <text x="90" y="176" text-anchor="middle" fill="#34d399" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" font-weight="700">ЗАЩИЩЁН</text>
+  <rect x="136" y="161" width="128" height="22" rx="11" fill="#2dd4bf" fill-opacity="0.14"/>
+  <circle cx="149" cy="172" r="3.5" fill="#2dd4bf"/>
+  <text x="206" y="176" text-anchor="middle" fill="#2dd4bf" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" font-weight="700">ТУННЕЛЬ АКТИВЕН</text>
+  <text x="278" y="176" fill="#9ba1ae" font-family="ui-monospace, monospace" font-size="12.5">nwg0 · AWG 3.1+ Mode A · 203.0.113.10:51820</text>
+  <rect x="916" y="161" width="66" height="22" rx="11" fill="#34d399" fill-opacity="0.14"/>
+  <text x="949" y="176" text-anchor="middle" fill="#34d399" font-family="ui-monospace, monospace" font-size="11" font-weight="700">HS 14s</text>
+  <rect x="990" y="161" width="54" height="22" rx="11" fill="#1f2229"/>
+  <text x="1017" y="176" text-anchor="middle" fill="#9ba1ae" font-family="ui-monospace, monospace" font-size="11" font-weight="600">v1.0.0</text>
+
+  <!-- Top Grid: 2 Large KPI Cards -->
+  <!-- Left Card: Трафик VPN + Топ потребителей VPN -->
+  <g transform="translate(24, 208)">
+    <rect x="0" y="0" width="509" height="246" rx="12" fill="#16181d" stroke="#2a2e38"/>
+    <text x="16" y="27" fill="#eaecef" font-family="ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="600">Трафик VPN</text>
+    <text x="493" y="27" text-anchor="end" font-family="ui-monospace, monospace" font-size="12.5" font-weight="600">
+      <tspan fill="#2dd4bf">↓ 4.8 MB/s</tspan>
+      <tspan fill="#9ba1ae"> · </tspan>
+      <tspan fill="#fbb26a">↑ 640 KB/s</tspan>
+    </text>
+
+    <text x="16" y="50" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">↓ Скачано</text>
+    <text x="16" y="75" fill="#2dd4bf" font-family="ui-monospace, monospace" font-size="22" font-weight="700">207.3 GB</text>
+
+    <text x="172" y="50" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">↑ Отдано</text>
+    <text x="172" y="75" fill="#fbb26a" font-family="ui-monospace, monospace" font-size="22" font-weight="700">18.4 GB</text>
+
+    <text x="320" y="50" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">За сессию</text>
+    <text x="320" y="74" fill="#eaecef" font-family="ui-monospace, monospace" font-size="18" font-weight="700">225.7 GB</text>
+
+    <!-- Sparkline -->
+    <path d="M 16 122 L 62 114 L 108 117 L 154 98 L 200 104 L 246 92 L 292 96 L 338 86 L 384 91 L 430 83 L 493 88 L 493 128 L 16 128 Z" fill="url(#sp-stream)"/>
+    <path d="M 16 122 L 62 114 L 108 117 L 154 98 L 200 104 L 246 92 L 292 96 L 338 86 L 384 91 L 430 83 L 493 88" fill="none" stroke="#2dd4bf" stroke-width="2"/>
+    <circle cx="493" cy="88" r="3.5" fill="#2dd4bf"/>
+
+    <!-- Top VPN Consumers inset box -->
+    <rect x="16" y="138" width="477" height="94" rx="8" fill="#111318" stroke="#1e2129"/>
+    <text x="28" y="156" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" font-weight="600">Топ потребителей VPN</text>
+    <text x="481" y="156" text-anchor="end" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">Устройства →</text>
+
+    <!-- Consumer 1 -->
+    <circle cx="32" cy="174" r="3" fill="#34d399"/>
+    <text x="42" y="178" fill="#eaecef" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="500">Apple-TV-4K</text>
+    <text x="481" y="178" text-anchor="end" font-family="ui-monospace, monospace" font-size="11.5"><tspan fill="#2dd4bf" font-weight="700">130.9 GB</tspan><tspan fill="#9ba1ae"> (58%)</tspan></text>
+    <rect x="28" y="183" width="453" height="4.5" rx="2.25" fill="#2a2e38"/>
+    <rect x="28" y="183" width="263" height="4.5" rx="2.25" fill="#2dd4bf"/>
+
+    <!-- Consumer 2 -->
+    <circle cx="32" cy="199" r="3" fill="#34d399"/>
+    <text x="42" y="203" fill="#eaecef" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="500">MacBook-Pro</text>
+    <text x="481" y="203" text-anchor="end" font-family="ui-monospace, monospace" font-size="11.5"><tspan fill="#2dd4bf" font-weight="700">65.5 GB</tspan><tspan fill="#9ba1ae"> (29%)</tspan></text>
+    <rect x="28" y="208" width="453" height="4.5" rx="2.25" fill="#2a2e38"/>
+    <rect x="28" y="208" width="131" height="4.5" rx="2.25" fill="#2dd4bf"/>
+
+    <!-- Consumer 3 -->
+    <circle cx="32" cy="222" r="3" fill="#34d399"/>
+    <text x="42" y="226" fill="#eaecef" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="500">iPhone-16</text>
+    <text x="481" y="226" text-anchor="end" font-family="ui-monospace, monospace" font-size="11.5"><tspan fill="#2dd4bf" font-weight="700">29.3 GB</tspan><tspan fill="#9ba1ae"> (13%)</tspan></text>
+  </g>
+
+  <!-- Right Card: Отклик DNS + Upstreams -->
+  <g transform="translate(547, 208)">
+    <rect x="0" y="0" width="509" height="246" rx="12" fill="#16181d" stroke="#2a2e38"/>
+    <text x="16" y="27" fill="#eaecef" font-family="ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="600">Отклик DNS</text>
+    <text x="493" y="27" text-anchor="end" fill="#9ba1ae" font-family="ui-monospace, monospace" font-size="12">4820 req · Подавлено AAAA: 312</text>
+
+    <text x="16" y="50" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">Средний отклик</text>
+    <text x="16" y="75" fill="#eaecef" font-family="ui-monospace, monospace" font-size="22" font-weight="700">14.2 ms</text>
+
+    <text x="493" y="50" text-anchor="end" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">Через VPN / Напрямую (19% VPN)</text>
+    <text x="493" y="74" text-anchor="end" font-family="ui-monospace, monospace" font-size="18" font-weight="700">
+      <tspan fill="#2dd4bf">912</tspan>
+      <tspan fill="#9ba1ae"> / </tspan>
+      <tspan fill="#eaecef">3908</tspan>
+    </text>
+
+    <!-- Upstreams Inset Box -->
+    <rect x="16" y="88" width="477" height="74" rx="8" fill="#111318" stroke="#1e2129"/>
+    <g font-family="ui-monospace, monospace" font-size="12">
+      <text x="28" y="109" fill="#eaecef">1.1.1.1 <tspan fill="#9ba1ae">(DoH · Cloudflare)</tspan></text>
+      <text x="481" y="109" text-anchor="end" fill="#9ba1ae">2640 · <tspan fill="#eaecef" font-weight="700">11.8 ms</tspan></text>
+
+      <text x="28" y="131" fill="#eaecef">8.8.8.8 <tspan fill="#9ba1ae">(DoH · Google)</tspan></text>
+      <text x="481" y="131" text-anchor="end" fill="#9ba1ae">1420 · <tspan fill="#eaecef" font-weight="700">15.4 ms</tspan></text>
+
+      <text x="28" y="153" fill="#eaecef">9.9.9.9 <tspan fill="#9ba1ae">(DoH · Quad9)</tspan></text>
+      <text x="481" y="153" text-anchor="end" fill="#9ba1ae">760 · <tspan fill="#eaecef" font-weight="700">19.1 ms</tspan></text>
+    </g>
+
+    <!-- Latency Sparkline -->
+    <path d="M 16 218 L 62 212 L 108 205 L 154 209 L 200 198 L 246 202 L 292 192 L 338 196 L 384 190 L 430 194 L 493 189 L 493 230 L 16 230 Z" fill="url(#sp-amber)"/>
+    <path d="M 16 218 L 62 212 L 108 205 L 154 209 L 200 198 L 246 202 L 292 192 L 338 196 L 384 190 L 430 194 L 493 189" fill="none" stroke="#fbb26a" stroke-width="2"/>
+    <circle cx="493" cy="189" r="3.5" fill="#fbb26a"/>
+  </g>
+
+  <!-- Bottom Grid: Защита и маршрутизация + Ресурсы роутера -->
+  <!-- Left Card: Защита и маршрутизация -->
+  <g transform="translate(24, 468)">
+    <rect x="0" y="0" width="509" height="140" rx="12" fill="#16181d" stroke="#2a2e38"/>
+    <text x="16" y="25" fill="#eaecef" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14.5" font-weight="600">Защита и маршрутизация</text>
+    <text x="493" y="25" text-anchor="end" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">Списки →</text>
+
+    <!-- Row 1 (3 tiles) -->
+    <rect x="16" y="38" width="153" height="42" rx="8" fill="#111318" stroke="#1e2129"/>
+    <text x="26" y="54" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">IPSet</text>
+    <text x="26" y="73" fill="#eaecef" font-family="ui-monospace, monospace" font-size="16" font-weight="700">1,420</text>
+
+    <rect x="178" y="38" width="153" height="42" rx="8" fill="#111318" stroke="#1e2129"/>
+    <text x="188" y="54" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">Списки</text>
+    <text x="188" y="73" fill="#eaecef" font-family="ui-monospace, monospace" font-size="16" font-weight="700">12</text>
+
+    <rect x="340" y="38" width="153" height="42" rx="8" fill="#111318" stroke="#1e2129"/>
+    <text x="350" y="54" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">Устройства онлайн</text>
+    <text x="350" y="73" fill="#eaecef" font-family="ui-monospace, monospace" font-size="16" font-weight="700">8<tspan fill="#9ba1ae" font-size="12">/12</tspan></text>
+
+    <!-- Row 2 (3 guard tiles) -->
+    <rect x="16" y="88" width="153" height="40" rx="8" fill="#111318" stroke="#1e2129"/>
+    <text x="26" y="103" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">Блок IPv6</text>
+    <rect x="26" y="108" width="38" height="15" rx="7.5" fill="#34d399" fill-opacity="0.16"/>
+    <text x="45" y="119" text-anchor="middle" fill="#34d399" font-family="ui-sans-serif, system-ui, sans-serif" font-size="9.5" font-weight="700">ВКЛ</text>
+
+    <rect x="178" y="88" width="153" height="40" rx="8" fill="#111318" stroke="#1e2129"/>
+    <text x="188" y="103" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">Принуд. DoH</text>
+    <rect x="188" y="108" width="38" height="15" rx="7.5" fill="#34d399" fill-opacity="0.16"/>
+    <text x="207" y="119" text-anchor="middle" fill="#34d399" font-family="ui-sans-serif, system-ui, sans-serif" font-size="9.5" font-weight="700">ВКЛ</text>
+
+    <rect x="340" y="88" width="153" height="40" rx="8" fill="#111318" stroke="#1e2129"/>
+    <text x="350" y="103" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">Блок QUIC</text>
+    <rect x="350" y="108" width="38" height="15" rx="7.5" fill="#34d399" fill-opacity="0.16"/>
+    <text x="369" y="119" text-anchor="middle" fill="#34d399" font-family="ui-sans-serif, system-ui, sans-serif" font-size="9.5" font-weight="700">ВКЛ</text>
+  </g>
+
+  <!-- Right Card: Ресурсы роутера -->
+  <g transform="translate(547, 468)">
+    <rect x="0" y="0" width="509" height="140" rx="12" fill="#16181d" stroke="#2a2e38"/>
+    <text x="16" y="25" fill="#eaecef" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14.5" font-weight="600">Ресурсы роутера</text>
+    <text x="493" y="25" text-anchor="end" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">Система →</text>
+
+    <!-- Row 1 (2 tiles) -->
+    <rect x="16" y="38" width="234" height="42" rx="8" fill="#111318" stroke="#1e2129"/>
+    <text x="26" y="53" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">Память (VmRSS)</text>
+    <text x="26" y="72" fill="#eaecef" font-family="ui-monospace, monospace" font-size="15.5" font-weight="700">18.4 MB <tspan fill="#9ba1ae" font-size="10.5" font-weight="400">Heap 1.3 MB · 42 gr</tspan></text>
+
+    <rect x="259" y="38" width="234" height="42" rx="8" fill="#111318" stroke="#1e2129"/>
+    <text x="269" y="53" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">Время работы</text>
+    <text x="269" y="72" fill="#eaecef" font-family="ui-monospace, monospace" font-size="15.5" font-weight="700">14d 6h 22m</text>
+
+    <!-- Row 2 (2 tiles) -->
+    <rect x="16" y="88" width="234" height="40" rx="8" fill="#111318" stroke="#1e2129"/>
+    <text x="26" y="103" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">Load Avg</text>
+    <text x="26" y="121" fill="#eaecef" font-family="ui-monospace, monospace" font-size="14" font-weight="700">0.14 · 0.11 · 0.09</text>
+
+    <rect x="259" y="88" width="234" height="40" rx="8" fill="#111318" stroke="#1e2129"/>
+    <text x="269" y="102" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">RAM (своб.)</text>
+    <text x="269" y="116" fill="#eaecef" font-family="ui-monospace, monospace" font-size="12.5" font-weight="700">312 / 512 MB <tspan fill="#9ba1ae" font-weight="400">(39%)</tspan></text>
+    <rect x="269" y="120" width="214" height="4" rx="2" fill="#2a2e38"/>
+    <rect x="269" y="120" width="84" height="4" rx="2" fill="#fbb26a"/>
+  </g>
+</svg>

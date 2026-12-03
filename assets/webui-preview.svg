@@ -1,16 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 540" width="1080" height="540" role="img" aria-label="Amnis Opt-In Embedded Svelte 5 WebUI Preview">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 624" width="1080" height="624" role="img" aria-label="Amnis Opt-In Embedded Svelte 5 WebUI Overview (English)">
   <defs>
     <linearGradient id="sp-stream" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0.32"/>
+      <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0.30"/>
       <stop offset="100%" stop-color="#2dd4bf" stop-opacity="0"/>
     </linearGradient>
     <linearGradient id="sp-amber" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#fbb26a" stop-opacity="0.3"/>
+      <stop offset="0%" stop-color="#fbb26a" stop-opacity="0.28"/>
       <stop offset="100%" stop-color="#fbb26a" stop-opacity="0"/>
-    </linearGradient>
-    <linearGradient id="sp-ok" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#34d399" stop-opacity="0.28"/>
-      <stop offset="100%" stop-color="#34d399" stop-opacity="0"/>
     </linearGradient>
     <linearGradient id="ui-mark-flow" x1="0%" y1="100%" x2="100%" y2="0%">
       <stop offset="0%" stop-color="#f59e0b"/>
@@ -20,159 +16,218 @@
   </defs>
 
   <!-- Browser Frame -->
-  <rect x="1" y="1" width="1078" height="538" rx="14" fill="#0e0f12" stroke="#2a2e38" stroke-width="2"/>
+  <rect x="1" y="1" width="1078" height="622" rx="14" fill="#0e0f12" stroke="#2a2e38" stroke-width="2"/>
   <rect x="2" y="2" width="1076" height="36" rx="13" fill="#16181d"/>
   <line x1="2" y1="38" x2="1078" y2="38" stroke="#2a2e38" stroke-width="1"/>
   <circle cx="22" cy="20" r="5.5" fill="#f87171"/>
   <circle cx="40" cy="20" r="5.5" fill="#fbb26a"/>
   <circle cx="58" cy="20" r="5.5" fill="#34d399"/>
-  <rect x="330" y="9" width="420" height="22" rx="6" fill="#0e0f12" stroke="#2a2e38" stroke-width="1"/>
-  <text x="540" y="24" text-anchor="middle" fill="#9ba1ae" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5">http://192.168.1.1:9780/#dashboard · LAN-Only Embedded SPA (53 KB gzip)</text>
+  <rect x="310" y="9" width="460" height="22" rx="6" fill="#0e0f12" stroke="#2a2e38" stroke-width="1"/>
+  <text x="540" y="24" text-anchor="middle" fill="#9ba1ae" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5">http://192.168.1.1:9780/#dashboard · LAN-Only Embedded SPA (72 KB gzip)</text>
 
   <!-- App Topbar -->
-  <rect x="2" y="39" width="1076" height="52" fill="#16181d"/>
-  <line x1="2" y1="91" x2="1078" y2="91" stroke="#2a2e38" stroke-width="1"/>
+  <rect x="2" y="39" width="1076" height="50" fill="#16181d"/>
+  <line x1="2" y1="89" x2="1078" y2="89" stroke="#2a2e38" stroke-width="1"/>
 
-  <g transform="translate(24, 51) scale(0.44)">
+  <g transform="translate(24, 50) scale(0.43)">
     <rect x="2" y="2" width="60" height="60" rx="16" fill="#0e0f12" stroke="#2a2e38" stroke-width="2"/>
     <path d="M 14 42 H 26 C 32 42 36 45 43 45 H 50" fill="none" stroke="#6f7685" stroke-width="3.8" stroke-linecap="round"/>
     <path d="M 14 42 H 22 C 31 42 33 20 43 20 H 50" fill="none" stroke="url(#ui-mark-flow)" stroke-width="5" stroke-linecap="round"/>
     <circle cx="50" cy="20" r="4.2" fill="#2dd4bf"/>
   </g>
-  <text x="60" y="70" fill="#fbb26a" font-family="ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="800" letter-spacing="2.2">AMNIS</text>
+  <text x="59" y="69" fill="#fbb26a" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14.5" font-weight="800" letter-spacing="2.2">AMNIS</text>
+  <text x="122" y="69" fill="#9ba1ae" font-family="ui-monospace, monospace" font-size="11">v1.0.0</text>
 
   <!-- Nav Tabs -->
   <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="500">
-    <rect x="220" y="51" width="94" height="28" rx="7" fill="#fbb26a" fill-opacity="0.14" stroke="#fbb26a" stroke-opacity="0.45"/>
-    <text x="267" y="69" text-anchor="middle" fill="#fbb26a" font-weight="600">Overview</text>
-    <text x="366" y="69" text-anchor="middle" fill="#9ba1ae">DNS &amp; Traffic</text>
-    <text x="462" y="69" text-anchor="middle" fill="#9ba1ae">Devices</text>
-    <text x="536" y="69" text-anchor="middle" fill="#9ba1ae">Lists</text>
-    <text x="598" y="69" text-anchor="middle" fill="#9ba1ae">VPN</text>
-    <text x="668" y="69" text-anchor="middle" fill="#9ba1ae">System</text>
+    <rect x="210" y="50" width="96" height="28" rx="7" fill="#fbb26a" fill-opacity="0.14" stroke="#fbb26a" stroke-opacity="0.45"/>
+    <text x="258" y="68" text-anchor="middle" fill="#fbb26a" font-weight="600">Dashboard</text>
+    <text x="342" y="68" text-anchor="middle" fill="#9ba1ae">DNS</text>
+    <text x="410" y="68" text-anchor="middle" fill="#9ba1ae">Devices</text>
+    <text x="478" y="68" text-anchor="middle" fill="#9ba1ae">Lists</text>
+    <text x="534" y="68" text-anchor="middle" fill="#9ba1ae">VPN</text>
+    <text x="598" y="68" text-anchor="middle" fill="#9ba1ae">System</text>
   </g>
 
-  <!-- Header Status Pill + Theme/Lang -->
-  <rect x="862" y="53" width="96" height="24" rx="12" fill="#2dd4bf" fill-opacity="0.14"/>
-  <circle cx="876" cy="65" r="3.5" fill="#2dd4bf"/>
-  <text x="916" y="69" text-anchor="middle" fill="#2dd4bf" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700">PROTECTED</text>
-  <rect x="968" y="53" width="38" height="24" rx="6" fill="#1f2229" stroke="#2a2e38"/>
-  <text x="987" y="69" text-anchor="middle" fill="#eaecef" font-family="ui-monospace, monospace" font-size="11">EN</text>
-  <rect x="1014" y="53" width="42" height="24" rx="6" fill="#1f2229" stroke="#2a2e38"/>
-  <text x="1035" y="69" text-anchor="middle" fill="#9ba1ae" font-family="ui-sans-serif, sans-serif" font-size="11">Dark</text>
+  <!-- Header Controls -->
+  <rect x="852" y="52" width="96" height="24" rx="12" fill="#2dd4bf" fill-opacity="0.14"/>
+  <circle cx="866" cy="64" r="3.5" fill="#2dd4bf"/>
+  <text x="906" y="68" text-anchor="middle" fill="#2dd4bf" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" font-weight="700">PROTECTED</text>
+  <rect x="956" y="52" width="28" height="24" rx="6" fill="#1f2229" stroke="#2a2e38"/>
+  <circle cx="970" cy="64" r="4" fill="none" stroke="#9ba1ae" stroke-width="1.5"/>
+  <rect x="990" y="52" width="32" height="24" rx="6" fill="#1f2229" stroke="#2a2e38"/>
+  <text x="1006" y="68" text-anchor="middle" fill="#eaecef" font-family="ui-monospace, monospace" font-size="11">EN</text>
+  <rect x="1028" y="52" width="28" height="24" rx="6" fill="#1f2229" stroke="#2a2e38"/>
+  <path d="M 1039 59 H 1044 V 69 H 1039 M 1042 64 H 1048" fill="none" stroke="#9ba1ae" stroke-width="1.5" stroke-linecap="round"/>
+
+  <!-- Page Head -->
+  <text x="24" y="118" fill="#eaecef" font-family="ui-sans-serif, system-ui, sans-serif" font-size="20" font-weight="700">Overview</text>
+  <text x="24" y="136" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5">Live router health, AmneziaWG 3.1+ tunnel, and DNS micro-proxy telemetry</text>
+  <rect x="900" y="106" width="70" height="28" rx="7" fill="#1f2229" stroke="#2a2e38"/>
+  <text x="935" y="124" text-anchor="middle" fill="#eaecef" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="500">Pause</text>
+  <rect x="978" y="106" width="78" height="28" rx="7" fill="#1f2229" stroke="#2a2e38"/>
+  <text x="1017" y="124" text-anchor="middle" fill="#eaecef" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="500">Restart</text>
 
   <!-- Hero Status Strip -->
-  <rect x="24" y="109" width="1032" height="44" rx="10" fill="#16181d" stroke="#2a2e38"/>
-  <rect x="38" y="120" width="84" height="22" rx="11" fill="#34d399" fill-opacity="0.15"/>
-  <text x="80" y="135" text-anchor="middle" fill="#34d399" font-family="ui-sans-serif, sans-serif" font-size="10.5" font-weight="700">● PROTECTED</text>
-  <rect x="132" y="120" width="88" height="22" rx="11" fill="#2dd4bf" fill-opacity="0.15"/>
-  <text x="176" y="135" text-anchor="middle" fill="#2dd4bf" font-family="ui-sans-serif, sans-serif" font-size="10.5" font-weight="700">● TUNNEL UP</text>
-  <text x="234" y="135" fill="#9ba1ae" font-family="ui-monospace, monospace" font-size="12">nwg0 · AWG 3.1+ Mode A · 203.0.113.10:51820 · br0 · 10 lists</text>
-  <rect x="896" y="118" width="66" height="26" rx="7" fill="#1f2229" stroke="#2a2e38"/>
-  <text x="929" y="135" text-anchor="middle" fill="#eaecef" font-family="ui-sans-serif, sans-serif" font-size="11.5">Pause</text>
-  <rect x="970" y="118" width="72" height="26" rx="7" fill="#1f2229" stroke="#2a2e38"/>
-  <text x="1006" y="135" text-anchor="middle" fill="#eaecef" font-family="ui-sans-serif, sans-serif" font-size="11.5">Restart</text>
+  <rect x="24" y="150" width="1032" height="44" rx="11" fill="#16181d" stroke="#2a2e38"/>
+  <rect x="38" y="161" width="90" height="22" rx="11" fill="#34d399" fill-opacity="0.14"/>
+  <circle cx="51" cy="172" r="3.5" fill="#34d399"/>
+  <text x="90" y="176" text-anchor="middle" fill="#34d399" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" font-weight="700">PROTECTED</text>
+  <rect x="136" y="161" width="90" height="22" rx="11" fill="#2dd4bf" fill-opacity="0.14"/>
+  <circle cx="149" cy="172" r="3.5" fill="#2dd4bf"/>
+  <text x="188" y="176" text-anchor="middle" fill="#2dd4bf" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" font-weight="700">TUNNEL UP</text>
+  <text x="240" y="176" fill="#9ba1ae" font-family="ui-monospace, monospace" font-size="12.5">nwg0 · AWG 3.1+ Mode A · 203.0.113.10:51820</text>
+  <rect x="916" y="161" width="66" height="22" rx="11" fill="#34d399" fill-opacity="0.14"/>
+  <text x="949" y="176" text-anchor="middle" fill="#34d399" font-family="ui-monospace, monospace" font-size="11" font-weight="700">HS 14s</text>
+  <rect x="990" y="161" width="54" height="22" rx="11" fill="#1f2229"/>
+  <text x="1017" y="176" text-anchor="middle" fill="#9ba1ae" font-family="ui-monospace, monospace" font-size="11" font-weight="600">v1.0.0</text>
 
-  <!-- 4 KPI Sparkline Cards -->
-  <g transform="translate(24, 167)">
-    <!-- Card 1: Throughput -->
-    <rect x="0" y="0" width="248" height="128" rx="11" fill="#16181d" stroke="#2a2e38"/>
-    <text x="14" y="23" fill="#9ba1ae" font-family="ui-sans-serif, sans-serif" font-size="12">Tunnel Throughput</text>
-    <rect x="166" y="10" width="68" height="19" rx="9" fill="#2dd4bf" fill-opacity="0.14"/>
-    <text x="200" y="23" text-anchor="middle" fill="#2dd4bf" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600">4.8 MB/s</text>
-    <text x="14" y="49" fill="#eaecef" font-family="ui-monospace, monospace" font-size="16" font-weight="700">207.3 GB / 18.4 GB</text>
-    <path d="M 14 104 L 46 96 L 78 99 L 110 80 L 142 84 L 174 68 L 206 72 L 234 62 L 234 110 L 14 110 Z" fill="url(#sp-stream)"/>
-    <path d="M 14 104 L 46 96 L 78 99 L 110 80 L 142 84 L 174 68 L 206 72 L 234 62" fill="none" stroke="#2dd4bf" stroke-width="2"/>
-    <circle cx="234" cy="62" r="3.5" fill="#2dd4bf"/>
+  <!-- Top Grid: 2 Large KPI Cards -->
+  <!-- Left Card: VPN Traffic + Top VPN Consumers -->
+  <g transform="translate(24, 208)">
+    <rect x="0" y="0" width="509" height="246" rx="12" fill="#16181d" stroke="#2a2e38"/>
+    <text x="16" y="27" fill="#eaecef" font-family="ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="600">VPN Traffic</text>
+    <text x="493" y="27" text-anchor="end" font-family="ui-monospace, monospace" font-size="12.5" font-weight="600">
+      <tspan fill="#2dd4bf">↓ 4.8 MB/s</tspan>
+      <tspan fill="#9ba1ae"> · </tspan>
+      <tspan fill="#fbb26a">↑ 640 KB/s</tspan>
+    </text>
 
-    <!-- Card 2: DNS QPS -->
-    <rect x="261" y="0" width="248" height="128" rx="11" fill="#16181d" stroke="#2a2e38"/>
-    <text x="275" y="23" fill="#9ba1ae" font-family="ui-sans-serif, sans-serif" font-size="12">DNS Queries / min</text>
-    <text x="495" y="23" text-anchor="end" fill="#9ba1ae" font-family="ui-monospace, monospace" font-size="10.5">4820 / 912</text>
-    <text x="275" y="49" fill="#eaecef" font-family="ui-monospace, monospace" font-size="17" font-weight="700">142/m</text>
-    <path d="M 275 100 L 307 92 L 339 84 L 371 88 L 403 74 L 435 79 L 467 66 L 495 72 L 495 110 L 275 110 Z" fill="url(#sp-amber)"/>
-    <path d="M 275 100 L 307 92 L 339 84 L 371 88 L 403 74 L 435 79 L 467 66 L 495 72" fill="none" stroke="#fbb26a" stroke-width="2"/>
-    <circle cx="495" cy="72" r="3.5" fill="#fbb26a"/>
+    <text x="16" y="50" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">↓ Downloaded</text>
+    <text x="16" y="75" fill="#2dd4bf" font-family="ui-monospace, monospace" font-size="22" font-weight="700">207.3 GB</text>
 
-    <!-- Card 3: VmRSS -->
-    <rect x="522" y="0" width="248" height="128" rx="11" fill="#16181d" stroke="#2a2e38"/>
-    <text x="536" y="23" fill="#9ba1ae" font-family="ui-sans-serif, sans-serif" font-size="12">Daemon RAM (VmRSS)</text>
-    <text x="756" y="23" text-anchor="end" fill="#9ba1ae" font-family="ui-monospace, monospace" font-size="10.5">free 312 MB</text>
-    <text x="536" y="49" fill="#eaecef" font-family="ui-monospace, monospace" font-size="17" font-weight="700">18.4 MB</text>
-    <path d="M 536 86 L 568 85 L 600 84 L 632 82 L 664 83 L 696 81 L 728 82 L 756 80 L 756 110 L 536 110 Z" fill="url(#sp-amber)"/>
-    <path d="M 536 86 L 568 85 L 600 84 L 632 82 L 664 83 L 696 81 L 728 82 L 756 80" fill="none" stroke="#fbb26a" stroke-width="2"/>
-    <circle cx="756" cy="80" r="3.5" fill="#fbb26a"/>
+    <text x="172" y="50" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">↑ Uploaded</text>
+    <text x="172" y="75" fill="#fbb26a" font-family="ui-monospace, monospace" font-size="22" font-weight="700">18.4 GB</text>
 
-    <!-- Card 4: Go Heap -->
-    <rect x="783" y="0" width="249" height="128" rx="11" fill="#16181d" stroke="#2a2e38"/>
-    <text x="797" y="23" fill="#9ba1ae" font-family="ui-sans-serif, sans-serif" font-size="12">Go Heap</text>
-    <text x="1018" y="23" text-anchor="end" fill="#9ba1ae" font-family="ui-monospace, monospace" font-size="10.5">42 gr</text>
-    <text x="797" y="49" fill="#eaecef" font-family="ui-monospace, monospace" font-size="17" font-weight="700">1.32 MB</text>
-    <path d="M 797 92 L 829 88 L 861 90 L 893 83 L 925 86 L 957 81 L 989 84 L 1018 78 L 1018 110 L 797 110 Z" fill="url(#sp-ok)"/>
-    <path d="M 797 92 L 829 88 L 861 90 L 893 83 L 925 86 L 957 81 L 989 84 L 1018 78" fill="none" stroke="#34d399" stroke-width="2"/>
-    <circle cx="1018" cy="78" r="3.5" fill="#34d399"/>
+    <text x="320" y="50" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">Session total</text>
+    <text x="320" y="74" fill="#eaecef" font-family="ui-monospace, monospace" font-size="18" font-weight="700">225.7 GB</text>
+
+    <!-- Sparkline -->
+    <path d="M 16 122 L 62 114 L 108 117 L 154 98 L 200 104 L 246 92 L 292 96 L 338 86 L 384 91 L 430 83 L 493 88 L 493 128 L 16 128 Z" fill="url(#sp-stream)"/>
+    <path d="M 16 122 L 62 114 L 108 117 L 154 98 L 200 104 L 246 92 L 292 96 L 338 86 L 384 91 L 430 83 L 493 88" fill="none" stroke="#2dd4bf" stroke-width="2"/>
+    <circle cx="493" cy="88" r="3.5" fill="#2dd4bf"/>
+
+    <!-- Top VPN Consumers inset box -->
+    <rect x="16" y="138" width="477" height="94" rx="8" fill="#111318" stroke="#1e2129"/>
+    <text x="28" y="156" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" font-weight="600">Top VPN Consumers</text>
+    <text x="481" y="156" text-anchor="end" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">Devices →</text>
+
+    <!-- Consumer 1 -->
+    <circle cx="32" cy="174" r="3" fill="#34d399"/>
+    <text x="42" y="178" fill="#eaecef" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="500">Apple-TV-4K</text>
+    <text x="481" y="178" text-anchor="end" font-family="ui-monospace, monospace" font-size="11.5"><tspan fill="#2dd4bf" font-weight="700">130.9 GB</tspan><tspan fill="#9ba1ae"> (58%)</tspan></text>
+    <rect x="28" y="183" width="453" height="4.5" rx="2.25" fill="#2a2e38"/>
+    <rect x="28" y="183" width="263" height="4.5" rx="2.25" fill="#2dd4bf"/>
+
+    <!-- Consumer 2 -->
+    <circle cx="32" cy="199" r="3" fill="#34d399"/>
+    <text x="42" y="203" fill="#eaecef" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="500">MacBook-Pro</text>
+    <text x="481" y="203" text-anchor="end" font-family="ui-monospace, monospace" font-size="11.5"><tspan fill="#2dd4bf" font-weight="700">65.5 GB</tspan><tspan fill="#9ba1ae"> (29%)</tspan></text>
+    <rect x="28" y="208" width="453" height="4.5" rx="2.25" fill="#2a2e38"/>
+    <rect x="28" y="208" width="131" height="4.5" rx="2.25" fill="#2dd4bf"/>
+
+    <!-- Consumer 3 -->
+    <circle cx="32" cy="222" r="3" fill="#34d399"/>
+    <text x="42" y="226" fill="#eaecef" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="500">iPhone-16</text>
+    <text x="481" y="226" text-anchor="end" font-family="ui-monospace, monospace" font-size="11.5"><tspan fill="#2dd4bf" font-weight="700">29.3 GB</tspan><tspan fill="#9ba1ae"> (13%)</tspan></text>
   </g>
 
-  <!-- Live DNS Inspector Card (1-Click Root Domain Fixer) -->
-  <g transform="translate(24, 311)">
-    <rect x="0" y="0" width="1032" height="206" rx="11" fill="#16181d" stroke="#2a2e38"/>
-    <text x="16" y="28" fill="#eaecef" font-family="ui-sans-serif, sans-serif" font-size="14.5" font-weight="700">Live DNS Inspector (SSE · Hover-Pause · Root-Domain 1-Click Fix)</text>
-    <rect x="942" y="12" width="74" height="24" rx="7" fill="#2dd4bf" fill-opacity="0.15" stroke="#2dd4bf"/>
-    <text x="979" y="28" text-anchor="middle" fill="#2dd4bf" font-family="ui-sans-serif, sans-serif" font-size="11" font-weight="700">● LIVE</text>
+  <!-- Right Card: DNS Latency + Upstreams -->
+  <g transform="translate(547, 208)">
+    <rect x="0" y="0" width="509" height="246" rx="12" fill="#16181d" stroke="#2a2e38"/>
+    <text x="16" y="27" fill="#eaecef" font-family="ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="600">DNS Latency</text>
+    <text x="493" y="27" text-anchor="end" fill="#9ba1ae" font-family="ui-monospace, monospace" font-size="12">4820 req · AAAA blocked: 312</text>
 
-    <line x1="16" y1="46" x2="1016" y2="46" stroke="#2a2e38"/>
-    <g font-family="ui-monospace, monospace" font-size="11" fill="#9ba1ae">
-      <text x="16" y="65">TIME</text>
-      <text x="106" y="65">DEVICE</text>
-      <text x="284" y="65">DOMAIN</text>
-      <text x="614" y="65">ROUTING</text>
-      <text x="730" y="65">RESOLVED IP</text>
-      <text x="890" y="65">QUICK FIX</text>
-    </g>
-    <line x1="16" y1="74" x2="1016" y2="74" stroke="#1e2129"/>
+    <text x="16" y="50" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">Avg response</text>
+    <text x="16" y="75" fill="#eaecef" font-family="ui-monospace, monospace" font-size="22" font-weight="700">14.2 ms</text>
 
-    <!-- Row 1 -->
+    <text x="493" y="50" text-anchor="end" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">VPN / Direct (19% VPN)</text>
+    <text x="493" y="74" text-anchor="end" font-family="ui-monospace, monospace" font-size="18" font-weight="700">
+      <tspan fill="#2dd4bf">912</tspan>
+      <tspan fill="#9ba1ae"> / </tspan>
+      <tspan fill="#eaecef">3908</tspan>
+    </text>
+
+    <!-- Upstreams Inset Box -->
+    <rect x="16" y="88" width="477" height="74" rx="8" fill="#111318" stroke="#1e2129"/>
     <g font-family="ui-monospace, monospace" font-size="12">
-      <text x="16" y="99" fill="#9ba1ae">21:14:08</text>
-      <text x="106" y="99" fill="#eaecef">MacBook-Pro</text>
-      <text x="284" y="99" fill="#eaecef">api.openai.com</text>
-      <rect x="614" y="85" width="46" height="20" rx="10" fill="#2dd4bf" fill-opacity="0.15"/>
-      <text x="637" y="99" text-anchor="middle" fill="#2dd4bf" font-size="10.5" font-weight="700">HIT</text>
-      <text x="730" y="99" fill="#9ba1ae">104.18.32.47</text>
-      <rect x="890" y="83" width="60" height="22" rx="6" fill="#1f2229" stroke="#2a2e38"/>
-      <text x="920" y="98" text-anchor="middle" fill="#eaecef" font-family="ui-sans-serif, sans-serif" font-size="11">Unlock</text>
-      <rect x="956" y="83" width="60" height="22" rx="6" fill="#1f2229" stroke="#2a2e38"/>
-      <text x="986" y="98" text-anchor="middle" fill="#eaecef" font-family="ui-sans-serif, sans-serif" font-size="11">Bypass</text>
-    </g>
-    <line x1="16" y1="114" x2="1016" y2="114" stroke="#1e2129"/>
+      <text x="28" y="109" fill="#eaecef">1.1.1.1 <tspan fill="#9ba1ae">(DoH · Cloudflare)</tspan></text>
+      <text x="481" y="109" text-anchor="end" fill="#9ba1ae">2640 · <tspan fill="#eaecef" font-weight="700">11.8 ms</tspan></text>
 
-    <!-- Row 2 -->
-    <g font-family="ui-monospace, monospace" font-size="12">
-      <text x="16" y="139" fill="#9ba1ae">21:14:07</text>
-      <text x="106" y="139" fill="#eaecef">Apple-TV-4K</text>
-      <text x="284" y="139" fill="#eaecef">rr3---sn.googlevideo.com</text>
-      <rect x="614" y="125" width="76" height="20" rx="10" fill="#fbb26a" fill-opacity="0.15"/>
-      <text x="652" y="139" text-anchor="middle" fill="#fbb26a" font-size="10.5" font-weight="700">FULL_VPN</text>
-      <text x="730" y="139" fill="#9ba1ae">142.250.74.14</text>
-      <rect x="890" y="123" width="60" height="22" rx="6" fill="#1f2229" stroke="#2a2e38"/>
-      <text x="920" y="138" text-anchor="middle" fill="#eaecef" font-family="ui-sans-serif, sans-serif" font-size="11">Unlock</text>
-      <rect x="956" y="123" width="60" height="22" rx="6" fill="#1f2229" stroke="#2a2e38"/>
-      <text x="986" y="138" text-anchor="middle" fill="#eaecef" font-family="ui-sans-serif, sans-serif" font-size="11">Bypass</text>
-    </g>
-    <line x1="16" y1="154" x2="1016" y2="154" stroke="#1e2129"/>
+      <text x="28" y="131" fill="#eaecef">8.8.8.8 <tspan fill="#9ba1ae">(DoH · Google)</tspan></text>
+      <text x="481" y="131" text-anchor="end" fill="#9ba1ae">1420 · <tspan fill="#eaecef" font-weight="700">15.4 ms</tspan></text>
 
-    <!-- Row 3 -->
-    <g font-family="ui-monospace, monospace" font-size="12">
-      <text x="16" y="179" fill="#9ba1ae">21:14:05</text>
-      <text x="106" y="179" fill="#eaecef">iPhone-16</text>
-      <text x="284" y="179" fill="#eaecef">online.sberbank.ru</text>
-      <rect x="614" y="165" width="66" height="20" rx="10" fill="#fde047" fill-opacity="0.15"/>
-      <text x="647" y="179" text-anchor="middle" fill="#fde047" font-size="10.5" font-weight="700">BYPASS</text>
-      <text x="730" y="179" fill="#9ba1ae">194.54.14.131</text>
-      <rect x="890" y="163" width="60" height="22" rx="6" fill="#1f2229" stroke="#2a2e38"/>
-      <text x="920" y="178" text-anchor="middle" fill="#eaecef" font-family="ui-sans-serif, sans-serif" font-size="11">Unlock</text>
-      <rect x="956" y="163" width="60" height="22" rx="6" fill="#1f2229" stroke="#2a2e38"/>
-      <text x="986" y="178" text-anchor="middle" fill="#eaecef" font-family="ui-sans-serif, sans-serif" font-size="11">Bypass</text>
+      <text x="28" y="153" fill="#eaecef">9.9.9.9 <tspan fill="#9ba1ae">(DoH · Quad9)</tspan></text>
+      <text x="481" y="153" text-anchor="end" fill="#9ba1ae">760 · <tspan fill="#eaecef" font-weight="700">19.1 ms</tspan></text>
     </g>
+
+    <!-- Latency Sparkline -->
+    <path d="M 16 218 L 62 212 L 108 205 L 154 209 L 200 198 L 246 202 L 292 192 L 338 196 L 384 190 L 430 194 L 493 189 L 493 230 L 16 230 Z" fill="url(#sp-amber)"/>
+    <path d="M 16 218 L 62 212 L 108 205 L 154 209 L 200 198 L 246 202 L 292 192 L 338 196 L 384 190 L 430 194 L 493 189" fill="none" stroke="#fbb26a" stroke-width="2"/>
+    <circle cx="493" cy="189" r="3.5" fill="#fbb26a"/>
+  </g>
+
+  <!-- Bottom Grid: Protection & Routing + Router Resources -->
+  <!-- Left Card: Protection & Routing -->
+  <g transform="translate(24, 468)">
+    <rect x="0" y="0" width="509" height="140" rx="12" fill="#16181d" stroke="#2a2e38"/>
+    <text x="16" y="25" fill="#eaecef" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14.5" font-weight="600">Protection &amp; Routing</text>
+    <text x="493" y="25" text-anchor="end" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">Lists →</text>
+
+    <!-- Row 1 (3 tiles) -->
+    <rect x="16" y="38" width="153" height="42" rx="8" fill="#111318" stroke="#1e2129"/>
+    <text x="26" y="54" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">IPSet</text>
+    <text x="26" y="73" fill="#eaecef" font-family="ui-monospace, monospace" font-size="16" font-weight="700">1,420</text>
+
+    <rect x="178" y="38" width="153" height="42" rx="8" fill="#111318" stroke="#1e2129"/>
+    <text x="188" y="54" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">Lists</text>
+    <text x="188" y="73" fill="#eaecef" font-family="ui-monospace, monospace" font-size="16" font-weight="700">12</text>
+
+    <rect x="340" y="38" width="153" height="42" rx="8" fill="#111318" stroke="#1e2129"/>
+    <text x="350" y="54" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">Online devices</text>
+    <text x="350" y="73" fill="#eaecef" font-family="ui-monospace, monospace" font-size="16" font-weight="700">8<tspan fill="#9ba1ae" font-size="12">/12</tspan></text>
+
+    <!-- Row 2 (3 guard tiles) -->
+    <rect x="16" y="88" width="153" height="40" rx="8" fill="#111318" stroke="#1e2129"/>
+    <text x="26" y="103" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">IPv6 block</text>
+    <rect x="26" y="108" width="34" height="15" rx="7.5" fill="#34d399" fill-opacity="0.16"/>
+    <text x="43" y="119" text-anchor="middle" fill="#34d399" font-family="ui-sans-serif, system-ui, sans-serif" font-size="9.5" font-weight="700">ON</text>
+
+    <rect x="178" y="88" width="153" height="40" rx="8" fill="#111318" stroke="#1e2129"/>
+    <text x="188" y="103" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">Force DoH</text>
+    <rect x="188" y="108" width="34" height="15" rx="7.5" fill="#34d399" fill-opacity="0.16"/>
+    <text x="205" y="119" text-anchor="middle" fill="#34d399" font-family="ui-sans-serif, system-ui, sans-serif" font-size="9.5" font-weight="700">ON</text>
+
+    <rect x="340" y="88" width="153" height="40" rx="8" fill="#111318" stroke="#1e2129"/>
+    <text x="350" y="103" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">QUIC block</text>
+    <rect x="350" y="108" width="34" height="15" rx="7.5" fill="#34d399" fill-opacity="0.16"/>
+    <text x="367" y="119" text-anchor="middle" fill="#34d399" font-family="ui-sans-serif, system-ui, sans-serif" font-size="9.5" font-weight="700">ON</text>
+  </g>
+
+  <!-- Right Card: Router Resources -->
+  <g transform="translate(547, 468)">
+    <rect x="0" y="0" width="509" height="140" rx="12" fill="#16181d" stroke="#2a2e38"/>
+    <text x="16" y="25" fill="#eaecef" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14.5" font-weight="600">Router Resources</text>
+    <text x="493" y="25" text-anchor="end" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">System →</text>
+
+    <!-- Row 1 (2 tiles) -->
+    <rect x="16" y="38" width="234" height="42" rx="8" fill="#111318" stroke="#1e2129"/>
+    <text x="26" y="53" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">RAM (VmRSS)</text>
+    <text x="26" y="72" fill="#eaecef" font-family="ui-monospace, monospace" font-size="15.5" font-weight="700">18.4 MB <tspan fill="#9ba1ae" font-size="10.5" font-weight="400">Heap 1.3 MB · 42 gr</tspan></text>
+
+    <rect x="259" y="38" width="234" height="42" rx="8" fill="#111318" stroke="#1e2129"/>
+    <text x="269" y="53" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">Uptime</text>
+    <text x="269" y="72" fill="#eaecef" font-family="ui-monospace, monospace" font-size="15.5" font-weight="700">14d 6h 22m</text>
+
+    <!-- Row 2 (2 tiles) -->
+    <rect x="16" y="88" width="234" height="40" rx="8" fill="#111318" stroke="#1e2129"/>
+    <text x="26" y="103" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">Load Avg</text>
+    <text x="26" y="121" fill="#eaecef" font-family="ui-monospace, monospace" font-size="14" font-weight="700">0.14 · 0.11 · 0.09</text>
+
+    <rect x="259" y="88" width="234" height="40" rx="8" fill="#111318" stroke="#1e2129"/>
+    <text x="269" y="102" fill="#9ba1ae" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">RAM (free)</text>
+    <text x="269" y="116" fill="#eaecef" font-family="ui-monospace, monospace" font-size="12.5" font-weight="700">312 / 512 MB <tspan fill="#9ba1ae" font-weight="400">(39%)</tspan></text>
+    <rect x="269" y="120" width="214" height="4" rx="2" fill="#2a2e38"/>
+    <rect x="269" y="120" width="84" height="4" rx="2" fill="#fbb26a"/>
   </g>
 </svg>
