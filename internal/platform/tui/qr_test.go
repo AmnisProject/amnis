@@ -17,7 +17,7 @@ func TestRenderQR_ProducesCompactHighContrastMatrix(t *testing.T) {
 	if len(lines) < 15 || len(lines) > 25 {
 		t.Fatalf("expected compact QR height (15..25 rows), got %d rows", len(lines))
 	}
-	if !strings.Contains(out, qrBlackOnW) || !strings.Contains(out, qrReset) {
+	if !strings.Contains(out, "\033[30;47m") || !strings.Contains(out, "\033[0m") {
 		t.Fatal("expected black-on-white ANSI contrast markers in QR output")
 	}
 	if !strings.ContainsAny(out, "█▀▄") {

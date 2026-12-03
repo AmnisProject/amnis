@@ -1,64 +1,16 @@
 package main
 
 import (
-	"bufio"
-	"encoding/json"
-	"errors"
-	"fmt"
 	"io"
-	"os"
-	"strings"
 
-	"github.com/AmnisProject/amnis/internal/platform/tui"
+	"github.com/AmnisProject/amnis/internal/cli"
 )
 
-func isHelpFlag(arg string) bool {
-	return arg == "-h" || arg == "--help" || arg == "help"
-}
-
-func writeJSON(w io.Writer, v any) error {
-	enc := json.NewEncoder(w)
-	enc.SetIndent("", "  ")
-	return enc.Encode(v)
-}
-
-func hasFlag(args []string, targets ...string) bool {
-	for _, a := range args {
-		for _, t := range targets {
-			if a == t {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-func renderLines(lines ...string) {
-	for _, line := range lines {
-		_, _ = fmt.Fprintln(os.Stdout, line)
-	}
-}
-
-func renderPrompt(prompt string) {
-	_, _ = fmt.Fprint(os.Stdout, prompt)
-}
+func isHelpFlag(arg string) bool                    { return cli.IsHelpFlag(arg) }
+func writeJSON(w io.Writer, v any) error            { return cli.WriteJSON(w, v) }
+func hasFlag(args []string, targets ...string) bool { return cli.HasFlag(args, targets...) }
+func renderLines(lines ...string)                   { cli.RenderLines(lines...) }
 
 func confirmDestructive(prompt string, autoYes bool) (bool, error) {
-	if autoYes {
-		return true, nil
-	}
-	if !tui.IsStdinTTY() {
-		return false, errors.New("confirmation required in non-interactive mode (pass --yes to proceed)")
-	}
-	renderPrompt("  " + tui.Orange(prompt) + " [y/N]: ")
-	sc := bufio.NewScanner(os.Stdin)
-	if !sc.Scan() {
-		return false, nil
-	}
-	switch strings.ToLower(strings.TrimSpace(sc.Text())) {
-	case "y", "yes", "д", "да":
-		return true, nil
-	default:
-		return false, nil
-	}
+	return cli.ConfirmDestructive(prompt, autoYes)
 }

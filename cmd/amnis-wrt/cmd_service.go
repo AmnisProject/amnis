@@ -9,9 +9,11 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/AmnisProject/amnis/internal/cli"
 	"github.com/AmnisProject/amnis/internal/core/diag"
 	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/platform/atomicfs"
+	"github.com/AmnisProject/amnis/internal/platform/termui"
 )
 
 func isServicePaused() bool {
@@ -35,15 +37,15 @@ func restartIfDaemonRunning(ctx context.Context, app *App) {
 	if !procd.IsInstalled() {
 		return
 	}
-	if _, alive := diag.IsProcessAlive(platform.DefaultPaths().PIDFile); !alive {
+	if _, alive := diag.IsProcessAlive(cli.ResolvePIDFile()); !alive {
 		return
 	}
 	_ = procd.Restart(ctx)
 }
 
 func runService(ctx context.Context, args []string, app *App) error {
-	if len(args) == 0 || isHelpFlag(args[0]) {
-		renderLines(
+	if len(args) == 0 || cli.IsHelpFlag(args[0]) {
+		cli.RenderLines(
 			"Usage: amnis service <start|stop|restart|reload|enable|disable|status|pause|resume>",
 			"  Shortcuts: amnis stop | restart | pause | resume",
 		)
@@ -55,7 +57,7 @@ func runService(ctx context.Context, args []string, app *App) error {
 
 	switch action {
 	case "status":
-		pid, alive := diag.IsProcessAlive(platform.DefaultPaths().PIDFile)
+		pid, alive := diag.IsProcessAlive(cli.ResolvePIDFile())
 		state := "STOPPED"
 		if alive {
 			state = fmt.Sprintf("RUNNING (PID %d)", pid)
@@ -63,9 +65,9 @@ func runService(ctx context.Context, args []string, app *App) error {
 				state += " [PAUSED]"
 			}
 		}
-		renderLines(
-			kvLine("Service", state),
-			kvLine("Init Script", procd.InitPath()),
+		cli.RenderLines(
+			termui.KV("Service", state),
+			termui.KV("Init Script", procd.InitPath()),
 		)
 		return nil
 
@@ -75,7 +77,7 @@ func runService(ctx context.Context, args []string, app *App) error {
 		}
 		_ = app.dnsInterceptor().RemoveHook(ctx)
 		restartIfDaemonRunning(ctx, app)
-		renderLines("  " + badgeWarn("Amnis PAUSED — DNS DNAT removed, traffic flows directly via stock OpenWrt."))
+		cli.RenderLines("  " + termui.BadgeWarn("Amnis PAUSED — DNS DNAT removed, traffic flows directly via stock OpenWrt."))
 		return nil
 
 	case "resume":
@@ -83,7 +85,7 @@ func runService(ctx context.Context, args []string, app *App) error {
 			return err
 		}
 		restartIfDaemonRunning(ctx, app)
-		renderLines("  " + badgeOK("Amnis RESUMED — policy routing and DNS snooping active."))
+		cli.RenderLines("  " + termui.BadgeOK("Amnis RESUMED — policy routing and DNS snooping active."))
 		return nil
 
 	case "start", "stop", "restart", "reload", "enable", "disable":
@@ -91,7 +93,7 @@ func runService(ctx context.Context, args []string, app *App) error {
 			if action == "stop" {
 				_ = app.dnsInterceptor().RemoveHook(ctx)
 				_ = app.netstack().Firewall().Cleanup(ctx)
-				renderLines("  " + badgeOK("Cleaned up nftables table inet amnis (procd script not installed)."))
+				cli.RenderLines("  " + termui.BadgeOK("Cleaned up nftables table inet amnis (procd script not installed)."))
 				return nil
 			}
 			return fmt.Errorf("procd init script %s not installed (run 'amnis setup' first)", procd.InitPath())
@@ -103,7 +105,7 @@ func runService(ctx context.Context, args []string, app *App) error {
 			_ = app.dnsInterceptor().RemoveHook(ctx)
 			_ = app.netstack().Firewall().Cleanup(ctx)
 		}
-		renderLines("  " + badgeOK("procd service "+action+" completed."))
+		cli.RenderLines("  " + termui.BadgeOK("procd service "+action+" completed."))
 		return nil
 
 	default:
@@ -124,13 +126,13 @@ func runUninstall(ctx context.Context, args []string, app *App) error {
 		return err
 	}
 
-	if !yes {
-		_, _ = fmt.Fprint(os.Stdout, "  Uninstall Amnis from OpenWrt? [y/N]: ")
-		ans, err := readLineUnbuffered(os.Stdin)
-		if err != nil || !strings.EqualFold(strings.TrimSpace(ans), "y") {
-			renderLines("  " + boldAmber("Uninstall cancelled."))
-			return nil
-		}
+	ok, err := cli.ConfirmDestructive("Uninstall Amnis from OpenWrt?", yes)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		cli.RenderLines("  " + termui.BoldAmber("Uninstall cancelled."))
+		return nil
 	}
 
 	procd := app.procdService()
@@ -159,36 +161,6 @@ func runUninstall(ctx context.Context, args []string, app *App) error {
 			}
 		}
 	}
-	renderLines("  " + badgeOK("Amnis uninstalled cleanly from OpenWrt."))
-	return nil
-}
-
-func renderServiceLogs(args []string) error {
-	fs := flag.NewFlagSet("logs", flag.ContinueOnError)
-	var queries bool
-	var lines int
-	fs.BoolVar(&queries, "queries", false, "Show DNS snooping query log")
-	fs.BoolVar(&queries, "q", false, "Alias for --queries")
-	fs.IntVar(&lines, "n", 60, "Number of trailing log lines to display")
-	if err := fs.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return nil
-		}
-		return err
-	}
-
-	path := platform.DefaultPaths().LogFile
-	if queries {
-		path = platform.DefaultPaths().QueryLogFile
-	}
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return fmt.Errorf("logs: read %s: %w", path, err)
-	}
-	all := strings.Split(strings.TrimRight(string(raw), "\n"), "\n")
-	if lines > 0 && len(all) > lines {
-		all = all[len(all)-lines:]
-	}
-	renderLines(all...)
+	cli.RenderLines("  " + termui.BadgeOK("Amnis uninstalled cleanly from OpenWrt."))
 	return nil
 }

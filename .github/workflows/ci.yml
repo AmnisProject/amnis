@@ -99,9 +99,13 @@ jobs:
           (cd "${TMP_DIR}" && grep "gitleaks_${GITLEAKS_VER}_linux_x64.tar.gz" checksums.txt | sed "s/gitleaks_${GITLEAKS_VER}_linux_x64.tar.gz/gitleaks.tar.gz/" | sha256sum -c -)
           tar -xzf "${TMP_DIR}/gitleaks.tar.gz" -C "${TMP_DIR}" gitleaks
           "${TMP_DIR}/gitleaks" git --config .gitleaks.toml --verbose
-      - name: Cross-compile sanity check (amd64 / arm64 / mipsle softfloat)
+      - name: Cross-compile sanity check (Keenetic & OpenWrt targets)
         run: |
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /dev/null ./cmd/amnis
           CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o /dev/null ./cmd/amnis
           CGO_ENABLED=0 GOOS=linux GOARCH=mipsle GOMIPS=softfloat go build -o /dev/null ./cmd/amnis
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /dev/null ./cmd/amnis-wrt
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o /dev/null ./cmd/amnis-wrt
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -o /dev/null ./cmd/amnis-wrt
+          CGO_ENABLED=0 GOOS=linux GOARCH=mipsle GOMIPS=softfloat go build -o /dev/null ./cmd/amnis-wrt
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /dev/null ./cmd/amnis-feedgen

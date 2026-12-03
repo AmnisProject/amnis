@@ -29,6 +29,7 @@ func TestPlatformIsolation(t *testing.T) {
 			forbidden: []string{
 				"internal/platform/keenetic",
 				"internal/platform/rci",
+				"internal/platform/tui",
 				"internal/sysctx",
 			},
 		},
@@ -40,12 +41,13 @@ func TestPlatformIsolation(t *testing.T) {
 			},
 		},
 		{
-			name:  "shared_core_and_api_vendor_neutral",
-			roots: []string{"internal/core", "internal/platform/api"},
+			name:  "shared_core_api_and_cli_vendor_neutral",
+			roots: []string{"internal/core", "internal/platform/api", "internal/cli", "internal/platform/termui"},
 			forbidden: []string{
 				"internal/platform/keenetic",
 				"internal/platform/openwrt",
 				"internal/platform/rci",
+				"internal/platform/tui",
 				"internal/sysctx",
 			},
 		},

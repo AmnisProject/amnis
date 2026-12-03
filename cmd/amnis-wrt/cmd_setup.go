@@ -7,18 +7,16 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
-	"time"
 
+	"github.com/AmnisProject/amnis/internal/cli"
 	"github.com/AmnisProject/amnis/internal/core/config"
-	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/core/setup"
 	"github.com/AmnisProject/amnis/internal/platform/api"
 	"github.com/AmnisProject/amnis/internal/platform/openwrt"
+	"github.com/AmnisProject/amnis/internal/platform/termui"
 	"github.com/AmnisProject/amnis/internal/platform/webui"
 	"github.com/AmnisProject/amnis/pkg/parsers"
 )
@@ -39,8 +37,7 @@ type setupPreset struct {
 func runSetup(ctx context.Context, args []string, app *App) error {
 	fs := flag.NewFlagSet("setup", flag.ContinueOnError)
 	var presetPath string
-	var stdinJSON bool
-	var useWebUI bool
+	var stdinJSON, useWebUI bool
 	fs.StringVar(&presetPath, "preset", "", "Path to JSON setup preset")
 	fs.BoolVar(&stdinJSON, "stdin-json", false, "Read JSON setup preset from stdin")
 	fs.BoolVar(&useWebUI, "webui", false, "Launch WebUI one-time setup wizard")
@@ -50,12 +47,22 @@ func runSetup(ctx context.Context, args []string, app *App) error {
 		}
 		return err
 	}
-
 	if presetPath != "" || stdinJSON {
 		return runPresetSetup(ctx, presetPath, stdinJSON, app)
 	}
 	_ = useWebUI
-	return runWebSetupWizard(ctx, app)
+	cfg, mgr := app.config()
+	anchor := setup.NormalizeBridgeName(cfg.Network.AnchorInterface)
+	return cli.RunWebSetupWizard(ctx, &api.Deps{
+		ConfigMgr:     mgr,
+		VPNStore:      app.vpnStoreInstance(),
+		Platform:      openwrt.NewAPIController(app.netstack(), anchor),
+		SetupSvc:      app.newSetupService(mgr),
+		StaticHandler: webui.Handler(),
+		PIDFile:       cli.ResolvePIDFile(),
+		Version:       version,
+		Log:           app.log,
+	})
 }
 
 func runPresetSetup(ctx context.Context, presetPath string, stdinJSON bool, app *App) error {
@@ -93,18 +100,9 @@ func runPresetSetup(ctx context.Context, presetPath string, stdinJSON bool, app 
 		}
 	}
 
-	disableIPv6 := true
-	if preset.DisableIPv6 != nil {
-		disableIPv6 = *preset.DisableIPv6
-	}
-	forceDoH := true
-	if preset.ForceDoH != nil {
-		forceDoH = *preset.ForceDoH
-	}
-	startSvc := true
-	if preset.StartService != nil {
-		startSvc = *preset.StartService
-	}
+	disableIPv6 := preset.DisableIPv6 == nil || *preset.DisableIPv6
+	forceDoH := preset.ForceDoH == nil || *preset.ForceDoH
+	startSvc := preset.StartService == nil || *preset.StartService
 
 	res, err := app.newSetupService(mgr).Apply(ctx, &setup.Plan{
 		Bridge:           setup.NormalizeBridgeName(preset.Bridge),
@@ -121,83 +119,12 @@ func runPresetSetup(ctx context.Context, presetPath string, stdinJSON bool, app 
 	if err != nil {
 		return err
 	}
-	renderLines(
-		"  "+badgeOK("OpenWrt setup preset applied successfully."),
-		kvLine("Bridge", res.Bridge),
-		kvLine("VPN Profile", res.VPNProfile),
-		kvLine("Active Lists", strconv.Itoa(res.ActiveLists)),
-		kvLine("DNS Port", fmt.Sprintf("127.0.0.1:%d", res.ListenPort)),
+	cli.RenderLines(
+		"  "+termui.BadgeOK("OpenWrt setup preset applied successfully."),
+		termui.KV("Bridge", res.Bridge),
+		termui.KV("VPN Profile", res.VPNProfile),
+		termui.KV("Active Lists", strconv.Itoa(res.ActiveLists)),
+		termui.KV("DNS Port", fmt.Sprintf("127.0.0.1:%d", res.ListenPort)),
 	)
 	return nil
-}
-
-func runWebSetupWizard(ctx context.Context, app *App) error {
-	cfg, mgr := app.config()
-	anchor := setup.NormalizeBridgeName(cfg.Network.AnchorInterface)
-	doneCh := make(chan struct{}, 1)
-
-	srv := api.NewServer(&api.Deps{
-		ConfigMgr:     mgr,
-		VPNStore:      app.vpnStoreInstance(),
-		Platform:      openwrt.NewAPIController(app.netstack(), anchor),
-		SetupSvc:      app.newSetupService(mgr),
-		StaticHandler: webui.Handler(),
-		PIDFile:       platform.DefaultPaths().PIDFile,
-		Version:       version,
-		SetupMode:     true,
-		OnSetupDone: func() {
-			select {
-			case doneCh <- struct{}{}:
-			default:
-			}
-		},
-		Log: app.log,
-	})
-	token, err := srv.Auth().IssueSetupToken()
-	if err != nil {
-		return fmt.Errorf("webui setup: failed to issue token: %w", err)
-	}
-	if err := srv.Start(ctx); err != nil {
-		return fmt.Errorf("webui setup: %w (hint: stop existing daemon or use --preset)", err)
-	}
-	defer func() {
-		shutCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		defer cancel()
-		_ = srv.Stop(shutCtx)
-	}()
-
-	url := fmt.Sprintf("http://%s/?setup=%s", srv.ListenAddr(), token)
-	renderLines(
-		"",
-		"  "+boldCyan("AMNIS OPENWRT WEB-UI SETUP")+" "+dimGray("(one-time LAN link, expires in 30m)"),
-		"",
-		"    "+boldCyan(url),
-		"",
-	)
-	if qrStr, qErr := renderQR(url); qErr == nil {
-		_, _ = fmt.Fprint(os.Stdout, qrStr)
-		renderLines("")
-	}
-	renderLines("  " + dimGray("Waiting for setup completion in browser... Press Ctrl+C to cancel."))
-
-	sigCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	ttl := time.NewTimer(30 * time.Minute)
-	defer ttl.Stop()
-
-	select {
-	case <-doneCh:
-		time.Sleep(500 * time.Millisecond)
-		renderLines(
-			"\n  "+badgeOK("OpenWrt WebUI Setup Complete! Amnis is now running."),
-			"  Run "+boldAmber("amnis status")+" or "+boldCyan("amnis doctor")+" to verify.",
-		)
-		return nil
-	case <-ttl.C:
-		renderLines("\n  " + badgeWarn("One-time setup link expired after 30 minutes."))
-		return nil
-	case <-sigCtx.Done():
-		renderLines("\n  " + boldAmber("WebUI setup cancelled."))
-		return nil
-	}
 }

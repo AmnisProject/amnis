@@ -1,4 +1,4 @@
-// Command amnis-wrt is the OpenWrt 23.05/24.10+ (fw4/nftables + procd) target binary
+// Command amnis-wrt is the OpenWrt 23.05/24.10/25.12+ (fw4/nftables + procd) target binary
 // for Amnis Policy-Based AmneziaWG 3.1+ & DNS Micro-Proxy.
 package main
 
@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"time"
 
+	"github.com/AmnisProject/amnis/internal/cli"
 	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/platform/logger"
 )
@@ -92,6 +93,8 @@ func commandContext(cmdArgs []string) (context.Context, context.CancelFunc) {
 	switch cmdArgs[0] {
 	case "start", "setup", "status":
 		return context.Background(), nil
+	case "update":
+		return context.WithTimeout(context.Background(), 5*time.Minute)
 	default:
 		return context.WithTimeout(context.Background(), 60*time.Second)
 	}
@@ -131,6 +134,7 @@ func initLoggers(cmdArgs []string, logPath string, debugMode bool) (l *logger.Lo
 }
 
 func dispatchCommand(ctx context.Context, cmdArgs []string, app *App) error {
+	reload := func() { restartIfDaemonRunning(ctx, app) }
 	switch cmdArgs[0] {
 	case "start":
 		return runStartCommand(ctx, cmdArgs[1:], app)
@@ -143,27 +147,41 @@ func dispatchCommand(ctx context.Context, cmdArgs []string, app *App) error {
 	case "uninstall":
 		return runUninstall(ctx, cmdArgs[1:], app)
 	case "logs":
-		return renderServiceLogs(cmdArgs[1:])
+		return cli.RenderServiceLogs(cmdArgs[1:])
 	case "status":
 		return runStatus(ctx, cmdArgs[1:], app)
 	case "doctor":
-		return runDoctor(ctx, cmdArgs[1:], app)
+		cfg, _ := app.config()
+		return cli.RunDoctor(ctx, cfg, cli.ResolvePIDFile(), cmdArgs[1:], os.Stdout)
 	case "probe":
 		return runProbe(ctx, cmdArgs[1:], app)
 	case "collect":
-		return runCollect(ctx, cmdArgs[1:], app)
+		return cli.RunCollect(ctx, app.log, cmdArgs[1:]...)
+	case "update":
+		return cli.RunUpdate(ctx, cmdArgs[1:], app.log, &cli.UpdateOptions{
+			CurrentVersion: version,
+			RestartService: func(rCtx context.Context) error {
+				return app.procdService().Restart(rCtx)
+			},
+		})
 	case "vpn":
-		return runVPN(cmdArgs[1:], app)
+		cfg, mgr := app.config()
+		return cli.RunVPNUserspace(cmdArgs[1:], cfg, mgr, app.vpnStoreInstance(), app.log, reload)
 	case "ulm":
-		return runULM(ctx, cmdArgs[1:], app)
+		cfg, mgr := app.config()
+		return cli.RunULM(ctx, cmdArgs[1:], cfg, mgr, app.astGuard(), app.log, cli.ULMOptions{OnReload: reload})
 	case "dns":
-		return runDNS(cmdArgs[1:], app)
+		cfg, mgr := app.config()
+		return cli.RunDNS(cmdArgs[1:], cfg, mgr, reload)
 	case "route":
-		return runRoute(cmdArgs[1:], app)
+		cfg, mgr := app.config()
+		return cli.RunRoute(cmdArgs[1:], cfg, mgr, nil, reload)
 	case "devices":
-		return runDevices(ctx, cmdArgs[1:], app)
+		cfg, mgr := app.config()
+		return cli.RunDevices(ctx, cmdArgs[1:], cfg, mgr, app.hostDiscovery(), app.netstack(), cli.ResolvePIDFile(), app.log)
 	case "webui":
-		return runWebUI(cmdArgs[1:], app)
+		cfg, mgr := app.config()
+		return cli.RunWebUI(cmdArgs[1:], cfg, mgr, reload)
 	case "help":
 		printUsage()
 		return nil
@@ -191,13 +209,14 @@ func printUsage() {
 	fmt.Println("  start [--foreground]        Start procd service or foreground daemon")
 	fmt.Println("  stop | restart | pause | resume  Control /etc/init.d/amnis procd service")
 	fmt.Println("  service <action>            Manage /etc/init.d/amnis init service")
-	fmt.Println("  logs [-q|--queries] [-n N]  Show daemon or DNS query logs")
+	fmt.Println("  logs [-q] [-r] [-n N]       Show daemon, DNS query, or resource logs")
+	fmt.Println("  update [--check] [--version vX.Y.Z] Fail-closed SHA-256 OTA upgrade")
 	fmt.Println("  uninstall [--full] [--yes]  Remove Amnis from OpenWrt")
 	fmt.Println("\nVPN, Lists, Devices & WebUI:")
 	fmt.Println("  vpn <list|add|set|del|relay|failover> Manage AWG 3.1+ & Cascade Relay")
-	fmt.Println("  ulm <catalog|list|add-list|remove-list|update> Manage unlock lists")
+	fmt.Println("  ulm <catalog|list|add-list|add-domain|sync|update> Manage unlock lists")
 	fmt.Println("  devices <list|set|reset> [--json]     Per-device MAC policies (nft ether)")
-	fmt.Println("  dns <list|add|del|zone> [--json]      Manage DoH upstreams & Split-DNS zones")
+	fmt.Println("  dns <list|add|del|doh|doh-builtin|quic|zone> Manage DoH & Split-DNS")
 	fmt.Println("  route <list|add|del> [--json]         Manage site-to-site RFC1918 subnets")
 	fmt.Println("  webui <status|enable|disable|passwd>  Manage opt-in LAN WebUI")
 	fmt.Println("\nDiagnostics:")

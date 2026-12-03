@@ -70,9 +70,14 @@ tasks:
       - which lefthook && which golangci-lint && which gofumpt
 
   build:
-    desc: Build the binary locally (WSL)
+    desc: Build the Keenetic binary locally (WSL)
     cmds:
       - go build -o bin/{{.BINARY_NAME}} ./cmd/amnis
+
+  build:wrt:
+    desc: Build the OpenWrt (fw4/nftables) binary locally (WSL)
+    cmds:
+      - go build -o bin/amnis-wrt ./cmd/amnis-wrt
 
   web:check:
     desc: Type-check Svelte 5 WebUI (svelte-check + TypeScript strict)

@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/AmnisProject/amnis/internal/cli"
 	"github.com/AmnisProject/amnis/internal/core/config"
 	"github.com/AmnisProject/amnis/internal/core/dns"
 	"github.com/AmnisProject/amnis/internal/core/platform"
@@ -86,16 +87,16 @@ func TestCLIDNSRouteAndULMCommands(t *testing.T) {
 	app := newApp(logger.NewDiscard())
 	ctx := context.Background()
 
-	if err := runDNS([]string{"add", "TestDoH", "https://dns.example.com/dns-query"}, app); err != nil {
+	if err := dispatchCommand(ctx, []string{"dns", "add", "https://dns.example.com/dns-query", "--name", "TestDoH"}, app); err != nil {
 		t.Fatalf("dns add: %v", err)
 	}
-	if err := runDNS([]string{"zone", "add", "corp.local", "10.50.0.53:53"}, app); err != nil {
+	if err := dispatchCommand(ctx, []string{"dns", "zone", "add", "corp.local", "10.50.0.53:53"}, app); err != nil {
 		t.Fatalf("dns zone add: %v", err)
 	}
-	if err := runRoute([]string{"add", "10.50.0.0/16", "--route", "2", "--comment", "Office"}, app); err != nil {
+	if err := dispatchCommand(ctx, []string{"route", "add", "10.50.0.0/16", "--route", "2", "--comment", "Office"}, app); err != nil {
 		t.Fatalf("route add: %v", err)
 	}
-	if err := runULM(ctx, []string{"add-list", "amnis-ai-dev"}, app); err != nil {
+	if err := dispatchCommand(ctx, []string{"ulm", "add-list", "amnis-ai-dev"}, app); err != nil {
 		t.Fatalf("ulm add-list: %v", err)
 	}
 
@@ -107,13 +108,13 @@ func TestCLIDNSRouteAndULMCommands(t *testing.T) {
 		t.Fatalf("unexpected s2s routes: %+v", cfg.Network.SiteToSiteSubnets)
 	}
 
-	if err := runDNS([]string{"zone", "del", "corp.local"}, app); err != nil {
+	if err := dispatchCommand(ctx, []string{"dns", "zone", "del", "corp.local"}, app); err != nil {
 		t.Fatalf("dns zone del: %v", err)
 	}
-	if err := runRoute([]string{"del", "10.50.0.0/16"}, app); err != nil {
+	if err := dispatchCommand(ctx, []string{"route", "del", "10.50.0.0/16"}, app); err != nil {
 		t.Fatalf("route del: %v", err)
 	}
-	if err := runULM(ctx, []string{"remove-list", "amnis-ai-dev"}, app); err != nil {
+	if err := dispatchCommand(ctx, []string{"ulm", "remove-list", "amnis-ai-dev"}, app); err != nil {
 		t.Fatalf("ulm remove-list: %v", err)
 	}
 }
@@ -126,10 +127,10 @@ func TestConfigureOpenWrtDNSBridge_AutoBuiltInDoH(t *testing.T) {
 	cfg.DNS.LocalUpstream = ""
 
 	l := logger.NewDiscard()
-	coord := newULMCoordinator(cfg, nil, l)
+	coord := cli.NewULMCoordinator(cfg, nil, l)
 	_ = coord.Boot(context.Background(), func() ulm.Engine { return ulm.NewRadixEngine(l.Logger) })
 	bridge := dns.NewAmnisDNSBridge(coord, nil, l)
-	configureOpenWrtDNSBridge(bridge, cfg, 9753)
+	cli.ConfigureDNSBridge(bridge, cfg, 9753, true)
 
 	if bridge.ListenAddr() != "127.0.0.1:9753" {
 		t.Fatalf("ListenAddr = %q, want 127.0.0.1:9753", bridge.ListenAddr())

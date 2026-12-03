@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/AmnisProject/amnis/internal/cli"
 	"github.com/AmnisProject/amnis/internal/core/devices"
 	"github.com/AmnisProject/amnis/internal/core/dns"
 	"github.com/AmnisProject/amnis/internal/core/telemetry"
@@ -19,37 +20,11 @@ import (
 )
 
 func attachDeviceAccountant(ctx context.Context, devTracker *devices.Tracker, netMgr netstack.Manager, vpnIface string) {
-	ct := devices.NewConntrackAccountant("")
-	if ct.Available() {
-		devTracker.SetAccountant(ct)
-		go ct.RunLoop(ctx, 5*time.Second)
-		return
-	}
-	devTracker.SetAccountant(netstackDeviceAccountant{netMgr: netMgr, vpnIface: vpnIface})
+	cli.AttachDeviceAccountant(ctx, devTracker, netMgr, vpnIface)
 }
 
 func newDNSTelemetryProvider(dnsBridge *dns.AmnisDNSBridge) *telemetry.DNSProvider {
-	return telemetry.NewDNSProvider(dnsBridge.Stats).WithExtendedStats(func() telemetry.DNSSnapshot {
-		ext := dnsBridge.ExtendedStats()
-		ups := make([]telemetry.DNSUpstreamStat, len(ext.Upstreams))
-		for i, u := range ext.Upstreams {
-			ups[i] = telemetry.DNSUpstreamStat{
-				Target:       u.Target,
-				Role:         u.Role,
-				Queries:      u.Queries,
-				AvgLatencyMs: u.AvgLatencyMs,
-			}
-		}
-		return telemetry.DNSSnapshot{
-			QueriesTotal:   ext.Queries,
-			HitsTotal:      ext.Hits,
-			BypassTotal:    ext.Bypass,
-			DirectDevTotal: ext.DirectDev,
-			BlockedAAAA:    ext.BlockedAAAA,
-			AvgLatencyMs:   ext.AvgLatencyMs,
-			Upstreams:      ups,
-		}
-	})
+	return cli.NewDNSTelemetryProvider(dnsBridge)
 }
 
 func shouldRunStartForeground(startArgs []string) bool {

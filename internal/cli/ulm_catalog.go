@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"context"
@@ -12,7 +12,7 @@ import (
 	"github.com/AmnisProject/amnis/internal/core/ulm"
 	"github.com/AmnisProject/amnis/internal/core/ulm/catalog"
 	"github.com/AmnisProject/amnis/internal/platform/logger"
-	"github.com/AmnisProject/amnis/internal/platform/tui"
+	"github.com/AmnisProject/amnis/internal/platform/termui"
 )
 
 func renderULMCatalogJSON(cfg *config.AmnisConfig) error {
@@ -32,7 +32,7 @@ func renderULMCatalogJSON(cfg *config.AmnisConfig) error {
 		e := entries[i]
 		out = append(out, item{Entry: e, Enabled: active[e.ID]})
 	}
-	return writeJSON(os.Stdout, out)
+	return WriteJSON(os.Stdout, out)
 }
 
 func renderULMCatalog(cfg *config.AmnisConfig) error {
@@ -44,30 +44,30 @@ func renderULMCatalog(cfg *config.AmnisConfig) error {
 	}
 
 	entries := catalog.MustLoad().All()
-	_, _ = fmt.Fprintf(os.Stdout, "\n  %s %s %s %s\n",
-		tui.Gray(tui.PadRight("ID", 20)),
-		tui.Gray(tui.PadRight("CATEGORY", 10)),
-		tui.Gray(tui.PadRight("ROUTE", 7)),
-		tui.Gray("DESCRIPTION"))
-	_, _ = fmt.Fprintln(os.Stdout, "  "+tui.Gray(strings.Repeat("─", 74)))
+	termui.Writef(os.Stdout, "\n  %s %s %s %s\n",
+		termui.Gray(termui.PadRight("ID", 20)),
+		termui.Gray(termui.PadRight("CATEGORY", 10)),
+		termui.Gray(termui.PadRight("ROUTE", 7)),
+		termui.Gray("DESCRIPTION"))
+	termui.Writeln(os.Stdout, "  "+termui.Gray(strings.Repeat("─", 74)))
 	for i := range entries {
 		e := &entries[i]
-		mark := tui.Gray("○")
+		mark := termui.Gray("○")
 		if active[e.ID] {
-			mark = tui.Green("●")
+			mark = termui.Green("●")
 		}
-		routeLabel := tui.Cyan(tui.PadRight(fmt.Sprintf("r%d", e.RouteID), 7))
+		routeLabel := termui.Cyan(termui.PadRight(fmt.Sprintf("r%d", e.RouteID), 7))
 		if e.RouteID == 0 {
-			routeLabel = tui.Amber(tui.PadRight("bypass", 7))
+			routeLabel = termui.Amber(termui.PadRight("bypass", 7))
 		}
-		_, _ = fmt.Fprintf(os.Stdout, "%s %s %s %s %s\n",
+		termui.Writef(os.Stdout, "%s %s %s %s %s\n",
 			mark,
-			tui.Bold(tui.PadRight(e.ID, 20)),
-			tui.Gray(tui.PadRight(e.Category, 10)),
+			termui.Bold(termui.PadRight(e.ID, 20)),
+			termui.Gray(termui.PadRight(e.Category, 10)),
 			routeLabel,
-			tui.Truncate(e.Description, 34))
+			termui.Truncate(e.Description, 34))
 	}
-	_, _ = fmt.Fprintf(os.Stdout, "\n  %s\n\n", tui.Gray("● = enabled · enable with: amnis ulm add-list <id>"))
+	termui.Writef(os.Stdout, "\n  %s\n\n", termui.Gray("● = enabled · enable with: amnis ulm add-list <id>"))
 	return nil
 }
 
@@ -103,7 +103,7 @@ func resolveULMAddListArgs(args []string) (id, name, source string, routeID uint
 	return id, id, ulm.NormalizeListURL(strings.TrimSpace(pos[1])), rid, nil
 }
 
-func runULMUpdate(ctx context.Context, args []string, cfg *config.AmnisConfig, ulmGuard ulm.StreamFetcher, l *logger.Logger) error {
+func runULMUpdate(ctx context.Context, args []string, cfg *config.AmnisConfig, ulmGuard ulm.StreamFetcher, l *logger.Logger, onReload func()) error {
 	fs := flag.NewFlagSet("ulm update", flag.ContinueOnError)
 	var feedURL string
 	fs.StringVar(&feedURL, "feed-url", "", "Custom OTA list feed manifest URL")
@@ -131,31 +131,36 @@ func runULMUpdate(ctx context.Context, args []string, cfg *config.AmnisConfig, u
 	if err := syncULMProviders(ctx, cfg, ulmGuard, l); err != nil {
 		return err
 	}
-	restartIfDaemonRunning()
-	return renderULMOutput("  " + tui.BadgeOK(fmt.Sprintf("OTA catalog feed checked: %d built-in list(s) updated.", updated)))
+	callReload(onReload)
+	return renderULMOutput("  " + termui.BadgeOK(fmt.Sprintf("OTA catalog feed checked: %d built-in list(s) updated.", updated)))
 }
 
-func renderULMList(cfg *config.AmnisConfig) error {
-	_, _ = fmt.Fprintf(os.Stdout, "\n  %s %s %s\n",
-		tui.Gray(tui.PadRight("ID", 18)),
-		tui.Gray(tui.PadRight("NAME", 24)),
-		tui.Gray("SOURCE"))
-	_, _ = fmt.Fprintln(os.Stdout, "  "+tui.Gray(strings.Repeat("─", 74)))
+// RenderULMList prints configured ULM providers and custom entries to stdout.
+func RenderULMList(cfg *config.AmnisConfig, customPath string) error {
+	return renderULMList(cfg, customPath)
+}
+
+func renderULMList(cfg *config.AmnisConfig, customPath string) error {
+	termui.Writef(os.Stdout, "\n  %s %s %s\n",
+		termui.Gray(termui.PadRight("ID", 18)),
+		termui.Gray(termui.PadRight("NAME", 24)),
+		termui.Gray("SOURCE"))
+	termui.Writeln(os.Stdout, "  "+termui.Gray(strings.Repeat("─", 74)))
 	for _, p := range cfg.ULM.Providers {
-		_, _ = fmt.Fprintf(os.Stdout, "  %s %s %s\n",
-			tui.Bold(tui.PadRight(p.ID, 18)),
-			tui.PadRight(p.Name, 24),
-			tui.Gray(tui.Truncate(p.URL, 30)))
+		termui.Writef(os.Stdout, "  %s %s %s\n",
+			termui.Bold(termui.PadRight(p.ID, 18)),
+			termui.PadRight(p.Name, 24),
+			termui.Gray(termui.Truncate(p.URL, 30)))
 	}
-	if data, err := os.ReadFile(customDomainsPath); err == nil && strings.TrimSpace(string(data)) != "" {
-		_, _ = fmt.Fprintf(os.Stdout, "\n  %s\n%s\n", tui.Gray("Custom entries ("+customDomainsPath+"):"), string(data))
+	if data, err := os.ReadFile(customPath); err == nil && strings.TrimSpace(string(data)) != "" {
+		termui.Writef(os.Stdout, "\n  %s\n%s\n", termui.Gray("Custom entries ("+customPath+"):"), string(data))
 	}
-	_, _ = fmt.Fprintln(os.Stdout)
+	termui.Writeln(os.Stdout)
 	return nil
 }
 
 func renderULMOutput(msg string) error {
-	_, _ = fmt.Fprintln(os.Stdout, msg)
+	termui.Writeln(os.Stdout, msg)
 	return nil
 }
 
@@ -163,7 +168,7 @@ func syncULMProviders(ctx context.Context, cfg *config.AmnisConfig, ulmGuard ulm
 	if cfg == nil || ulmGuard == nil {
 		return nil
 	}
-	ensureBuiltInAIList(ctx, cfg, l)
-	coord := newULMCoordinator(cfg, ulmGuard, l)
+	SyncBuiltInLists(ctx, cfg, l)
+	coord := NewULMCoordinator(cfg, ulmGuard, l)
 	return coord.RefreshAll(ctx, func() ulm.Engine { return ulm.NewRadixEngine(l.Logger) })
 }
