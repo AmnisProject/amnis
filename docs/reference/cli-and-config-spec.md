@@ -1,10 +1,12 @@
 ---
-description: "Authoritative reference for all amnis CLI subcommands, amnis.json schema, amnis.env, S96amnis init script, and NDM netfilter hook."
+description: "Authoritative multi-platform reference for all amnis CLI subcommands, amnis.json schema, Keenetic Entware vs OpenWrt fw4 paths, and system hooks."
 ---
 
 # CLI & Configuration Reference
 
 ## 1. Command-Line Interface (`amnis`)
+
+Both **Keenetic (`cmd/amnis`)** and **OpenWrt (`cmd/amnis-wrt`)** expose the same vendor-neutral CLI engine (`internal/cli/`):
 
 ```text
 amnis [global options] <command> [options]
@@ -14,8 +16,8 @@ amnis [global options] <command> [options]
 
 | Flag | Alias | Description |
 | :--- | :--- | :--- |
-| `--sysctx-debug <file>` | `-sd` | Dump discovered Keenetic system context to a JSON file. |
-| `--log-file <file>` | `-l` | Write logfmt operational logs to a rotating file (`2 MB` cap) and DNS queries to `/opt/var/log/amnis-queries.log`. |
+| `--sysctx-debug <file>` | `-sd` | Dump discovered Keenetic system context to a JSON file *(Keenetic only)*. |
+| `--log-file <file>` | `-l` | Write logfmt operational logs to a rotating file (`2 MB` cap) and DNS queries to `<LogDir>/amnis-queries.log`. |
 | `--debug` | `-d` | Enable `DEBUG` log verbosity. |
 | `--version` | `-v` | Print binary version, git commit, build date, and `GOOS/GOARCH`. |
 
@@ -24,40 +26,40 @@ amnis [global options] <command> [options]
 | Command | Description |
 | :--- | :--- |
 | `amnis setup [--preset <file.json>]` | Run the Dual Setup Wizard (`CLI` or `Web-UI` + QR) or apply a headless JSON preset (supports `-` for stdin). |
-| `amnis start` | Run the foreground Amnis daemon (DNS micro-proxy `:9753`, ULM 2.0 L7+L3 engines, AWG 3.1+ tunnel supervisor & watchdog, Netlink IPSet/PBR, per-device MAC rules, and optional LAN WebUI). |
-| `amnis stop` / `amnis restart` | Stop or restart `/opt/etc/init.d/S96amnis` (top-level aliases for `amnis service`). |
-| `amnis pause` / `amnis resume` | Temporarily suspend or restore `AMNIS_DNAT` / `AMNIS_MANGLE` traffic interception without stopping the tunnel. |
-| `amnis status [-w\|--watch] [--json]` | Show operational health report (scope, DNS hardening + ForceDoH warning, AWG 3.1+ tunnel, ULM/IPSet counters, `VmRSS`, VPN RX/TX, recent logs). `-w` refreshes live. |
-| `amnis doctor [--json]` | Run 5-stage live end-to-end self-diagnostics (config, DNS proxy, IPSet, PBR/mangle, VPN handshake). |
-| `amnis update [--check] [--version vX.Y.Z] [--force]` | Fail-closed OTA upgrade of `/opt/sbin/amnis` and bundled `/opt/bin/amneziawg-go` with SHA-256 verification, smoke-check, readiness wait, and `.bak` rollback. |
+| `amnis start` | Run the foreground Amnis daemon (DNS micro-proxy `:9753`, Built-in DoH, ULM 2.0 L7+L3 engines, AWG 3.1+ tunnel supervisor & watchdog, IPSet/`nftables` PBR, per-device MAC rules, and optional LAN WebUI). |
+| `amnis stop` / `amnis restart` | Stop or restart the system service (`/opt/etc/init.d/S96amnis` on Keenetic · `/etc/init.d/amnis` `procd` on OpenWrt). |
+| `amnis pause` / `amnis resume` | Temporarily suspend or restore DNS/mangle traffic interception without stopping the tunnel. |
+| `amnis status [-w\|--watch] [--json]` | Show operational health report (scope, DNS hardening + ForceDoH warning, AWG 3.1+ tunnel, ULM + IPSet/`nft` counters, `VmRSS`, VPN RX/TX, recent logs). `-w` refreshes live. |
+| `amnis doctor [--json]` | Run 5-stage live end-to-end self-diagnostics (daemon PID, AWG link, PBR & `iptables`/`nftables`, DNS `:9753`, tunnel egress trace). |
+| `amnis update [--check] [--version vX.Y.Z] [--force]` | Fail-closed OTA upgrade of `amnis` and bundled `amneziawg-go` with SHA-256 verification (`checksums-<arch>.txt` on Keenetic, `checksums-openwrt.txt` on OpenWrt), smoke-check, readiness wait, and `.bak` rollback. |
 | `amnis vpn [list\|inspect\|add\|set\|apply\|del\|relay\|failover]` | Manage stored AmneziaWG 3.1+ Mode A profiles (`inspect [--json]` shows secret-free AWG 3.1+ params; `set`/`apply` accept `--backend auto\|native\|userspace`; `relay` manages Cascade Relay; `failover status\|set\|on\|off\|clear` configures multi-tunnel & relay auto-failover). |
-| `amnis ulm [catalog\|list\|add-domain\|remove-domain\|add-list\|remove-list\|sync\|update]` | Manage the 13 built-in ULM 2.0 lists, custom/remote providers (`add-list --bypass` for `route_id=0`, automatic GitHub `blob -> raw` normalization), SHA-256 OTA list feed (`update [--feed-url]`), CIDR lists, and `/opt/etc/amnis/custom_domains.list`. |
-| `amnis devices [list\|set\|reset] [--json]` | Discover LAN clients via RCI `show ip hotspot` and assign per-device MAC policies (`split`, `full`, `direct`) with FastNAT-safe `/proc/net/nf_conntrack` VPN RX/TX accounting (`AMNIS_ACCT` fallback). |
-| `amnis webui [status\|enable\|disable\|passwd]` | Manage the optional LAN-only Svelte 5 WebUI (`br0:9780`), print mobile QR onboarding link, or reset the `bcrypt` password. |
+| `amnis ulm [catalog\|list\|add-domain\|remove-domain\|add-list\|remove-list\|sync\|update]` | Manage the 13 built-in ULM 2.0 lists, custom/remote providers (`add-list --bypass` for `route_id=0`, automatic GitHub `blob -> raw` normalization), SHA-256 OTA list feed (`update [--feed-url]`), CIDR lists, and `<ConfigDir>/custom_domains.list`. |
+| `amnis devices [list\|set\|reset] [--json]` | Discover LAN clients (`RCI show ip hotspot` on Keenetic · `ubus` / `/tmp/dhcp.leases` + ARP on OpenWrt) and assign per-device MAC policies (`split`, `full`, `direct`) with FastNAT-safe `/proc/net/nf_conntrack` VPN RX/TX accounting. |
+| `amnis webui [status\|enable\|disable\|passwd]` | Manage the unified optional LAN-only Svelte 5 WebUI (`br0:9780` on Keenetic · `br-lan:9780` on OpenWrt), print mobile QR onboarding link, or reset the `bcrypt` password. |
 | `amnis dns [list\|add\|del\|doh\|doh-builtin\|quic\|zone] [--json]` | Manage trusted DoH upstreams, toggle `ForceDoH` (`doh on\|off`), toggle the built-in RFC 8484 Go DoH client (`doh-builtin on\|off`), manage private Split-DNS zones (`zone list\|add\|del`), or hot-apply VPN-scoped QUIC blocking (`quic on\|off`). |
-| `amnis route [list\|add\|del] [--json]` | Manage explicit Site-to-Site RFC1918 IPv4 CIDR routes (`AMNIS_S2S`, applied ahead of LAN bypass with automatic local LAN anti-lockout validation). |
-| `amnis service <start\|stop\|restart\|status\|pause\|resume\|logs\|uninstall>` | Control the Entware init script, tail logs (`logs [--queries\|--resources] [--level info\|warn\|error]`), or uninstall. |
-| `amnis probe [--trace <domain>] [--json]` | Print router hardware/readiness inventory, or trace live ULM (`Matched List`) → DNS → IPSet → PBR routing for a domain. |
-| `amnis collect [-o <archive.tar.gz>]` | Package redacted (`[REDACTED]`) config, `iptables-save`, `ipset`, routing tables, and rotating logs into a diagnostic tarball. |
-| `amnis uninstall [--full]` | Stop daemon, flush netfilter/PBR/IPSet state, remove hooks, and (`--full`) restore pre-install RCI DNS/IPv6 snapshot and delete config. |
+| `amnis route [list\|add\|del] [--json]` | Manage explicit Site-to-Site RFC1918 IPv4 CIDR routes (`AMNIS_S2S` / `chain s2s`, applied ahead of LAN bypass with automatic local LAN anti-lockout validation). |
+| `amnis service <start\|stop\|restart\|status\|pause\|resume\|logs\|uninstall>` | Control the platform init script (`S96amnis` or `procd`), tail logs (`logs [--queries\|--resources] [--level info\|warn\|error]`), or uninstall. |
+| `amnis probe [--trace <domain>] [--json]` | Print router hardware/readiness inventory, or trace live ULM (`Matched List`) → DNS → IPSet/`nft` → PBR routing for a domain. |
+| `amnis collect [-o <archive.tar.gz>]` | Package redacted (`[REDACTED]`) config, `iptables-save` or `nft list table inet amnis`, set dumps, routing tables, and rotating logs into a diagnostic tarball. |
+| `amnis uninstall [--full]` | Stop daemon, flush netfilter/PBR/set state, remove hooks & init script, and (`--full`) restore pre-install RCI snapshot (Keenetic) / remove `fw4` include (OpenWrt) and delete config. |
 | `amnis version` | Print binary version and build metadata. |
 
 ---
 
-## 2. Configuration File (`/opt/etc/amnis/amnis.json`)
+## 2. Configuration File (`amnis.json`)
 
-Persisted exclusively via `internal/platform/atomicfs` (`WriteAtomic`: temp file -> `fsync` -> `os.Rename` -> dir `fsync` with `.bak` recovery). Maximum accepted size is `1 MB`.
+Stored at **`/opt/etc/amnis/amnis.json`** (Keenetic Entware) or **`/etc/amnis/amnis.json`** (OpenWrt). Persisted exclusively via `internal/platform/atomicfs` (`WriteAtomic`: temp file -> `fsync` -> `os.Rename` -> dir `fsync` with `.bak` recovery). Maximum accepted size is `1 MB`.
 
 ### Canonical Data-Plane Constants (`internal/core/config/types.go`)
 
 | Constant | Value | Purpose |
 | :--- | :--- | :--- |
-| `DefaultFwmark` | `0x64` (`0x64..0x73`, `mask 0xff`) | Multi-profile `CONNMARK` / `fwmark` values for `route_id 1..16`. |
+| `DefaultFwmark` | `0x64` (`0x64..0x73`, `mask 0xff`) | 8-bit `CONNMARK` / `fwmark` values for `route_id 1..16` (preserves upper 24 bits for OpenWrt `mwan3`/`SQM`). |
 | `DefaultTableID` | `100` (`100..115`) | Dedicated Linux routing table IDs (`< 255` for Kernel 4.9). |
-| `DefaultPBRPriority` | `90` (`90..105`) | `ip rule` priorities preempting Keenetic NDM policy rules. |
-| `DefaultIPSetName` | `amnis_unlock` (`amnis_unlock_2..16`) | Kernel `hash:net` IPSets (`maxelem 131072`, Protocol 6, Revision 1). |
+| `DefaultPBRPriority` | `90` (`90..105`) | `ip rule` priorities preempting Keenetic NDM and OpenWrt default routing policies. |
+| `DefaultIPSetName` | `amnis_unlock` (`amnis_unlock_2..16`) | Kernel `ipset hash:net` (Keenetic) or `nft` `ipv4_addr` interval sets inside `table inet amnis` (OpenWrt). |
 | `DefaultListenPort` | `9753` | Loopback UDP + TCP DNS Micro-Proxy listen port (`127.0.0.1:9753`). |
-| `DefaultWebUIPort` | `9780` (OFF by default) | Optional LAN-only Control API & embedded Svelte 5 SPA (`br0:9780`). |
+| `DefaultWebUIPort` | `9780` (OFF by default) | Optional LAN-only Control API & unified embedded Svelte 5 SPA (`br0:9780` / `br-lan:9780`). |
 | `DefaultDNSMode` | `"standalone"` | Built-in Go DNS Micro-Proxy mode. |
 
 ### JSON Schema
@@ -151,30 +153,31 @@ Persisted exclusively via `internal/platform/atomicfs` (`WriteAtomic`: temp file
 
 ---
 
-## 4. Runtime Files & System Hooks
+## 4. Runtime Files, `PlatformPaths` & System Hooks
 
-| Path | Owner | Purpose |
-| :--- | :--- | :--- |
-| `/opt/sbin/amnis` | Installer / OTA | Main Go binary (`linux_mipsle_softfloat` or `linux_arm64`). |
-| `/opt/bin/amneziawg-go` | Installer / OTA | Bundled AmneziaWG 3.1+ userspace daemon (for KeeneticOS < 5.2). |
-| `/opt/etc/amnis/amnis.json` | `config.Manager` | Primary configuration file (atomic write + `.bak`). |
-| `/opt/etc/amnis/amnis.env` | `setup` / `deploy` | Environment file sourced by `100-amnis-dns` (`AMNIS_BRIDGE`, `AMNIS_DNS_PORT`). |
-| `/opt/etc/amnis/ai_domains.list` | `deploy` / `amnis start` | Built-in curated AI & coding agents unlock list (`amnis-ai-dev`, 90 domains). |
-| `/opt/etc/amnis/youtube_domains.list` | `deploy` / `amnis start` | Built-in curated YouTube full ecosystem unlock list (`amnis-youtube`, 41 domains). |
-| `/opt/etc/amnis/telegram_domains.list` | `deploy` / `amnis start` | Built-in curated Telegram full ecosystem unlock list (`amnis-telegram`, 22 domains + 10 DC IPv4 CIDRs). |
-| `/opt/etc/amnis/lists/*.list` | `ulm` / WebUI | Materialized ULM 2.0 catalog lists (e.g. `amnis-ru-bypass.list`, `amnis-dev-tools.list`) and custom user lists (`user-*.list`). |
-| `/opt/etc/amnis/custom_domains.list` | User / `amnis ulm` | Local custom domain and CIDR overrides (`custom-local` + `custom_bypass.list` for `custom-bypass`). |
-| `/opt/etc/amnis/vpn/*.conf` | `vpn.Store` | Stored AmneziaWG 3.1+ Mode A profiles (`0600`). |
-| `/opt/etc/init.d/S96amnis` | `deploy` | Entware init script (`AMNIS_MANAGED_PID=1`, flock lock, targeted `awg0.sock` cleanup). |
-| `/opt/etc/ndm/netfilter.d/100-amnis-dns` | `keenetic.Hook` | NDM netfilter hook re-applying `AMNIS_DNAT` on firewall reloads. |
-| `/opt/var/log/amnis.log` | `logger` | Rotating operational logfmt log (max 2 MB + `.1`). |
-| `/opt/var/log/amnis-queries.log` | `logger` | Rotating DNS snooping logfmt log (`component=dns-query`, max 2 MB + `.1`). |
-| `/var/run/amnis.pid` | `S96amnis` / daemon | Process PID file checked via `kill(pid, 0)` liveness probe. |
+`internal/core/platform/paths.go` encapsulates all platform filesystem differences between **`KeeneticEntwarePaths()`** and **`OpenWrtPaths()`** (guarded by `TestNoHardcodedOptPaths`):
+
+| Artifact | Keenetic (Entware) | OpenWrt (`fw4` / `procd`) | Purpose |
+| :--- | :--- | :--- | :--- |
+| **Main Binary** | `/opt/sbin/amnis` (symlink `/opt/bin/amnis`) | `/usr/sbin/amnis` (symlink `/usr/bin/amnis`) | Static Go binary (`cmd/amnis` or `cmd/amnis-wrt`). |
+| **Userspace AWG 3.1+** | `/opt/bin/amneziawg-go` | `/usr/bin/amneziawg-go` | Bundled `amneziawg-go` 3.1+ Mode A daemon (`awg0`). |
+| **Primary Config** | `/opt/etc/amnis/amnis.json` | `/etc/amnis/amnis.json` | Atomic JSON configuration (+ `.bak` recovery). |
+| **VPN Profiles** | `/opt/etc/amnis/vpn/*.conf` | `/etc/amnis/vpn/*.conf` | Stored AmneziaWG 3.1+ Mode A profiles (`0600`). |
+| **ULM & Custom Lists** | `/opt/etc/amnis/lists/*.list`, `custom_domains.list` | `/etc/amnis/lists/*.list`, `custom_domains.list` | Materialized ULM 2.0 lists, local overrides & bypass lists. |
+| **Shadow Cache** | `/opt/var/amnis/cache` | `/var/cache/amnis` | Atomic shadow cache for remote ULM providers. |
+| **Service Init Script** | `/opt/etc/init.d/S96amnis` | `/etc/init.d/amnis` (`USE_PROCD=1`) | Managed daemon lifecycle (`flock` on Keenetic, `procd` respawn on OpenWrt). |
+| **Firewall / DNS Hook** | `/opt/etc/ndm/netfilter.d/100-amnis-dns` + `/opt/etc/amnis/amnis.env` | `/usr/share/nftables.d/chain-pre/forward/100-amnis-vpn.nft` + `table inet amnis` | NDM DNS DNAT hook (Keenetic) / `fw4` flow-offloading coexistence hook + atomic `nft` table (OpenWrt). |
+| **Operational Logs** | `/opt/var/log/amnis.log` | `/var/log/amnis.log` | Rotating logfmt operational log (max 2 MB + `.1`). |
+| **DNS Query Logs** | `/opt/var/log/amnis-queries.log` | `/var/log/amnis-queries.log` | Rotating DNS snooping logfmt log (`component=dns-query`, max 2 MB + `.1`). |
+| **PID File** | `/var/run/amnis.pid` | `/var/run/amnis.pid` | Process PID file in RAM tmpfs checked via `kill(pid, 0)`. |
+| **Default Bridge** | `br0` (or Split Wi-Fi `br2`) | `br-lan` | Default LAN bridge for DNS interception & WebUI bind. |
+| **OTA Checksums** | `checksums-<arch>.txt` (`amnis_<ver>_<arch>.tar.gz`) | `checksums-openwrt.txt` (`amnis-wrt_<ver>_<arch>.tar.gz`) | Fail-closed SHA-256 verification manifest for `amnis update`. |
 
 ---
 
 ## See Also
 
 - [Amnis Architecture](../explanation/amnis-architecture.md)
-- [Installation and Setup Guide](../how-to/installation-and-setup.md)
+- [Keenetic Installation & Setup Guide](../how-to/installation-and-setup.md)
+- [OpenWrt Installation & Setup Guide](../how-to/openwrt-setup.md)
 - [Ironclad DNS Core Specification](ironclad-dns-core-spec.md)

@@ -5,10 +5,12 @@ const enSidebar = [
     text: 'How-To Guides',
     collapsed: false,
     items: [
-      { text: 'Entware Setup (USB & Flash)', link: '/how-to/entware-setup' },
-      { text: 'Installation & Setup', link: '/how-to/installation-and-setup' },
+      { text: 'Keenetic: Entware Setup (USB & Flash)', link: '/how-to/entware-setup' },
+      { text: 'Keenetic: Installation & Setup', link: '/how-to/installation-and-setup' },
+      { text: 'OpenWrt: Installation & Setup (fw4)', link: '/how-to/openwrt-setup' },
       { text: 'Development & CI/CD', link: '/how-to/amnis-development-pipeline' },
-      { text: 'Hardware Validation', link: '/how-to/hardware-validation-pipeline' },
+      { text: 'Hardware Validation (Keenetic)', link: '/how-to/hardware-validation-pipeline' },
+      { text: 'OpenWrt PVE Validation Lab', link: '/how-to/openwrt-pve-validation-lab' },
     ],
   },
   {
@@ -18,6 +20,7 @@ const enSidebar = [
       { text: 'Amnis Architecture', link: '/explanation/amnis-architecture' },
       { text: 'Ironclad PBR Orchestration', link: '/explanation/ironclad-pbr-orchestration' },
       { text: 'ULM Manifesto', link: '/explanation/ulm-manifesto' },
+      { text: 'ADR-0001: OpenWrt Monorepo Target', link: '/adr/0001-openwrt-monorepo-target' },
     ],
   },
   {
@@ -59,10 +62,12 @@ const ruSidebar = [
     text: 'Руководства (How-To)',
     collapsed: false,
     items: [
-      { text: 'Установка Entware (USB / Встроенная)', link: '/ru/how-to/entware-setup' },
-      { text: 'Установка и настройка Amnis', link: '/ru/how-to/installation-and-setup' },
+      { text: 'Keenetic: Установка Entware', link: '/ru/how-to/entware-setup' },
+      { text: 'Keenetic: Установка и настройка', link: '/ru/how-to/installation-and-setup' },
+      { text: 'OpenWrt: Установка и настройка (fw4)', link: '/ru/how-to/openwrt-setup' },
       { text: 'CI/CD и разработка (EN)', link: '/how-to/amnis-development-pipeline' },
-      { text: 'Валидация на железе (EN)', link: '/how-to/hardware-validation-pipeline' },
+      { text: 'Валидация на Keenetic (EN)', link: '/how-to/hardware-validation-pipeline' },
+      { text: 'Стенд OpenWrt на PVE (EN)', link: '/how-to/openwrt-pve-validation-lab' },
     ],
   },
   {
@@ -72,6 +77,7 @@ const ruSidebar = [
       { text: 'Архитектура Amnis', link: '/ru/explanation/amnis-architecture' },
       { text: 'Оркестрация PBR (EN)', link: '/explanation/ironclad-pbr-orchestration' },
       { text: 'Манифест ULM (EN)', link: '/explanation/ulm-manifesto' },
+      { text: 'ADR-0001: Цель OpenWrt (EN)', link: '/adr/0001-openwrt-monorepo-target' },
     ],
   },
   {
@@ -117,8 +123,8 @@ export default withMermaid({
     ['meta', { name: 'theme-color', content: '#0e0f12', media: '(prefers-color-scheme: dark)' }],
     ['meta', { name: 'theme-color', content: '#f6f5f2', media: '(prefers-color-scheme: light)' }],
     ['meta', { property: 'og:type', content: 'website' }],
-    ['meta', { property: 'og:title', content: 'Amnis — Policy-Based AmneziaWG 3.1+ Engine for Keenetic' }],
-    ['meta', { property: 'og:description', content: 'Single-binary Go daemon (~18 MB VmRSS) with DNS micro-proxy, Netlink IPSets, per-device MAC policies, and an opt-in 72 KB Svelte 5 WebUI.' }],
+    ['meta', { property: 'og:title', content: 'Amnis — Policy-Based AmneziaWG 3.1+ Engine for Keenetic & OpenWrt' }],
+    ['meta', { property: 'og:description', content: 'Single-binary Go daemon (~15–19 MB VmRSS) with DNS micro-proxy, IPSet/nftables PBR, per-device MAC policies, and an opt-in 75.8 KB Svelte 5 WebUI for Keenetic & OpenWrt.' }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
   ],
 
@@ -126,11 +132,11 @@ export default withMermaid({
     root: {
       label: 'English',
       lang: 'en-US',
-      description: 'Policy-Based VPN Routing, DNS Micro-Proxy & AmneziaWG 3.1+ Engine for Keenetic Routers',
+      description: 'Policy-Based VPN Routing, DNS Micro-Proxy & AmneziaWG 3.1+ Engine for Keenetic & OpenWrt Routers',
       themeConfig: {
         nav: [
-          { text: 'Entware', link: '/how-to/entware-setup' },
-          { text: 'Quick Start', link: '/how-to/installation-and-setup' },
+          { text: 'Keenetic', link: '/how-to/installation-and-setup' },
+          { text: 'OpenWrt', link: '/how-to/openwrt-setup' },
           { text: 'Architecture', link: '/explanation/amnis-architecture' },
           { text: 'CLI & Config', link: '/reference/cli-and-config-spec' },
           { text: 'Roadmap', link: '/roadmap' },
@@ -138,7 +144,7 @@ export default withMermaid({
         sidebar: enSidebar,
         footer: {
           message: 'Released under the MIT License.',
-          copyright: 'Amnis Project — Keenetic AmneziaWG 3.1+ Orchestrator',
+          copyright: 'Amnis Project — AmneziaWG 3.1+ Orchestrator for Keenetic & OpenWrt',
         },
       },
     },
@@ -146,11 +152,11 @@ export default withMermaid({
       label: 'Русский',
       lang: 'ru-RU',
       link: '/ru/',
-      description: 'Выборочная маршрутизация AmneziaWG 3.1+, DNS микро-прокси и политики устройств для роутеров Keenetic',
+      description: 'Выборочная маршрутизация AmneziaWG 3.1+, DNS микро-прокси и политики устройств для роутеров Keenetic и OpenWrt',
       themeConfig: {
         nav: [
-          { text: 'Entware', link: '/ru/how-to/entware-setup' },
-          { text: 'Установка', link: '/ru/how-to/installation-and-setup' },
+          { text: 'Keenetic', link: '/ru/how-to/installation-and-setup' },
+          { text: 'OpenWrt', link: '/ru/how-to/openwrt-setup' },
           { text: 'Архитектура', link: '/ru/explanation/amnis-architecture' },
           { text: 'CLI и конфиг', link: '/ru/reference/cli-and-config-spec' },
           { text: 'Дорожная карта', link: '/ru/roadmap' },
@@ -164,7 +170,7 @@ export default withMermaid({
         langMenuLabel: 'Сменить язык',
         footer: {
           message: 'Распространяется под лицензией MIT.',
-          copyright: 'Amnis Project — оркестратор AmneziaWG 3.1+ для Keenetic',
+          copyright: 'Amnis Project — оркестратор AmneziaWG 3.1+ для Keenetic и OpenWrt',
         },
       },
     },

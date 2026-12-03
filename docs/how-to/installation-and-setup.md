@@ -1,6 +1,6 @@
-# Installation & Setup Guide
+# Keenetic Installation & Setup Guide (Entware)
 
-This guide covers installing, configuring, upgrading, and cleanly removing **Amnis** on a Keenetic router with Entware (`/opt`).
+This guide covers installing, configuring, upgrading, and cleanly removing **Amnis (`cmd/amnis`)** on a **Keenetic** router with Entware (`/opt`). Looking for **OpenWrt (`23.05` / `24.10` / `25.12+` · `fw4`/`nftables`)** instead? See the dedicated [OpenWrt Installation & Setup Guide](openwrt-setup.md).
 
 ---
 
@@ -48,7 +48,7 @@ amnis setup
 
 `amnis setup` starts with a **Dual Wizard** choice:
 - **`[1]` Native ANSI CLI** — Zero-dependency 4-step terminal wizard (keeps WebUI disabled: `0` open ports, `0` extra RAM).
-- **`[2]` LAN WebUI (`br0:9780`)** — Starts the embedded Svelte 5 SPA (`72 KB` gzip, EN + RU, Dark/Light/Auto, mobile-first) with a one-time setup token (with automatic port fallback if `:9780` is busy) and renders a **compact ANSI QR code** in the terminal so you can finish onboarding from your phone.
+- **`[2]` LAN WebUI (`br0:9780`)** — Starts the embedded Svelte 5 SPA (`75.8 KB` gzip, EN + RU, Dark/Light/Auto, mobile-first) with a one-time setup token (with automatic port fallback if `:9780` is busy) and renders a **compact ANSI QR code** in the terminal so you can finish onboarding from your phone.
 
 Both paths execute the same unified setup engine (`internal/core/setup/`):
 
@@ -109,7 +109,7 @@ amnis webui enable             # Optional: start LAN-only Svelte 5 WebUI (br0:97
 ### In-Place OTA Upgrade
 ```sh
 amnis update                  # Fetches latest release, verifies SHA-256, swaps atomically, restarts
-amnis update --version v1.0.0
+amnis update --version v1.2.0
 ```
 
 ### Clean Uninstall
@@ -119,5 +119,6 @@ amnis uninstall --full  # Same + removes /opt/etc/amnis, /opt/var/amnis, and all
 ```
 
 ## See Also
+- [OpenWrt Installation & Setup Guide (`fw4` / `nftables`)](openwrt-setup.md)
 - [CLI & Configuration Reference](../reference/cli-and-config-spec.md)
 - [Hardware Validation Pipeline](hardware-validation-pipeline.md)
