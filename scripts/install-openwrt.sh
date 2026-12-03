@@ -78,13 +78,13 @@ esac
 
 echo "=== Amnis OpenWrt Installer (${AMNIS_VERSION} · ${TARGET_ARCH}) ==="
 
-echo "[1/4] Installing runtime prerequisites (kmod-tun, ca-bundle)..."
+echo "[1/4] Installing runtime prerequisites (kmod-tun, ca-bundle, curl)..."
 if command -v apk >/dev/null 2>&1; then
     apk update >/dev/null 2>&1 || true
-    apk add --no-cache kmod-tun ca-bundle >/dev/null 2>&1 || true
+    apk add --no-cache kmod-tun ca-bundle curl >/dev/null 2>&1 || true
 elif command -v opkg >/dev/null 2>&1; then
     opkg update >/dev/null 2>&1 || true
-    for pkg in kmod-tun ca-bundle nftables-json; do
+    for pkg in kmod-tun ca-bundle curl nftables-json; do
         opkg list-installed 2>/dev/null | grep -q "^${pkg} " || opkg install "${pkg}" >/dev/null 2>&1 || true
     done
 fi
