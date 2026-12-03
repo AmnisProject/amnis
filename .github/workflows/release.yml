@@ -91,7 +91,9 @@ jobs:
       - name: Run GoReleaser (amd64)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: goreleaser release --clean -f .goreleaser.amd64.yaml
+        run: |
+          git config --global --add safe.directory "${GITHUB_WORKSPACE}"
+          goreleaser release --clean -f .goreleaser.amd64.yaml
       - uses: actions/attest-build-provenance@v2
         with:
           subject-path: |
@@ -121,6 +123,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          git config --global --add safe.directory "${GITHUB_WORKSPACE}"
           chmod +x amneziawg-go
           goreleaser release --clean -f .goreleaser.arm64.yaml
           VER="${GITHUB_REF_NAME#v}"
@@ -169,6 +172,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          git config --global --add safe.directory "${GITHUB_WORKSPACE}"
           chmod +x amneziawg-go
           goreleaser release --clean -f .goreleaser.mipsle.yaml
           VER="${GITHUB_REF_NAME#v}"
