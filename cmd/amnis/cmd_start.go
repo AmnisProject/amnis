@@ -116,12 +116,7 @@ func runStart(
 	devTracker := newDeviceTracker(client, netMgr, l)
 	dnsBridge := dns.NewAmnisDNSBridge(ulmCoord, netMgr.IPSet(), l)
 	dnsBridge.SetDeviceResolver(devTracker)
-	dnsBridge.SetListenPort(listenPort)
-	dnsBridge.SetDisableIPv6(cfg.Network.DisableIPv6)
-	dnsBridge.SetAllowPlaintextFallback(cfg.DNS.AllowPlaintextFallback)
-	if cfg.DNS.LocalUpstream != "" {
-		dnsBridge.SetUpstreamAddr(cfg.DNS.LocalUpstream)
-	}
+	configureDNSBridge(dnsBridge, cfg, listenPort)
 	orchestrator.Register(dnsBridge)
 	hub.Register(newDNSTelemetryProvider(dnsBridge))
 	attachControlAPI(cfg, cfgMgr, hub, ulmCoord, devTracker, dnsBridge, client, netMgr, guard, orchestrator, l)
