@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
+	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/core/setup"
 	"github.com/AmnisProject/amnis/internal/core/ulm/catalog"
 	"github.com/AmnisProject/amnis/internal/platform/deploy"
@@ -21,7 +22,7 @@ import (
 var (
 	installNDMHook   = keenetic.InstallNDMHook
 	deployInitScript = deploy.InitScript
-	presetEnvPath    = defaultEnvFile
+	presetEnvPath    = platform.DefaultPaths().EnvFile
 )
 
 type setupDeps struct {

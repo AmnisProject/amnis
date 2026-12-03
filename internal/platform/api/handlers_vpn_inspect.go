@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
+	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/platform/keenetic"
 	"github.com/AmnisProject/amnis/internal/platform/rci"
 	"github.com/AmnisProject/amnis/pkg/parsers"
@@ -44,7 +45,7 @@ type vpnProfileDetails struct {
 
 func (s *Server) detectVPNCapabilities(ctx context.Context) vpnCapabilities {
 	caps := vpnCapabilities{}
-	if _, err := os.Stat("/opt/bin/amneziawg-go"); err == nil {
+	if _, err := os.Stat(platform.DefaultPaths().AWGBin); err == nil {
 		caps.UserspaceAvailable = true
 	}
 	if s.deps.RCI != nil {

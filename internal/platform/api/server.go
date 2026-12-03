@@ -15,6 +15,7 @@ import (
 	"github.com/AmnisProject/amnis/internal/core/config"
 	"github.com/AmnisProject/amnis/internal/core/devices"
 	"github.com/AmnisProject/amnis/internal/core/dns"
+	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/core/setup"
 	"github.com/AmnisProject/amnis/internal/core/supervisor"
 	"github.com/AmnisProject/amnis/internal/core/telemetry"
@@ -26,11 +27,7 @@ import (
 	"github.com/AmnisProject/amnis/internal/platform/updater"
 )
 
-const (
-	defaultCustomDomainsPath = "/opt/etc/amnis/custom_domains.list"
-	defaultCustomBypassPath  = "/opt/etc/amnis/custom_bypass.list"
-	defaultPIDFile           = "/var/run/amnis.pid"
-)
+const defaultPIDFile = "/var/run/amnis.pid"
 
 // Deps supplies all runtime services exposed by the Control API.
 type Deps struct {
@@ -80,11 +77,12 @@ func NewServer(deps *Deps) *Server {
 	if cfg.Log == nil {
 		cfg.Log = logger.NewDiscard()
 	}
+	paths := platform.DefaultPaths()
 	if cfg.CustomListPath == "" {
-		cfg.CustomListPath = defaultCustomDomainsPath
+		cfg.CustomListPath = paths.CustomDomainsFile
 	}
 	if cfg.CustomBypassPath == "" {
-		cfg.CustomBypassPath = defaultCustomBypassPath
+		cfg.CustomBypassPath = paths.CustomBypassFile
 	}
 	if cfg.PIDFile == "" {
 		cfg.PIDFile = defaultPIDFile

@@ -10,12 +10,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/platform/atomicfs"
 	"github.com/AmnisProject/amnis/internal/platform/logger"
 )
-
-// DefaultConfigPath is the canonical on-router configuration path.
-const DefaultConfigPath = "/opt/etc/amnis/amnis.json"
 
 // Manager orchestrates the Atomic Config Engine (ACE) with thread-safe deep-copy snapshots.
 type Manager struct {
@@ -29,7 +27,7 @@ type Manager struct {
 func NewManager(l *logger.Logger) *Manager {
 	return &Manager{
 		log:        l.WithComponent("config-ace"),
-		configPath: DefaultConfigPath,
+		configPath: platform.DefaultPaths().ConfigFile,
 	}
 }
 

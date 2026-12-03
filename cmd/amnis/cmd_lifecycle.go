@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
+	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/platform/tui"
 )
 
@@ -112,9 +113,10 @@ func renderServiceLogs(args []string) error {
 		return err
 	}
 
-	logFile := "/opt/var/log/amnis.log"
+	paths := platform.DefaultPaths()
+	logFile := paths.LogFile
 	if queries {
-		logFile = "/opt/var/log/amnis-queries.log"
+		logFile = paths.QueryLogFile
 	}
 	lines, err := readLogTail(logFile, 128*1024)
 	if err != nil {

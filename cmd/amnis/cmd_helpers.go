@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
+	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/core/supervisor"
 	"github.com/AmnisProject/amnis/internal/core/ulm"
 	"github.com/AmnisProject/amnis/internal/core/ulm/catalog"
@@ -187,7 +188,7 @@ func selectVPNBackend() (userspace bool, reason string) {
 }
 
 func hasUserspaceBinary() bool {
-	if _, err := os.Stat("/opt/bin/amneziawg-go"); err == nil {
+	if _, err := os.Stat(platform.DefaultPaths().AWGBin); err == nil {
 		return true
 	}
 	_, err := exec.LookPath("amneziawg-go")

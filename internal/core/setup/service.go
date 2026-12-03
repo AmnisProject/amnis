@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
+	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/core/ulm/catalog"
 	"github.com/AmnisProject/amnis/internal/platform/atomicfs"
 	"github.com/AmnisProject/amnis/internal/platform/logger"
@@ -25,7 +26,7 @@ func NewService(deps Deps) *Service {
 	}
 	deps.Log = deps.Log.WithComponent("setup")
 	if deps.EnvPath == "" {
-		deps.EnvPath = DefaultEnvPath
+		deps.EnvPath = platform.DefaultPaths().EnvFile
 	}
 	if deps.WriteEnv == nil {
 		deps.WriteEnv = func(path string, content []byte) error {

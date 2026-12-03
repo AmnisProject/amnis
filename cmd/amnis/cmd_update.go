@@ -11,15 +11,16 @@ import (
 	"strings"
 	"time"
 
+	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/platform/logger"
 	"github.com/AmnisProject/amnis/internal/platform/tui"
 	"github.com/AmnisProject/amnis/internal/platform/updater"
 )
 
 var (
-	targetAmnisBin  = "/opt/sbin/amnis"
-	targetAmnisLink = "/opt/bin/amnis"
-	targetAWGBin    = "/opt/bin/amneziawg-go"
+	targetAmnisBin  = platform.DefaultPaths().AmnisBin
+	targetAmnisLink = platform.DefaultPaths().AmnisLink
+	targetAWGBin    = platform.DefaultPaths().AWGBin
 	githubAPIBase   = "https://api.github.com"
 	otaHTTPClient   = &http.Client{Timeout: 60 * time.Second}
 	verifyNewBinary = updater.DefaultVerifyNewBinary

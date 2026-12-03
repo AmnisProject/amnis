@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"time"
 
+	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/platform/logger"
 )
 
@@ -101,7 +102,7 @@ func initLoggers(cmdArgs []string, logPath string, debugMode bool) (l *logger.Lo
 		if err == nil {
 			fileWriter = sysLogFile
 		}
-		queryLogFile, err = logger.NewRotatingFile("/opt/var/log/amnis-queries.log", logger.DefaultMaxLogBytes)
+		queryLogFile, err = logger.NewRotatingFile(platform.DefaultPaths().QueryLogFile, logger.DefaultMaxLogBytes)
 		if err == nil {
 			queryWriter = queryLogFile
 		}

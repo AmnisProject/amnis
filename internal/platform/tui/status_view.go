@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
+	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/platform/keenetic"
 	"github.com/AmnisProject/amnis/internal/sysctx"
 )
@@ -209,7 +210,7 @@ func renderDNSSection(w io.Writer, cfg *config.AmnisConfig) {
 	if cfg.DNS.LocalUpstream != "" {
 		writeln(w, KV("Local DNS (AGH)", BoldCyan(cfg.DNS.LocalUpstream)))
 	}
-	if recent := readTailLines("/opt/var/log/amnis-queries.log", 4); len(recent) > 0 {
+	if recent := readTailLines(platform.DefaultPaths().QueryLogFile, 4); len(recent) > 0 {
 		writeln(w, "  "+Gray("Recent DNS Activity:"))
 		for _, ln := range recent {
 			writeln(w, "    "+formatCompactDNSLine(ln))

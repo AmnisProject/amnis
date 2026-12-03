@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/platform/logger"
 )
 
@@ -77,14 +78,15 @@ func NewService(cfg *Config) *Service {
 	if strings.TrimSpace(c.GitHubAPIBase) == "" {
 		c.GitHubAPIBase = defaultGitHubAPIBase
 	}
+	paths := platform.DefaultPaths()
 	if c.TargetAmnisBin == "" {
-		c.TargetAmnisBin = "/opt/sbin/amnis"
+		c.TargetAmnisBin = paths.AmnisBin
 	}
 	if c.TargetAmnisLink == "" {
-		c.TargetAmnisLink = "/opt/bin/amnis"
+		c.TargetAmnisLink = paths.AmnisLink
 	}
 	if c.TargetAWGBin == "" {
-		c.TargetAWGBin = "/opt/bin/amneziawg-go"
+		c.TargetAWGBin = paths.AWGBin
 	}
 	if c.HTTPClient == nil {
 		c.HTTPClient = &http.Client{Timeout: 60 * time.Second}

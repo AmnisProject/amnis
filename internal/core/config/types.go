@@ -3,6 +3,8 @@ package config
 import (
 	"errors"
 	"fmt"
+
+	"github.com/AmnisProject/amnis/internal/core/platform"
 )
 
 // Canonical data-plane and security constants (Single Source of Truth).
@@ -175,6 +177,7 @@ func DefaultDoHUpstreams() []DoHServer {
 
 // Default returns a pre-configured AmnisConfig with safe router defaults.
 func Default() *AmnisConfig {
+	p := platform.DefaultPaths()
 	return &AmnisConfig{
 		Version: 1,
 		Network: NetworkConfig{
@@ -188,7 +191,7 @@ func Default() *AmnisConfig {
 			ListenPort: DefaultListenPort,
 		},
 		ULM: ULMConfig{
-			CacheDir: "/opt/var/amnis/cache",
+			CacheDir: p.CacheDir,
 			Providers: []ProviderConfig{
 				{
 					ID:      "antifilter-community",
@@ -201,7 +204,7 @@ func Default() *AmnisConfig {
 		},
 		Connections: []ActiveConnection{},
 		Payload: PayloadConfig{
-			VPNProfilesDir: "/opt/etc/amnis/vpn",
+			VPNProfilesDir: p.VPNProfilesDir,
 		},
 	}
 }
