@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+---
+
+## [1.1.0] - 2026-12-03
+
+Core Resilience & Platform Abstraction release — hardware-validated on **KN-1011** (`mipsle` softfloat, `awg0`) and **KN-1811** (`arm64`, `nwg0`).
+
 ### Added
 - **Platform Abstraction (`internal/core/platform`)**: Introduced `PlatformPaths` (`KeeneticEntwarePaths()`, `OpenWrtPaths()`), narrow router adapter interfaces (`DNSInterceptor`, `HostDiscovery`, `ServiceLifecycle`, `RouterIdentity`), and an AST guard (`TestNoHardcodedOptPaths`) isolating `/opt/` paths to platform adapters.
 - **Site-to-Site RFC1918 Subnet Routing (`AMNIS_S2S`)**: Added `network.site_to_site_subnets`, LAN overlap anti-lockout validation, `amnis route list|add|del`, hot-applied `GET/PUT /api/v1/network/subnets`, and WebUI controls (`SiteToSiteCard.svelte`).
@@ -36,5 +42,6 @@ Initial public open-source release of **Amnis** for Keenetic routers (MIPSle sof
   - CI-only releases via `GoReleaser v2` + `Zig CC` + public GHCR builders (`mipsle` softfloat, `arm64`, `amd64`), native Entware `.ipk` packages & `/opkg` feed, fail-closed SHA-256 checksums, SPDX SBOMs, Keyless Sigstore Cosign signatures, and SLSA Build Provenance attestations.
   - Bilingual English & Russian VitePress documentation site ([amnisproject.github.io/amnis](https://amnisproject.github.io/amnis)), including USB and internal-flash Entware setup guides.
 
-[Unreleased]: https://github.com/AmnisProject/amnis/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/AmnisProject/amnis/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/AmnisProject/amnis/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/AmnisProject/amnis/releases/tag/v1.0.0
