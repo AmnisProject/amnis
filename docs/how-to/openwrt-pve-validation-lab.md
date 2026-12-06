@@ -24,7 +24,7 @@ This guide reproduces the isolated **Proxmox VE (PVE)** testbench used to valida
 No changes to the PVE host `/etc/network/interfaces` are required when `vmbr0` has `bridge-vlan-aware yes`:
 
 ```text
-  [WAN / Lab Management: vmbr0 untagged, e.g. 10.42.0.0/24]
+  [WAN / Lab Management: vmbr0 untagged, e.g. 198.51.100.0/24]
      │
      ├── VM 918 (amnis-awg-peer, Debian, 512 MB RAM)
      │     • amneziawg-go 3.1+ Mode A server (awg0: 10.66.0.1/24, UDP :51820)
@@ -83,7 +83,7 @@ PUBKEY="$(cat "$LABDIR/id_ed25519.pub")"
 # 1. Clone AWG 3.1+ peer (918) and isolated LAN client (919) from Debian cloud-init template 900
 qm clone 900 918 --name amnis-awg-peer --full 0
 qm set 918 --memory 512 --cores 1 --ciuser root --sshkeys "$LABDIR/id_ed25519.pub" \
-  --net0 virtio,bridge=vmbr0 --ipconfig0 ip=10.42.0.218/24,gw=10.42.0.1 --nameserver 1.1.1.1
+  --net0 virtio,bridge=vmbr0 --ipconfig0 ip=198.51.100.218/24,gw=198.51.100.1 --nameserver 1.1.1.1
 qm start 918
 
 qm clone 900 919 --name amnis-wrt-client --full 0
@@ -118,7 +118,7 @@ uci set system.@system[0].hostname='${name}'
 uci set network.wan.proto='static'
 uci set network.wan.ipaddr='${wan_ip}'
 uci set network.wan.netmask='255.255.255.0'
-uci set network.wan.gateway='10.42.0.1'
+uci set network.wan.gateway='198.51.100.1'
 uci add_list network.wan.dns='1.1.1.1'
 uci commit network
 uci add firewall rule
@@ -145,9 +145,9 @@ UCI
   rm -f "$img"
 }
 
-create_openwrt_vm 911 amnis-wrt-2305 23.05.5 "https://archive.openwrt.org/releases/23.05.5/targets/x86/64/openwrt-23.05.5-x86-64-generic-ext4-combined.img.gz" 10.42.0.211
-create_openwrt_vm 912 amnis-wrt-2410 24.10.8 "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined.img.gz" 10.42.0.212
-create_openwrt_vm 913 amnis-wrt-2512 25.12.6 "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined.img.gz" 10.42.0.213
+create_openwrt_vm 911 amnis-wrt-2305 23.05.5 "https://archive.openwrt.org/releases/23.05.5/targets/x86/64/openwrt-23.05.5-x86-64-generic-ext4-combined.img.gz" 198.51.100.211
+create_openwrt_vm 912 amnis-wrt-2410 24.10.8 "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined.img.gz" 198.51.100.212
+create_openwrt_vm 913 amnis-wrt-2512 25.12.6 "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined.img.gz" 198.51.100.213
 REMOTE
 ```
 
