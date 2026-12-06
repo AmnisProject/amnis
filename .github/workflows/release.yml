@@ -6,9 +6,7 @@ on:
       - "v*"
 
 permissions:
-  contents: write
-  id-token: write
-  attestations: write
+  contents: read
   packages: read
 
 env:
@@ -78,6 +76,11 @@ jobs:
     name: Release amd64 (Canonical Release + Notes)
     needs: [web-build]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      packages: read
     container:
       image: ghcr.io/amnisproject/cross-builder:latest
     steps:
@@ -104,6 +107,11 @@ jobs:
     name: Release arm64 (.tar.gz + Entware .ipk)
     needs: [release-amd64, web-build, build-amneziawg-go-arm64]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      packages: read
     container:
       image: ghcr.io/amnisproject/cross-builder:latest
     steps:
@@ -154,6 +162,11 @@ jobs:
     name: Release mipsle softfloat (.tar.gz + Entware .ipk)
     needs: [release-amd64, web-build, build-amneziawg-go-mipsle]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      packages: read
     container:
       image: ghcr.io/amnisproject/mips-builder:latest
     steps:
@@ -204,6 +217,11 @@ jobs:
     name: Release OpenWrt (amd64 / arm64 / armv7 / mipsle .tar.gz + .ipk)
     needs: [release-amd64, web-build]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      packages: read
     container:
       image: ghcr.io/amnisproject/cross-builder:latest
     steps:

@@ -164,7 +164,7 @@ amnis uninstall --full           # Stops procd, deletes table inet amnis, remove
 
 ---
 
-## 7. Troubleshooting (Path of Suffering)
+## 7. Troubleshooting & Field Notes
 
 | Symptom | Root Cause | Resolution |
 | :--- | :--- | :--- |
