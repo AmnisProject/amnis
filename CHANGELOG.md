@@ -8,6 +8,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [1.2.1] - 2026-12-09
+
+### Changed
+- Relicensed project from `MIT` to **GNU Affero General Public License v3.0 (`AGPL-3.0-only`)** across `LICENSE`, Entware/OpenWrt `.ipk` package metadata (`scripts/build-ipk.sh`, `scripts/build-openwrt-ipk.sh`), `README.md`, `README.ru.md`, `CONTRIBUTING.md`, `AGENTS.md`, and VitePress documentation footers.
+- Updated `golang.org/x/net` to `v0.63.0` and refreshed GitHub Actions workflow versions.
+
+---
+
 ## [1.2.0] - 2026-12-04
 
 Multi-Platform OpenWrt (`fw4` / `nftables`) Target, Monorepo CLI Consolidation & Unified Platform-Aware WebUI release — validated on **KN-1811 Ultra** (`arm64`, KeeneticOS `5.2`) and across **OpenWrt `23.05.5`, `24.10.8`, and `25.12.6`** (`128 MB RAM` PVE lab).

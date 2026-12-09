@@ -76,7 +76,7 @@ Section: net
 Architecture: ${ARCH}
 Installed-Size: ${INSTALLED_SIZE}
 Maintainer: Amnis Project <https://github.com/AmnisProject/amnis>
-License: MIT
+License: AGPL-3.0-only
 Description: Policy-based AmneziaWG 3.1+ VPN routing and DNS micro-proxy daemon for Keenetic routers.
 EOF
 

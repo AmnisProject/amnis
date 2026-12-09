@@ -71,3 +71,9 @@ feat(dns): add direct UDP fallback when local AGH upstream times out
 fix(rci): use KeeneticOS 5+ 'ip no name-servers' syntax on ISP interface
 ```
 
+---
+
+## License
+
+By contributing, you agree that your contributions will be licensed under **GNU AGPL-3.0-only** (see [LICENSE](LICENSE)).
+

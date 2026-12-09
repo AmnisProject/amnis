@@ -16,7 +16,7 @@
   <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.27.4%20%7C%20Tailscale%20Go-1f2229?style=flat-square&logo=go&logoColor=fbb26a" alt="Go 1.27.4"></a>
   <a href="docs/how-to/openwrt-setup.md"><img src="https://img.shields.io/badge/platforms-Keenetic%20%7C%20OpenWrt%2023.05%2B-1f2229?style=flat-square&logo=openwrt&logoColor=2dd4bf" alt="Platforms"></a>
   <a href="docs/reference/mips-compatibility-standard.md"><img src="https://img.shields.io/badge/targets-MIPSle%20%7C%20ARMv7%20%7C%20ARM64%20%7C%20AMD64-1f2229?style=flat-square&logo=linux&logoColor=2dd4bf" alt="Targets"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0f6d63?style=flat-square" alt="MIT License"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-c2410c?style=flat-square" alt="AGPL-3.0-only License"></a>
 </p>
 
 <p>
@@ -236,4 +236,4 @@ task docs:build      # VitePress static documentation build
 task secrets:verify  # SOPS AES256_GCM headers + Gitleaks scan
 ```
 
-Released under the [MIT License](LICENSE).
+Released under the **GNU Affero General Public License v3.0 (`AGPL-3.0-only`)**. See [LICENSE](LICENSE).
