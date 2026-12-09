@@ -18,8 +18,8 @@ jobs:
     name: Build Embedded WebUI
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
@@ -29,7 +29,7 @@ jobs:
           npm ci --no-audit --no-fund
           npm run check
           npm run build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: webui-dist
           path: web/dist/
@@ -39,7 +39,7 @@ jobs:
     name: Build amneziawg-go 3.1+ (arm64)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: "1.27.4"
       - name: Compile & verify Mode A marker
@@ -48,7 +48,7 @@ jobs:
           cd /tmp/awg
           CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o "${GITHUB_WORKSPACE}/amneziawg-go" .
           grep -q "header_protection_key" "${GITHUB_WORKSPACE}/amneziawg-go"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: amneziawg-go-arm64
           path: amneziawg-go
@@ -66,7 +66,7 @@ jobs:
           cd /tmp/awg
           CGO_ENABLED=0 GOOS=linux GOARCH=mipsle GOMIPS=softfloat go build -trimpath -tags=tailscale_go,netgo,osusergo -ldflags="-s -w" -o "${GITHUB_WORKSPACE}/amneziawg-go" .
           grep -q "header_protection_key" "${GITHUB_WORKSPACE}/amneziawg-go"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: amneziawg-go-mipsle
           path: amneziawg-go
@@ -84,10 +84,10 @@ jobs:
     container:
       image: ghcr.io/amnisproject/cross-builder:latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: webui-dist
           path: internal/platform/webui/dist
@@ -97,7 +97,7 @@ jobs:
         run: |
           git config --global --add safe.directory "${GITHUB_WORKSPACE}"
           goreleaser release --clean -f .goreleaser.amd64.yaml
-      - uses: actions/attest-build-provenance@v2
+      - uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
             dist/*.tar.gz
@@ -115,14 +115,14 @@ jobs:
     container:
       image: ghcr.io/amnisproject/cross-builder:latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: webui-dist
           path: internal/platform/webui/dist
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: amneziawg-go-arm64
           path: .
@@ -151,7 +151,7 @@ jobs:
             -H "Content-Type: text/plain" \
             --data-binary "@${IPK_PATH}.sha256" \
             "https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/$(curl -fsSL -H "Authorization: Bearer ${GITHUB_TOKEN}" "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/${GITHUB_REF_NAME}" | sed -n 's/.*"id":[[:space:]]*\([0-9]*\).*/\1/p' | head -n 1)/assets?name=$(basename "${IPK_PATH}").sha256"
-      - uses: actions/attest-build-provenance@v2
+      - uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
             dist/*.tar.gz
@@ -170,14 +170,14 @@ jobs:
     container:
       image: ghcr.io/amnisproject/mips-builder:latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: webui-dist
           path: internal/platform/webui/dist
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: amneziawg-go-mipsle
           path: .
@@ -206,7 +206,7 @@ jobs:
             -H "Content-Type: text/plain" \
             --data-binary "@${IPK_PATH}.sha256" \
             "https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/${REL_ID}/assets?name=$(basename "${IPK_PATH}").sha256"
-      - uses: actions/attest-build-provenance@v2
+      - uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
             dist/*.tar.gz
@@ -225,10 +225,10 @@ jobs:
     container:
       image: ghcr.io/amnisproject/cross-builder:latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: webui-dist
           path: internal/platform/webui/dist
@@ -285,7 +285,7 @@ jobs:
               --data-binary "@${IPK_PATH}.sha256" \
               "https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/${REL_ID}/assets?name=$(basename "${IPK_PATH}").sha256"
           done
-      - uses: actions/attest-build-provenance@v2
+      - uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
             dist/amnis-wrt_*.tar.gz
