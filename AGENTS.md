@@ -11,7 +11,7 @@
 | **Target Platforms** | **Keenetic**: MIPSle softfloat (MT7621) + ARM64 (MT7622/MT7981/MT7986), Linux Kernel 4.9, Entware (`/opt`). **OpenWrt `23.05`/`24.10`/`25.12+`**: `x86_64`, `aarch64_generic`, `arm_cortex-a7_neon-vfpv4`, `mipsel_24kc` (`fw4`/`nftables`, `procd`) |
 | **Architecture** | Clean Architecture Monorepo (`cmd/amnis` + `cmd/amnis-wrt`, **88.1%** shared Go code, AST-enforced `TestPlatformIsolation`), UDP+TCP DNS Snooping (`:9753`) + Built-in RFC 8484 DoH + Keenetic Netlink `hash:net` IPSet / OpenWrt atomic `table inet amnis` (`nft -f -`) + Multi-profile `CONNMARK 0x64..0x73/0xff` PBR (`table 100..115`, `priority 90..105`) + Per-Device MAC Policies + FastNAT-safe `ConntrackAccountant` + VPN-scoped `BlockQUIC` + RCI (`127.0.0.1:79`) / `ubus`+DHCP |
 | **Secrets Standard** | **SOPS + age** (`secrets/*.sops.*`, `.sops.yaml`) for local hardware testbench configs. Plaintext credentials in Git are strictly forbidden |
-| **License** | MIT |
+| **License** | AGPL-3.0-only |
 
 ## Architectural & Platform Invariants
 

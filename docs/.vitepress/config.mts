@@ -143,7 +143,7 @@ export default withMermaid({
         ],
         sidebar: enSidebar,
         footer: {
-          message: 'Released under the MIT License.',
+          message: 'Released under the GNU AGPL-3.0-only License.',
           copyright: 'Amnis Project — AmneziaWG 3.1+ Orchestrator for Keenetic & OpenWrt',
         },
       },
@@ -169,7 +169,7 @@ export default withMermaid({
         returnToTopLabel: 'Наверх',
         langMenuLabel: 'Сменить язык',
         footer: {
-          message: 'Распространяется под лицензией MIT.',
+          message: 'Распространяется под лицензией GNU AGPL-3.0-only.',
           copyright: 'Amnis Project — оркестратор AmneziaWG 3.1+ для Keenetic и OpenWrt',
         },
       },
