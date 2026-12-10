@@ -172,9 +172,7 @@ func InstallNDMHook(ctx context.Context, cfg HookConfig) error {
 	}
 
 	if dst == "/opt/etc/ndm/netfilter.d/100-amnis-dns" {
-		cmd := execCommand(ctx, "/bin/sh", dst)
-		cmd.Env = append(os.Environ(), "type=iptables", "table=nat")
-		_ = cmd.Run()
+		applyNDMHookTables(ctx, dst, cfg.Mode)
 	}
 
 	log.Info("NDM hook installed",
@@ -182,6 +180,18 @@ func InstallNDMHook(ctx context.Context, cfg HookConfig) error {
 		slog.String(logger.KeyDst, dst),
 		slog.String(logger.KeyMode, cfg.Mode))
 	return nil
+}
+
+func applyNDMHookTables(ctx context.Context, dst, mode string) {
+	tables := []string{"nat"}
+	if mode != "paused" {
+		tables = append(tables, "filter", "mangle")
+	}
+	for _, table := range tables {
+		cmd := execCommand(ctx, "/bin/sh", dst)
+		cmd.Env = append(os.Environ(), "type=iptables", "table="+table)
+		_ = cmd.Run()
+	}
 }
 
 // RemoveNDMHook removes the NDM netfilter hook script (called by amnis uninstall).

@@ -82,15 +82,32 @@ func NormalizeBridgeName(bridge string) string {
 }
 
 // InferSystemTunnelIface maps router-managed VPN profile names to their kernel interface.
+// Userspace config filenames (e.g. "awg31.conf", "awg-home.conf") return "" so the
+// userspace provisioner assigns the canonical runtime interface (awg0).
 func InferSystemTunnelIface(profile string) string {
 	p := strings.TrimSpace(profile)
-	if strings.HasPrefix(p, "nwg") || strings.HasPrefix(p, "awg") {
+	if rest, ok := strings.CutPrefix(p, "nwg"); ok && isAllDigits(rest) {
 		return p
 	}
-	if strings.HasPrefix(p, "Wireguard") {
-		return "nwg" + strings.TrimPrefix(p, "Wireguard")
+	if rest, ok := strings.CutPrefix(p, "awg"); ok && isAllDigits(rest) {
+		return p
+	}
+	if rest, ok := strings.CutPrefix(p, "Wireguard"); ok && isAllDigits(rest) {
+		return "nwg" + rest
 	}
 	return ""
+}
+
+func isAllDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // IsValidHostOrHostPort checks whether val is a valid IP address or IP:port pair.

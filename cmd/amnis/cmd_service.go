@@ -65,8 +65,8 @@ func runService(ctx context.Context, args []string, mgr *config.Manager, l *logg
 		if err := atomicfs.WriteFile(amnisEnvPath, []byte("AMNIS_MODE=standalone\nAMNIS_STATE=paused\n"), 0o644); err != nil {
 			return err
 		}
-		bridge, port := resolveHookParams(mgr)
-		_ = installHook(ctx, keenetic.HookConfig{Bridge: bridge, Port: port, Mode: "paused"})
+		bridge, port, vpnIface := resolveHookParams(mgr)
+		_ = installHook(ctx, keenetic.HookConfig{Bridge: bridge, Port: port, Mode: "paused", VPNIface: vpnIface})
 		flushKernelRules(ctx, config.DefaultFwmarkHex, parseBridgeID(bridge), config.DefaultTableID, port)
 		return execServiceCommand("restart")
 	case "resume":
@@ -74,8 +74,8 @@ func runService(ctx context.Context, args []string, mgr *config.Manager, l *logg
 		if err := atomicfs.WriteFile(amnisEnvPath, []byte("AMNIS_MODE=standalone\nAMNIS_STATE=active\n"), 0o644); err != nil {
 			return err
 		}
-		bridge, port := resolveHookParams(mgr)
-		_ = installHook(ctx, keenetic.HookConfig{Bridge: bridge, Port: port, Mode: modeStandalone})
+		bridge, port, vpnIface := resolveHookParams(mgr)
+		_ = installHook(ctx, keenetic.HookConfig{Bridge: bridge, Port: port, Mode: modeStandalone, VPNIface: vpnIface})
 		return execServiceCommand("restart")
 	case "uninstall":
 		return runUninstall(ctx, args[1:], mgr, l)
@@ -119,20 +119,21 @@ func runUninstall(ctx context.Context, args []string, mgr *config.Manager, l *lo
 	return nil
 }
 
-func resolveHookParams(mgr *config.Manager) (bridge string, port int) {
-	if mgr == nil {
-		return "br0", config.DefaultListenPort
+func resolveHookParams(mgr *config.Manager) (bridge string, port int, vpnIface string) {
+	if mgr == nil || mgr.Get() == nil {
+		return "br0", config.DefaultListenPort, "awg0"
 	}
 	cfg := mgr.Get()
-	if cfg == nil {
-		return "br0", config.DefaultListenPort
-	}
 	bridge = keenetic.NormalizeBridgeName(cfg.Network.AnchorInterface)
 	port = cfg.DNS.ListenPort
 	if port <= 0 {
 		port = config.DefaultListenPort
 	}
-	return bridge, port
+	vpnIface = "awg0"
+	if len(cfg.Connections) > 0 && strings.TrimSpace(cfg.Connections[0].Interface) != "" {
+		vpnIface = strings.TrimSpace(cfg.Connections[0].Interface)
+	}
+	return bridge, port, vpnIface
 }
 
 func parseBridgeID(bridge string) int {
@@ -159,7 +160,7 @@ func uninstallService(ctx context.Context, mgr *config.Manager, l *logger.Logger
 	_ = execServiceCommand("stop")
 
 	client := newRCIClient(l)
-	_, port := resolveHookParams(mgr)
+	_, port, _ := resolveHookParams(mgr)
 	report, auditErr := keenetic.RunAudit(ctx, client)
 	if auditErr == nil {
 		flushKernelRules(bg, config.DefaultFwmarkHex, report.SelectedBridgeID, config.DefaultTableID, port)

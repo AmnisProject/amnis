@@ -5,7 +5,9 @@ package main
 
 import (
 	"context"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/AmnisProject/amnis/internal/cli"
@@ -144,5 +146,34 @@ func TestConfigureOpenWrtDNSBridge_AutoBuiltInDoH(t *testing.T) {
 
 	if bridge.ListenAddr() != "127.0.0.1:9753" {
 		t.Fatalf("ListenAddr = %q, want 127.0.0.1:9753", bridge.ListenAddr())
+	}
+}
+
+func TestUnregisterOpenWrtPackage_OPKG(t *testing.T) {
+	oldLook, oldExec := pkgLookPath, pkgExec
+	t.Cleanup(func() {
+		pkgLookPath = oldLook
+		pkgExec = oldExec
+	})
+
+	var calls []string
+	pkgLookPath = func(file string) (string, error) {
+		if file == "opkg" {
+			return "/bin/opkg", nil
+		}
+		return "", exec.ErrNotFound
+	}
+	pkgExec = func(ctx context.Context, name string, args ...string) *exec.Cmd {
+		calls = append(calls, name+" "+strings.Join(args, " "))
+		if len(args) >= 1 && args[0] == "status" {
+			return exec.CommandContext(ctx, "printf", "Package: amnis\nStatus: install user installed\n")
+		}
+		return exec.CommandContext(ctx, "true")
+	}
+
+	unregisterOpenWrtPackage(context.Background())
+
+	if len(calls) != 2 || calls[0] != "/bin/opkg status amnis" || calls[1] != "/bin/opkg remove amnis" {
+		t.Fatalf("unexpected opkg calls: %v", calls)
 	}
 }
