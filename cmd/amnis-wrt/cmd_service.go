@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -18,6 +19,26 @@ import (
 	"github.com/AmnisProject/amnis/internal/platform/atomicfs"
 	"github.com/AmnisProject/amnis/internal/platform/termui"
 )
+
+var (
+	pkgLookPath = exec.LookPath
+	pkgExec     = exec.CommandContext
+)
+
+func unregisterOpenWrtPackage(ctx context.Context) {
+	if opkg, err := pkgLookPath("opkg"); err == nil {
+		if out, statusErr := pkgExec(ctx, opkg, "status", "amnis").Output(); statusErr == nil &&
+			strings.Contains(string(out), "Status: install") {
+			_ = pkgExec(ctx, opkg, "remove", "amnis").Run()
+			return
+		}
+	}
+	if apk, err := pkgLookPath("apk"); err == nil {
+		if pkgExec(ctx, apk, "info", "-e", "amnis").Run() == nil {
+			_ = pkgExec(ctx, apk, "del", "amnis").Run()
+		}
+	}
+}
 
 func isServicePaused() bool {
 	data, err := os.ReadFile(platform.DefaultPaths().EnvFile)
@@ -145,6 +166,7 @@ func runUninstall(ctx context.Context, args []string, app *App) error {
 	}
 	_ = app.dnsInterceptor().RemoveHook(ctx)
 	_ = app.netstack().Firewall().Cleanup(ctx)
+	unregisterOpenWrtPackage(ctx)
 
 	paths := platform.DefaultPaths()
 	_ = os.Remove(paths.PIDFile)

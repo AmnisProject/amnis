@@ -121,3 +121,32 @@ func TestServiceApply_PersistsAndDeploys(t *testing.T) {
 		t.Fatalf("expected inferred nwg0 connection, got %+v", cfg.Connections)
 	}
 }
+
+func TestInferSystemTunnelIface(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		profile string
+		want    string
+	}{
+		{"nwg0", "nwg0"},
+		{"nwg12", "nwg12"},
+		{"awg0", "awg0"},
+		{"awg3", "awg3"},
+		{"Wireguard0", "nwg0"},
+		{"Wireguard2", "nwg2"},
+		{"awg31.conf", ""},
+		{"awg-home.conf", ""},
+		{"nwg0.conf", ""},
+		{"Wireguard0.conf", ""},
+		{"Wireguard-backup", ""},
+		{"awg", ""},
+		{"nwg", ""},
+		{"lab-peer.conf", ""},
+		{"", ""},
+	}
+	for _, tc := range cases {
+		if got := InferSystemTunnelIface(tc.profile); got != tc.want {
+			t.Errorf("InferSystemTunnelIface(%q) = %q, want %q", tc.profile, got, tc.want)
+		}
+	}
+}

@@ -6,6 +6,8 @@ package keenetic
 import (
 	"context"
 	"os"
+	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -87,5 +89,44 @@ func TestRemoveNDMHook_RemovesFile(t *testing.T) {
 
 	if _, err := os.Stat(dst); !os.IsNotExist(err) {
 		t.Error("expected hook to be removed")
+	}
+}
+
+func TestApplyNDMHookTables(t *testing.T) {
+	oldExec := execCommand
+	execCommand = exec.CommandContext
+	t.Cleanup(func() { execCommand = oldExec })
+
+	dir := t.TempDir()
+	logFile := dir + "/tables.log"
+	script := dir + "/hook.sh"
+	body := "#!/bin/sh\necho \"$type:$table\" >> \"" + logFile + "\"\n"
+	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
+		t.Fatalf("write script: %v", err)
+	}
+
+	applyNDMHookTables(context.Background(), script, "standalone")
+	raw, err := os.ReadFile(logFile)
+	if err != nil {
+		t.Fatalf("read log: %v", err)
+	}
+	called := strings.Fields(string(raw))
+	wantActive := []string{"iptables:nat", "iptables:filter", "iptables:mangle"}
+	if !slices.Equal(called, wantActive) {
+		t.Fatalf("standalone tables = %v, want %v", called, wantActive)
+	}
+
+	if writeErr := os.WriteFile(logFile, nil, 0o600); writeErr != nil {
+		t.Fatalf("truncate log: %v", writeErr)
+	}
+	applyNDMHookTables(context.Background(), script, "paused")
+	raw, err = os.ReadFile(logFile)
+	if err != nil {
+		t.Fatalf("read paused log: %v", err)
+	}
+	called = strings.Fields(string(raw))
+	wantPaused := []string{"iptables:nat"}
+	if !slices.Equal(called, wantPaused) {
+		t.Fatalf("paused tables = %v, want %v", called, wantPaused)
 	}
 }
