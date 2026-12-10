@@ -1,9 +1,13 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package devices manages LAN client discovery, per-device routing policies,
 // and the lock-free IP->MAC lookup cache used by the DNS micro-proxy.
 package devices
 
 import (
 	"context"
+	"strings"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
 )
@@ -85,4 +89,13 @@ func NormalizeMode(raw string) (string, bool) {
 	default:
 		return "", false
 	}
+}
+
+func bestName(name, hostname, ip, mac string) string {
+	for _, s := range []string{name, hostname, ip, mac} {
+		if trimmed := strings.TrimSpace(s); trimmed != "" {
+			return trimmed
+		}
+	}
+	return mac
 }

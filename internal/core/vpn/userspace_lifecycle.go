@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package vpn
 
 import (
@@ -15,13 +18,37 @@ import (
 
 var _ supervisor.SelfHealer = (*UserspaceProvisioner)(nil)
 
-// Stop terminates the userspace daemon and cleans up PBR rules and socket files.
+// IsValidUserspaceIface reports whether name is a safe userspace AmneziaWG interface name (awg0..awg99).
+func IsValidUserspaceIface(name string) bool {
+	if len(name) < 4 || len(name) > 5 || name[:3] != "awg" {
+		return false
+	}
+	for i := 3; i < len(name); i++ {
+		if name[i] < '0' || name[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// HasLiveHandshake reports whether the last successful Probe observed a fresh peer handshake
+// (as opposed to merely passing within the initial startup grace window).
+func (p *UserspaceProvisioner) HasLiveHandshake() bool {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.liveHandshake
+}
+
+// Stop terminates the userspace daemon and cleans up socket files without wiping sibling tunnels.
 func (p *UserspaceProvisioner) Stop(ctx context.Context) error {
+	p.opMu.Lock()
+	defer p.opMu.Unlock()
+
 	p.mu.Lock()
 	p.status = supervisor.StatusInactive
 	p.startedAt = time.Time{}
+	p.liveHandshake = false
 	p.mu.Unlock()
-	_ = p.net.PBR().Cleanup(ctx)
 	p.killProcess(ctx)
 	return nil
 }
@@ -45,9 +72,13 @@ func (p *UserspaceProvisioner) killProcess(ctx context.Context) {
 		}
 	}
 
+	p.mu.RLock()
+	iface := p.ifaceName
+	p.mu.RUnlock()
+
 	cleanCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	_ = exec.CommandContext(cleanCtx, "ip", "link", "del", p.ifaceName).Run()
+	_ = exec.CommandContext(cleanCtx, "ip", "link", "del", iface).Run()
 	_ = os.Remove(p.socketPath())
 }
 
@@ -77,7 +108,11 @@ func (p *UserspaceProvisioner) Probe(ctx context.Context) error {
 	now := p.now()
 	p.mu.RUnlock()
 
-	return evaluateHandshakeFreshness(st, startedAt, now, maxStale, startupGrace)
+	err = evaluateHandshakeFreshness(st, startedAt, now, maxStale, startupGrace)
+	p.mu.Lock()
+	p.liveHandshake = (err == nil && st.LastHandshakeSec > 0)
+	p.mu.Unlock()
+	return err
 }
 
 // Recover performs a targeted restart of the userspace amneziawg-go daemon

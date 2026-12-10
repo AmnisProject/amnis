@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package updater
 
 import (
@@ -91,7 +94,7 @@ func NewService(cfg *Config) *Service {
 		c.TargetAWGBin = paths.AWGBin
 	}
 	if c.HTTPClient == nil {
-		c.HTTPClient = &http.Client{Timeout: 60 * time.Second}
+		c.HTTPClient = newDefaultHTTPClient()
 	}
 	if c.VerifyNewBinary == nil {
 		c.VerifyNewBinary = DefaultVerifyNewBinary
@@ -184,6 +187,9 @@ func (s *Service) StageAndVerify(ctx context.Context, targetVer, repoOverride st
 	if !strings.HasPrefix(ver, "v") {
 		ver = "v" + ver
 	}
+	if err := ValidateReleaseVersion(ver); err != nil {
+		return nil, err
+	}
 
 	archTarget, checksumSuffix, err := ResolveArch(runtime.GOARCH)
 	if err != nil {
@@ -200,7 +206,7 @@ func (s *Service) StageAndVerify(ctx context.Context, targetVer, repoOverride st
 	}
 	defer func() { _ = os.RemoveAll(tmpDir) }()
 
-	tarPath := filepath.Join(tmpDir, tarName)
+	tarPath := filepath.Join(tmpDir, "release.tar.gz")
 	if dlErr := DownloadFile(ctx, s.cfg.HTTPClient, tarURL, tarPath); dlErr != nil {
 		return nil, fmt.Errorf("update: download archive failed: %w", dlErr)
 	}

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package netstack
 
 import "context"
@@ -25,11 +28,13 @@ func (m *iptablesManager) SetBlockQUIC(ctx context.Context, enabled bool) error 
 			return dropErr
 		}
 	}
-	_, err := m.ensureRule(ctx, []string{"-t", tableFilter, "-I", chainForward, "1", "-p", "udp", "--dport", "443", "-j", quicChain})
+	m.ensureAmnisForward(ctx)
+	_, err := m.ensureRule(ctx, []string{"-t", tableFilter, "-I", amnisForwardChain, "1", "-p", "udp", "--dport", "443", "-j", quicChain})
 	return err
 }
 
 func (m *iptablesManager) cleanupQUIC(ctx context.Context) {
+	m.deleteAll(ctx, "-t", tableFilter, "-D", amnisForwardChain, "-p", "udp", "--dport", "443", "-j", quicChain)
 	m.deleteAll(ctx, "-t", tableFilter, "-D", chainForward, "-p", "udp", "--dport", "443", "-j", quicChain)
 	_ = m.run(ctx, "-t", tableFilter, "-F", quicChain)
 	_ = m.run(ctx, "-t", tableFilter, "-X", quicChain)

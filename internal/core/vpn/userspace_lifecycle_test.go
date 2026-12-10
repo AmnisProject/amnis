@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package vpn
 
 import (
@@ -93,9 +96,10 @@ func TestBuildUAPIConfig_AWG31(t *testing.T) {
 			"PublicKey":  "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=",
 		},
 		Obfs: map[string]interface{}{
-			"Jc": "4",
-			"H1": "100-200",
-			"I1": "<b 0xc000>",
+			"Jc":                  "4",
+			"H1":                  "100-200",
+			"I1":                  "<b 0xc000>",
+			"HeaderProtectionKey": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC=",
 		},
 	}
 
@@ -105,5 +109,34 @@ func TestBuildUAPIConfig_AWG31(t *testing.T) {
 	}
 	if uapi == "" {
 		t.Fatal("expected non-empty UAPI payload")
+	}
+
+	// Reject missing HeaderProtectionKey (AWG < 3.1 defense-in-depth).
+	legacyCfg := *cfg
+	legacyCfg.Obfs = map[string]interface{}{"Jc": "4"}
+	if _, err := BuildUAPIConfig(&legacyCfg); err == nil {
+		t.Fatal("expected BuildUAPIConfig to reject config without HeaderProtectionKey")
+	}
+
+	// Reject UAPI newline injection via I1.
+	injCfg := *cfg
+	injCfg.Obfs = map[string]interface{}{
+		"HeaderProtectionKey": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC=",
+		"I1":                  "<b 0x01>\nreplace_peers=true\n",
+	}
+	if _, err := BuildUAPIConfig(&injCfg); err == nil {
+		t.Fatal("expected BuildUAPIConfig to reject newline injection in I1")
+	}
+
+	// Reject interface path traversal.
+	for _, bad := range []string{"", "awg", "awg/../../tmp/x", "eth0", "awg100", "awg-1"} {
+		if IsValidUserspaceIface(bad) {
+			t.Errorf("IsValidUserspaceIface(%q) = true, want false", bad)
+		}
+	}
+	for _, good := range []string{"awg0", "awg1", "awg15"} {
+		if !IsValidUserspaceIface(good) {
+			t.Errorf("IsValidUserspaceIface(%q) = false, want true", good)
+		}
 	}
 }

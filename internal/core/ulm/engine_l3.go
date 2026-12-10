@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package ulm
 
 import (
@@ -17,14 +20,14 @@ type IPEntry struct {
 type L3Engine struct {
 	mu      sync.RWMutex
 	subnets []IPEntry
-	seen    map[string]struct{}
+	seen    map[string]int
 }
 
 // NewL3Engine initializes an empty deduplicating L3 CIDR store.
 func NewL3Engine() *L3Engine {
 	return &L3Engine{
 		subnets: make([]IPEntry, 0),
-		seen:    make(map[string]struct{}),
+		seen:    make(map[string]int),
 	}
 }
 
@@ -33,18 +36,22 @@ func (e *L3Engine) Add(cidr string, id RouteID) error {
 	return e.AddWithSource(cidr, id, "")
 }
 
-// AddWithSource inserts an IPv4 CIDR range tagged with its originating list name.
+// AddWithSource inserts a safe public IPv4 CIDR range tagged with its originating list name.
 func (e *L3Engine) AddWithSource(cidr string, id RouteID, source string) error {
 	ip, ipNet, err := net.ParseCIDR(cidr)
 	if err != nil {
 		return fmt.Errorf("ulm-l3: invalid cidr format '%s': %w", cidr, err)
 	}
-	if ip.To4() == nil {
+	ip4 := ip.To4()
+	if ip4 == nil {
 		return fmt.Errorf("ulm-l3: IPv6 CIDR not supported on Kernel 4.9: %s", cidr)
 	}
 	ones, _ := ipNet.Mask.Size()
-	if ones == 0 {
-		return fmt.Errorf("ulm-l3: refusing /0 CIDR: %s", cidr)
+	if ones < 8 {
+		return fmt.Errorf("ulm-l3: refusing overly broad CIDR (/%d < /8): %s", ones, cidr)
+	}
+	if isDisallowedL3IPv4(ipNet.IP.To4()) {
+		return fmt.Errorf("ulm-l3: refusing private or reserved CIDR: %s", cidr)
 	}
 
 	canonical := ipNet.String()
@@ -52,10 +59,15 @@ func (e *L3Engine) AddWithSource(cidr string, id RouteID, source string) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
-	if _, dup := e.seen[canonical]; dup {
+	if idx, dup := e.seen[canonical]; dup {
+		// RouteBypass (0) deterministically overrides any unlock route on the exact same prefix.
+		if id == RouteBypass && e.subnets[idx].RouteID != RouteBypass {
+			e.subnets[idx].RouteID = RouteBypass
+			e.subnets[idx].Source = source
+		}
 		return nil
 	}
-	e.seen[canonical] = struct{}{}
+	e.seen[canonical] = len(e.subnets)
 	e.subnets = append(e.subnets, IPEntry{
 		Net:     *ipNet,
 		RouteID: id,
@@ -64,7 +76,20 @@ func (e *L3Engine) AddWithSource(cidr string, id RouteID, source string) error {
 	return nil
 }
 
-// MatchIP finds the first CIDR entry containing ip and returns its RouteID and source label.
+func isDisallowedL3IPv4(ip4 net.IP) bool {
+	if ip4 == nil {
+		return true
+	}
+	if ip4.IsUnspecified() || ip4.IsLoopback() || ip4.IsPrivate() ||
+		ip4.IsLinkLocalUnicast() || ip4.IsLinkLocalMulticast() || ip4.IsMulticast() {
+		return true
+	}
+	// Reject RFC 6598 CGNAT (100.64.0.0/10) and reserved 240.0.0.0/4.
+	return (ip4[0] == 100 && ip4[1]&0xc0 == 64) || ip4[0] >= 240
+}
+
+// MatchIP finds the most specific (longest-prefix) CIDR entry containing ip.
+// On equal prefix lengths, RouteBypass (0) takes precedence.
 func (e *L3Engine) MatchIP(ip net.IP) (RouteID, string, bool) {
 	ip4 := ip.To4()
 	if ip4 == nil {
@@ -72,12 +97,26 @@ func (e *L3Engine) MatchIP(ip net.IP) (RouteID, string, bool) {
 	}
 	e.mu.RLock()
 	defer e.mu.RUnlock()
+	bestOnes := -1
+	var bestRoute RouteID
+	var bestSource string
+	matched := false
 	for i := range e.subnets {
-		if e.subnets[i].Net.Contains(ip4) {
-			return e.subnets[i].RouteID, e.subnets[i].Source, true
+		if !e.subnets[i].Net.Contains(ip4) {
+			continue
+		}
+		ones, _ := e.subnets[i].Net.Mask.Size()
+		if !matched || ones > bestOnes || (ones == bestOnes && e.subnets[i].RouteID == RouteBypass) {
+			matched = true
+			bestOnes = ones
+			bestRoute = e.subnets[i].RouteID
+			bestSource = e.subnets[i].Source
 		}
 	}
-	return RouteBypass, "", false
+	if !matched {
+		return RouteBypass, "", false
+	}
+	return bestRoute, bestSource, true
 }
 
 // Entries returns a copy of all stored L3 entries.
@@ -110,7 +149,7 @@ func (e *L3Engine) Clear() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.subnets = make([]IPEntry, 0)
-	e.seen = make(map[string]struct{})
+	e.seen = make(map[string]int)
 }
 
 // Count returns the number of stored unique CIDR ranges.

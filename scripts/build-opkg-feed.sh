@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (c) 2026 Amnis Project
+# SPDX-License-Identifier: AGPL-3.0-only
 # -----------------------------------------------------------------------------
 # Assemble a static Entware/opkg repository (Packages + Packages.gz) from the
 # latest GitHub Release .ipk assets for GitHub Pages (/opkg/<arch>/).

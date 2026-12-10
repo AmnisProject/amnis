@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package updater implements fail-closed SHA-256 OTA release checks, atomic binary
 // replacement, smoke-checking, and rollback for both CLI and Control API callers.
 package updater
@@ -107,7 +110,8 @@ func ExtractAndInstallTarball(tarPath, amnisBin, amnisLink, awgBin string) (back
 	}
 	defer func() { _ = gz.Close() }()
 
-	tr := tar.NewReader(gz)
+	const maxArchiveBytes = 64 * 1024 * 1024
+	tr := tar.NewReader(io.LimitReader(gz, maxArchiveBytes))
 	backup = &Backup{}
 	installedAmnis := false
 	for {
@@ -124,6 +128,10 @@ func ExtractAndInstallTarball(tarPath, amnisBin, amnisLink, awgBin string) (back
 		}
 		switch filepath.Base(hdr.Name) {
 		case "amnis", "amnis-core", "amnis-wrt":
+			if installedAmnis {
+				backup.Rollback()
+				return nil, false, errors.New("update: archive contains duplicate amnis binary")
+			}
 			if mkErr := os.MkdirAll(filepath.Dir(amnisBin), 0o755); mkErr != nil {
 				backup.Rollback()
 				return nil, false, mkErr
@@ -135,15 +143,21 @@ func ExtractAndInstallTarball(tarPath, amnisBin, amnisLink, awgBin string) (back
 			}
 			backup.entries = append(backup.entries, entry)
 			if amnisLink != "" {
-				_ = os.Remove(amnisLink)
-				if symErr := os.Symlink(amnisBin, amnisLink); symErr != nil {
+				tmpLink := amnisLink + ".ota.tmp"
+				_ = os.Remove(tmpLink)
+				if symErr := os.Symlink(amnisBin, tmpLink); symErr != nil {
 					backup.Rollback()
 					return nil, false, fmt.Errorf("update: symlink %s failed: %w", amnisLink, symErr)
+				}
+				if renErr := os.Rename(tmpLink, amnisLink); renErr != nil {
+					_ = os.Remove(tmpLink)
+					backup.Rollback()
+					return nil, false, fmt.Errorf("update: replace symlink %s failed: %w", amnisLink, renErr)
 				}
 			}
 			installedAmnis = true
 		case "amneziawg-go":
-			if awgBin == "" {
+			if awgBin == "" || installedAWG {
 				continue
 			}
 			if mkErr := os.MkdirAll(filepath.Dir(awgBin), 0o755); mkErr != nil {
@@ -193,9 +207,11 @@ func extractAndReplace(r io.Reader, dst string) (backupEntry, error) {
 	bakDst := dst + ".bak"
 	hadExisting := false
 	if _, statErr := os.Stat(dst); statErr == nil {
-		if err := os.Rename(dst, bakDst); err == nil {
-			hadExisting = true
+		if err := os.Rename(dst, bakDst); err != nil {
+			_ = os.Remove(tmpDst)
+			return backupEntry{}, fmt.Errorf("update: backup %s failed: %w", dst, err)
 		}
+		hadExisting = true
 	}
 	if err := os.Rename(tmpDst, dst); err != nil {
 		_ = os.Remove(tmpDst)

@@ -72,6 +72,7 @@ archives:
     formats: ["tar.gz"]
     name_template: "amnis-wrt_{{ .Version }}_linux_amd64"
     files:
+      - LICENSE
       - src: awg-wrt/amd64/amneziawg-go
         dst: .
         strip_parent: true
@@ -81,6 +82,7 @@ archives:
     formats: ["tar.gz"]
     name_template: "amnis-wrt_{{ .Version }}_linux_arm64"
     files:
+      - LICENSE
       - src: awg-wrt/arm64/amneziawg-go
         dst: .
         strip_parent: true
@@ -90,6 +92,7 @@ archives:
     formats: ["tar.gz"]
     name_template: "amnis-wrt_{{ .Version }}_linux_armv7"
     files:
+      - LICENSE
       - src: awg-wrt/armv7/amneziawg-go
         dst: .
         strip_parent: true
@@ -99,6 +102,7 @@ archives:
     formats: ["tar.gz"]
     name_template: "amnis-wrt_{{ .Version }}_linux_mipsle_softfloat"
     files:
+      - LICENSE
       - src: awg-wrt/mipsle/amneziawg-go
         dst: .
         strip_parent: true

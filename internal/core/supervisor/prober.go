@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package supervisor
 
 import (
@@ -32,8 +35,14 @@ func (m *Manager) runProber(ctx context.Context) {
 }
 
 func (m *Manager) performProbe(ctx context.Context) {
+	defer func() {
+		if rec := recover(); rec != nil {
+			m.log.Error("panic recovered in health prober", slog.Any(logger.KeyError, rec))
+		}
+	}()
 	for _, p := range m.registry.All() {
-		if p.Status() != StatusRunning {
+		st := p.Status()
+		if st != StatusRunning && st != StatusDegraded && st != StatusCrashed {
 			continue
 		}
 
@@ -73,6 +82,11 @@ func (m *Manager) performProbe(ctx context.Context) {
 }
 
 func (m *Manager) trySelfHeal(ctx context.Context, p Payload, healer SelfHealer, failures int, probeErr error) {
+	m.opMu.Lock()
+	defer m.opMu.Unlock()
+	if m.Status() == StatusInactive {
+		return
+	}
 	now := m.now()
 	m.mu.Lock()
 	if last, ok := m.lastRecovery[p.ID()]; ok && now.Sub(last) < recoveryCooldown {

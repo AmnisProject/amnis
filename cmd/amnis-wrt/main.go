@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Command amnis-wrt is the OpenWrt 23.05/24.10/25.12+ (fw4/nftables + procd) target binary
 // for Amnis Policy-Based AmneziaWG 3.1+ & DNS Micro-Proxy.
 package main
@@ -195,6 +198,7 @@ func dispatchCommand(ctx context.Context, cmdArgs []string, app *App) error {
 func renderVersion() {
 	fmt.Printf("amnis-wrt %s (commit %s, built %s, %s/%s, openwrt/fw4)\n",
 		version, commit, date, runtime.GOOS, runtime.GOARCH)
+	fmt.Printf("License: %s · Source: %s\n", platform.LicenseName, platform.SourceURL)
 }
 
 func printUsage() {

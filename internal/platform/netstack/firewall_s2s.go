@@ -1,9 +1,13 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package netstack
 
 import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net"
 	"strings"
 
 	"github.com/AmnisProject/amnis/internal/platform/logger"
@@ -30,6 +34,11 @@ func (m *iptablesManager) ApplySubnetRules(ctx context.Context, rules []SubnetRu
 		if cidr == "" || r.Fwmark == 0 {
 			continue
 		}
+		ip, ipNet, err := net.ParseCIDR(cidr)
+		if err != nil || ip.To4() == nil {
+			return fmt.Errorf("firewall: invalid s2s IPv4 CIDR %q", cidr)
+		}
+		cidr = ipNet.String()
 		markMask := fmt.Sprintf("0x%x/%s", r.Fwmark, markMaskHex)
 		if err := m.run(ctx, "-t", tableMangle, "-A", s2sChain, "-d", cidr, "-j", "MARK", "--set-xmark", markMask); err != nil {
 			return fmt.Errorf("firewall: s2s mark %s: %w", cidr, err)

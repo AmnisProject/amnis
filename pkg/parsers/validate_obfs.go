@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package parsers
 
 import (
@@ -16,7 +19,31 @@ func validateObfsFields(obfs map[string]any) error {
 	if err := validateModeABools(obfs); err != nil {
 		return err
 	}
+	if err := validateCPSTemplates(obfs); err != nil {
+		return err
+	}
 	return validateModeATimers(obfs)
+}
+
+func validateCPSTemplates(obfs map[string]any) error {
+	const maxCPSLen = 4096
+	for _, key := range []string{"I1", "I2", "I3", "I4", "I5"} {
+		v, ok := obfs[key]
+		if !ok || v == nil {
+			continue
+		}
+		s := fmt.Sprintf("%v", v)
+		if len(s) > maxCPSLen {
+			return fmt.Errorf("invalid AWG config: %s exceeds %d bytes", key, maxCPSLen)
+		}
+		for i := 0; i < len(s); i++ {
+			c := s[i]
+			if c < 0x20 || c == 0x7f {
+				return fmt.Errorf("invalid AWG config: %s contains disallowed control character 0x%02x", key, c)
+			}
+		}
+	}
+	return nil
 }
 
 func validateJunkAndPadding(obfs map[string]any) error {

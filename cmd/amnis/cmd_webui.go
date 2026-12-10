@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package main
 
 import (
@@ -63,21 +66,21 @@ func attachControlAPI(
 	guard vpn.DataFetcher,
 	orchestrator *supervisor.Manager,
 	l *logger.Logger,
-) {
+) *api.Server {
 	if cfg == nil || !cfg.WebUI.Enabled {
-		return
+		return nil
 	}
 	hub.EnableHistory(120)
 	srv := api.NewServer(&api.Deps{
-		ConfigMgr:  cfgMgr,
-		Hub:        hub,
-		ULMCoord:   ulmCoord,
-		DevTracker: devTracker,
-		DNSBridge:  dnsBridge,
-		VPNStore:   vpn.NewStore(cfg.Payload.VPNProfilesDir, guard, l),
-		Platform:   newKeeneticPlatformAPI(client),
-		NetMgr:     netMgr,
-		SetupSvc:   newSetupServiceForCLI(cfgMgr, l),
+		ConfigMgr:     cfgMgr,
+		Hub:           hub,
+		ULMCoord:      ulmCoord,
+		DevTracker:    devTracker,
+		DNSBridge:     dnsBridge,
+		VPNStore:      vpn.NewStore(cfg.Payload.VPNProfilesDir, guard, l),
+		Platform:      newKeeneticPlatformAPI(client),
+		NetMgr:        netMgr,
+		FailoverState: failoverStateFunc(orchestrator),
 		Updater: updater.NewService(&updater.Config{
 			CurrentVersion: version,
 			RepoURL:        updater.DefaultReleaseRepo,
@@ -97,6 +100,22 @@ func attachControlAPI(
 	})
 	dnsBridge.SetEventSink(srv.Broker().PublishDNS)
 	orchestrator.Register(srv)
+	return srv
 }
 
 func renderWebUIPrompt(msg string) { _, _ = fmt.Fprint(os.Stdout, msg) }
+
+func failoverStateFunc(orchestrator *supervisor.Manager) func() *vpn.FailoverState {
+	return func() *vpn.FailoverState {
+		if orchestrator == nil {
+			return nil
+		}
+		for _, p := range orchestrator.Payloads() {
+			if fc, ok := p.(*vpn.FailoverController); ok {
+				st := fc.State()
+				return &st
+			}
+		}
+		return nil
+	}
+}

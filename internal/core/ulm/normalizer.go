@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package ulm
 
 import (
@@ -143,12 +146,15 @@ func (n *streamNormalizer) cleanDomain(d string) string {
 		d = d[:idx]
 	}
 	d = strings.ToLower(strings.TrimRight(d, "."))
-	if d == "" || net.ParseIP(d) != nil {
+	if d == "" || strings.HasPrefix(d, ".") || strings.Contains(d, "..") || net.ParseIP(d) != nil {
 		return ""
 	}
 
 	ascii, err := n.profile.ToASCII(d)
 	if err != nil {
+		return ""
+	}
+	if strings.HasPrefix(ascii, ".") || strings.HasSuffix(ascii, ".") || strings.Contains(ascii, "..") {
 		return ""
 	}
 	if strings.Contains(ascii, ".") && len(ascii) >= 3 && len(ascii) <= 255 {

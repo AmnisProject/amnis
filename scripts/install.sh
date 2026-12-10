@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (c) 2026 Amnis Project
+# SPDX-License-Identifier: AGPL-3.0-only
 # -----------------------------------------------------------------------------
 # Amnis Zero-User Entware Installer for Keenetic Routers (MIPSle / ARM64)
 # Usage: curl -fsSL https://raw.githubusercontent.com/AmnisProject/amnis/main/scripts/install.sh | sh

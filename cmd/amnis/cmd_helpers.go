@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package main
 
 import (
@@ -86,7 +89,7 @@ func registerVPNPayloads(
 		if useUserspace {
 			uv := vpn.NewUserspaceProvisioner(conn.ID, netMgr, l)
 			ifaceName := "awg0"
-			if conn.Interface != "" && strings.HasPrefix(conn.Interface, "awg") {
+			if vpn.IsValidUserspaceIface(conn.Interface) {
 				ifaceName = conn.Interface
 				uv.SetInterfaceName(ifaceName)
 			} else if userspaceIdx > 0 {

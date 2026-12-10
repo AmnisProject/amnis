@@ -1,12 +1,17 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package network
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net"
 	"net/url"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/AmnisProject/amnis/internal/core/platform"
 )
@@ -32,11 +37,9 @@ type TrustPolicy struct {
 func NewDefaultPolicy() *TrustPolicy {
 	p := platform.DefaultPaths()
 	allowed := []string{
-		"/opt",
 		"/tmp",
-		"/var/run",
 	}
-	for _, dir := range []string{p.ConfigDir, p.DataDir, p.CacheDir} {
+	for _, dir := range []string{p.ConfigDir, p.DataDir, p.CacheDir, p.VPNProfilesDir} {
 		if dir != "" {
 			allowed = append(allowed, dir)
 		}
@@ -86,12 +89,65 @@ func (p *TrustPolicy) ValidateURL(u *url.URL) error {
 }
 
 func isBlockedIP(ip net.IP) bool {
+	if ip == nil {
+		return true
+	}
+	if ip4 := ip.To4(); ip4 != nil {
+		// RFC 6598 Shared Address Space (CGNAT 100.64.0.0/10) and reserved 240.0.0.0/4.
+		if (ip4[0] == 100 && ip4[1]&0xc0 == 64) || ip4[0] >= 240 {
+			return true
+		}
+	}
 	return ip.IsLoopback() ||
 		ip.IsPrivate() ||
 		ip.IsLinkLocalUnicast() ||
 		ip.IsLinkLocalMulticast() ||
 		ip.IsMulticast() ||
 		ip.IsUnspecified()
+}
+
+// SafeDialContext resolves hostnames and refuses connections to loopback/private/non-routable IPs
+// (mitigating DNS rebinding SSRF) unless the literal host IP is explicitly allowlisted in the policy.
+func (p *TrustPolicy) SafeDialContext(dialer *net.Dialer) func(ctx context.Context, network, addr string) (net.Conn, error) {
+	if dialer == nil {
+		dialer = &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
+	}
+	return func(ctx context.Context, network, addr string) (net.Conn, error) {
+		host, port, err := net.SplitHostPort(addr)
+		if err != nil {
+			return nil, fmt.Errorf("security: invalid dial address %q: %w", addr, err)
+		}
+		if ip := net.ParseIP(host); ip != nil {
+			if isBlockedIP(ip) && (p == nil || !p.isDomainAllowed(strings.ToLower(host))) {
+				return nil, fmt.Errorf("%w: %s", ErrSSRFDetected, ip.String())
+			}
+			return dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+		}
+
+		ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+		if err != nil {
+			return nil, err
+		}
+		var allowed []net.IP
+		for _, ipAddr := range ips {
+			if isBlockedIP(ipAddr.IP) {
+				return nil, fmt.Errorf("%w: %s resolved to %s", ErrSSRFDetected, host, ipAddr.IP.String())
+			}
+			allowed = append(allowed, ipAddr.IP)
+		}
+		if len(allowed) == 0 {
+			return nil, fmt.Errorf("%w: no usable IP for %s", ErrSSRFDetected, host)
+		}
+		var lastErr error
+		for _, ip := range allowed {
+			conn, dErr := dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+			if dErr == nil {
+				return conn, nil
+			}
+			lastErr = dErr
+		}
+		return nil, lastErr
+	}
 }
 
 // ValidatePath prevents directory traversal, prefix bypasses (/opt_evil), and symlink escapes.
@@ -113,19 +169,36 @@ func (p *TrustPolicy) ValidatePath(path string) error {
 	}
 	absPath = filepath.Clean(absPath)
 
-	// Resolve symlinks if the file or its parent exists to prevent symlink escapes.
-	resolvedPath := absPath
-	if eval, evalErr := filepath.EvalSymlinks(absPath); evalErr == nil {
-		resolvedPath = filepath.Clean(eval)
-	} else if parentEval, pErr := filepath.EvalSymlinks(filepath.Dir(absPath)); pErr == nil {
-		resolvedPath = filepath.Clean(filepath.Join(parentEval, filepath.Base(absPath)))
-	}
+	// Walk up to the nearest existing ancestor and resolve symlinks to prevent symlink escapes
+	// even when nested subdirectories do not yet exist.
+	resolvedPath := resolveWithExistingAncestor(absPath)
 
 	if !p.isPathInSandbox(absPath) || !p.isPathInSandbox(resolvedPath) {
 		return fmt.Errorf("%w: %s is outside sandbox", ErrInvalidPath, absPath)
 	}
 
 	return nil
+}
+
+func resolveWithExistingAncestor(absPath string) string {
+	cur := absPath
+	var tail []string
+	for {
+		if eval, err := filepath.EvalSymlinks(cur); err == nil {
+			parts := make([]string, 0, len(tail)+1)
+			parts = append(parts, eval)
+			for i := len(tail) - 1; i >= 0; i-- {
+				parts = append(parts, tail[i])
+			}
+			return filepath.Clean(filepath.Join(parts...))
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return absPath
+		}
+		tail = append(tail, filepath.Base(cur))
+		cur = parent
+	}
 }
 
 func (p *TrustPolicy) isPathInSandbox(candidate string) bool {

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package dns
 
 import (
@@ -77,8 +80,9 @@ func TestDNSBridge_HandlePacket_Industrial(t *testing.T) {
 		clientAddr := &net.UDPAddr{IP: net.ParseIP("192.168.1.100"), Port: 12345}
 
 		var upConn *net.UDPConn
-		respBuf := make([]byte, 2048)
-		bridge.handleUDPPacket(lc, raw, respBuf, clientAddr, &upConn)
+		var upAddr string
+		respBuf := make([]byte, 4096)
+		bridge.handleUDPPacket(lc, raw, respBuf, clientAddr, &upConn, &upAddr)
 		if upConn != nil {
 			defer func() { _ = upConn.Close() }()
 		}
@@ -106,8 +110,9 @@ func TestDNSBridge_HandlePacket_Industrial(t *testing.T) {
 		clientAddr := &net.UDPAddr{IP: net.ParseIP("192.168.1.101"), Port: 12346}
 
 		var upConn *net.UDPConn
-		respBuf := make([]byte, 2048)
-		bridge.handleUDPPacket(lc, raw, respBuf, clientAddr, &upConn)
+		var upAddr string
+		respBuf := make([]byte, 4096)
+		bridge.handleUDPPacket(lc, raw, respBuf, clientAddr, &upConn, &upAddr)
 		if upConn != nil {
 			defer func() { _ = upConn.Close() }()
 		}
@@ -125,7 +130,8 @@ func TestDNSBridge_HandlePacket_Industrial(t *testing.T) {
 		defer func() { _ = lc.Close() }()
 
 		var upConn *net.UDPConn
-		bridge.handleUDPPacket(lc, []byte{0, 1, 2, 3}, make([]byte, 2048), &net.UDPAddr{IP: net.ParseIP("192.168.1.102"), Port: 12347}, &upConn)
+		var upAddr string
+		bridge.handleUDPPacket(lc, []byte{0, 1, 2, 3}, make([]byte, 4096), &net.UDPAddr{IP: net.ParseIP("192.168.1.102"), Port: 12347}, &upConn, &upAddr)
 	})
 
 	t.Run("Start Port Collision", func(t *testing.T) {
@@ -163,7 +169,8 @@ func TestDNSBridge_HandlePacket_Industrial(t *testing.T) {
 		}
 		raw, _ := query.Pack()
 		var upConn *net.UDPConn
-		bridge.handleUDPPacket(serverConn, raw, make([]byte, 2048), clientConn.LocalAddr().(*net.UDPAddr), &upConn)
+		var upAddr string
+		bridge.handleUDPPacket(serverConn, raw, make([]byte, 4096), clientConn.LocalAddr().(*net.UDPAddr), &upConn, &upAddr)
 
 		got := make([]byte, 512)
 		n, _, rerr := clientConn.ReadFromUDP(got)

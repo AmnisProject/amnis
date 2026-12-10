@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package api
 
 import (
@@ -25,6 +28,21 @@ func (s *Server) userListsDir() string {
 
 func isUserOrExternalProvider(id string) bool {
 	return strings.HasPrefix(id, "user-") || strings.HasPrefix(id, "ext-")
+}
+
+func (s *Server) writeUserListContent(id, raw string) (string, error) {
+	if len(raw) > maxLocalListBytes {
+		return "", errors.New("local list exceeds 512 KB limit")
+	}
+	listPath, err := s.safeUserListPath(id)
+	if err != nil {
+		return "", err
+	}
+	body := strings.TrimSpace(raw)
+	if body != "" {
+		body += "\n"
+	}
+	return listPath, atomicfs.WriteFile(listPath, []byte(body), 0o644)
 }
 
 func (s *Server) handleULMListCreate(w http.ResponseWriter, r *http.Request) {
@@ -70,18 +88,10 @@ func (s *Server) handleULMListCreate(w http.ResponseWriter, r *http.Request) {
 		}
 		prov = config.ProviderConfig{ID: "ext-" + slug, Name: name, URL: resolved, RouteID: routeID, Tags: tags}
 	case "local", "":
-		if len(req.Content) > maxLocalListBytes {
-			writeError(w, http.StatusBadRequest, "local list exceeds 512 KB limit")
-			return
-		}
 		id := "user-" + slug
-		listPath := filepath.Join(s.userListsDir(), id+".list")
-		content := strings.TrimSpace(req.Content)
-		if content != "" {
-			content += "\n"
-		}
-		if err := atomicfs.WriteFile(listPath, []byte(content), 0o644); err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
+		listPath, err := s.writeUserListContent(id, req.Content)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
 		prov = config.ProviderConfig{ID: id, Name: name, URL: listPath, RouteID: routeID, Tags: tags}
@@ -129,7 +139,12 @@ func (s *Server) handleULMListGet(w http.ResponseWriter, r *http.Request) {
 	}
 	content := ""
 	if strings.HasPrefix(id, "user-") {
-		if raw, err := os.ReadFile(found.URL); err == nil {
+		listPath, pathErr := s.safeUserListPath(id)
+		if pathErr != nil {
+			writeError(w, http.StatusBadRequest, pathErr.Error())
+			return
+		}
+		if raw, err := os.ReadFile(listPath); err == nil {
 			content = string(raw)
 		}
 	}
@@ -183,16 +198,11 @@ func (s *Server) handleULMListUpdate(w http.ResponseWriter, r *http.Request) {
 				c.ULM.Providers[i].URL = resolved
 			}
 			if strings.HasPrefix(id, "user-") {
-				if len(req.Content) > maxLocalListBytes {
-					return errors.New("local list exceeds 512 KB limit")
-				}
-				body := strings.TrimSpace(req.Content)
-				if body != "" {
-					body += "\n"
-				}
-				if err := atomicfs.WriteFile(c.ULM.Providers[i].URL, []byte(body), 0o644); err != nil {
+				listPath, err := s.writeUserListContent(id, req.Content)
+				if err != nil {
 					return err
 				}
+				c.ULM.Providers[i].URL = listPath
 			}
 			updated = c.ULM.Providers[i]
 			return nil
@@ -213,13 +223,17 @@ func (s *Server) handleULMListDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var removePath string
+	if strings.HasPrefix(id, "user-") {
+		var pathErr error
+		if removePath, pathErr = s.safeUserListPath(id); pathErr != nil {
+			writeError(w, http.StatusBadRequest, pathErr.Error())
+			return
+		}
+	}
 	if err := s.deps.ConfigMgr.Update(func(c *config.AmnisConfig) error {
 		kept := make([]config.ProviderConfig, 0, len(c.ULM.Providers))
 		for _, p := range c.ULM.Providers {
 			if p.ID == id {
-				if strings.HasPrefix(id, "user-") {
-					removePath = p.URL
-				}
 				continue
 			}
 			kept = append(kept, p)

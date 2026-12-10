@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { api, APIError } from './api';
 import type { UpdateCheckResponse } from './types';
 

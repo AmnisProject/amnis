@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package api
 
 import (
@@ -119,8 +122,12 @@ func (s *Server) handleSetupApply(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var hash string
-	if req.Password == "" && s.deps.ConfigMgr != nil && s.deps.ConfigMgr.Get().WebUI.PasswordHash != "" {
-		hash = s.deps.ConfigMgr.Get().WebUI.PasswordHash
+	var curCfg *config.AmnisConfig
+	if s.deps.ConfigMgr != nil {
+		curCfg = s.deps.ConfigMgr.Get()
+	}
+	if req.Password == "" && curCfg != nil && curCfg.WebUI.PasswordHash != "" {
+		hash = curCfg.WebUI.PasswordHash
 	} else {
 		var hErr error
 		hash, hErr = HashPassword(req.Password)
@@ -194,7 +201,7 @@ func (s *Server) handleSetupApply(w http.ResponseWriter, r *http.Request) {
 			SessionTTLHours: config.DefaultWebUISessionTTLHours,
 		},
 		DeployRuntime: true,
-		StartService:  true,
+		StartService:  !s.deps.SetupMode,
 	}
 
 	res, err := s.deps.SetupSvc.Apply(r.Context(), plan)
@@ -204,6 +211,7 @@ func (s *Server) handleSetupApply(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.auth.ConsumeSetup()
+	s.auth.RevokeAll()
 	sess, err := s.auth.CreateSession(time.Duration(config.DefaultWebUISessionTTLHours) * time.Hour)
 	if err == nil {
 		setSessionCookie(w, &sess)

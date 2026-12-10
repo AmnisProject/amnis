@@ -1,4 +1,6 @@
 #!/bin/sh /etc/rc.common
+# Copyright (c) 2026 Amnis Project
+# SPDX-License-Identifier: AGPL-3.0-only
 # Amnis Policy-Based VPN & DNS Micro-Proxy for OpenWrt (procd)
 
 START=96
@@ -26,7 +28,7 @@ stop_service() {
 }
 
 service_triggers() {
-	procd_add_reload_trigger "network" "firewall"
+	procd_add_reload_trigger "network"
 }
 
 reload_service() {

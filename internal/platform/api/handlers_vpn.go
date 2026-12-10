@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package api
 
 import (
@@ -217,16 +220,23 @@ func (s *Server) handleVPNActivePut(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := s.deps.ConfigMgr.Update(func(c *config.AmnisConfig) error {
-		c.Connections = []config.ActiveConnection{
-			{
-				ID:        "default",
-				Profile:   profile,
-				Interface: setup.InferSystemTunnelIface(profile),
-				Backend:   backend,
-				Enabled:   true,
-				RouteID:   req.RouteID,
-				Relay:     nextRelay,
-			},
+		nextConn := config.ActiveConnection{
+			ID:        "default",
+			Profile:   profile,
+			Interface: setup.InferSystemTunnelIface(profile),
+			Backend:   backend,
+			Enabled:   true,
+			RouteID:   req.RouteID,
+			Relay:     nextRelay,
+		}
+		if len(c.Connections) > 0 {
+			if c.Connections[0].ID != "" {
+				nextConn.ID = c.Connections[0].ID
+			}
+			nextConn.Failover = c.Connections[0].Failover
+			c.Connections[0] = nextConn
+		} else {
+			c.Connections = []config.ActiveConnection{nextConn}
 		}
 		return nil
 	}); err != nil {

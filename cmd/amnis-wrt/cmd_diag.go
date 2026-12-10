@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package main
 
 import (
@@ -12,6 +15,7 @@ import (
 	"time"
 
 	"github.com/AmnisProject/amnis/internal/cli"
+	"github.com/AmnisProject/amnis/internal/core/config"
 	"github.com/AmnisProject/amnis/internal/core/diag"
 	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/core/telemetry"
@@ -75,7 +79,7 @@ func renderStatusOnce(ctx context.Context, app *App, wantJSON bool) error {
 	doc := diag.RunDoctor(ctx, cfg, pidFile)
 
 	var snap telemetry.Snapshot
-	telemetry.NewIPSetProvider(telemetry.DefaultExec, "amnis_unlock").Provide(ctx, &snap)
+	telemetry.NewNFTSetProvider(telemetry.DefaultExec, openwrt.NFTTableName, config.DefaultIPSetName).Provide(ctx, &snap)
 
 	rep := openwrtStatusReport{
 		Platform:  paths.Platform,

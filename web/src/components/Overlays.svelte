@@ -1,3 +1,4 @@
+<!-- Copyright (c) 2026 Amnis Project | SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
   import { getToasts, dismissToast, getConfirm, resolveConfirm } from '../lib/ui.svelte';
   import { t } from '../lib/i18n.svelte';

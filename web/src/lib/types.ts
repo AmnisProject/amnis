@@ -1,9 +1,14 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 export interface AuthMeResponse {
   mode: 'authenticated' | 'unauthenticated' | 'setup_required' | 'setup_session';
   is_setup: boolean;
   has_password: boolean;
   setup_active: boolean;
   version: string;
+  license?: string;
+  source_url?: string;
 }
 
 export interface DNSUpstreamStat {
@@ -281,6 +286,8 @@ export interface VPNProfilesResponse {
 
 export interface SystemInfoResponse {
   version: string;
+  license?: string;
+  source_url?: string;
   platform?: 'keenetic' | 'openwrt' | string;
   supports_split_wifi?: boolean;
   model: string;

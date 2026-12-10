@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package main exports the embedded ULM 2.0 catalog as a static SHA-256 OTA feed
 // (manifest.json + builtin/*/*.list) ready for GitHub Pages publishing at /lists/.
 package main

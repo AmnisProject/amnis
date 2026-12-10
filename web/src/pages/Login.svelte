@@ -1,3 +1,4 @@
+<!-- Copyright (c) 2026 Amnis Project | SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
   import { api, APIError } from '../lib/api';
   import { getLang, setLang, t } from '../lib/i18n.svelte';
@@ -92,6 +93,10 @@
 
     <div class="muted mono" style="font-size: 11.5px; text-align: center;">
       {t('loginResetHint')}
+    </div>
+    <div class="muted mono" style="font-size: 11px; text-align: center; opacity: 0.85;">
+      GNU AGPL-3.0-only ·
+      <a href="https://github.com/AmnisProject/amnis" target="_blank" rel="noopener noreferrer" style="color: inherit; text-decoration: underline;">Source Code</a>
     </div>
   </section>
 </main>

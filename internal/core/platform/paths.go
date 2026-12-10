@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package platform defines router-agnostic filesystem path profiles and narrow
 // platform adapter contracts so internal/core stays decoupled from Keenetic Entware
 // or OpenWrt specifics.

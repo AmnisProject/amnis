@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package api implements the optional LAN-only Control API (REST JSON + SSE)
 // for Amnis using Go stdlib net/http, bcrypt password auth, CSRF guards, and one-time setup tokens.
 package api
@@ -118,6 +121,9 @@ func (a *AuthManager) ClaimSetupToken(candidate string) (Session, bool) {
 	if err != nil {
 		return Session{}, false
 	}
+	// Consume one-time token immediately on first successful claim.
+	a.setupToken = ""
+	a.setupExpires = time.Time{}
 	a.pruneLocked()
 	sess := Session{
 		ID:        sid,

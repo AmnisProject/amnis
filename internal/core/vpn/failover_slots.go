@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package vpn
 
 import (
@@ -95,4 +98,37 @@ func BuildFailoverSlots(conn *config.ActiveConnection, primaryCfg, backupCfg *pa
 		})
 	}
 	return slots
+}
+
+// State returns a thread-safe snapshot of the failover controller state.
+func (c *FailoverController) State() FailoverState {
+	if c == nil {
+		return FailoverState{}
+	}
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	st := FailoverState{
+		Enabled:             c.cfg.Enabled,
+		Mode:                c.cfg.EffectiveMode(),
+		FailoverActive:      c.activeIdx != 0,
+		SlotsCount:          len(c.slots),
+		SwitchCount:         c.switchCount,
+		ConsecutiveFailures: c.consecutiveFailures,
+		LastSwitchAt:        c.lastSwitchAt,
+		LastReason:          c.lastReason,
+	}
+	if c.activeIdx >= 0 && c.activeIdx < len(c.slots) {
+		active := c.slots[c.activeIdx]
+		st.ActiveKind = active.Kind
+		st.ActiveProfile = active.Profile
+		st.ActiveEndpoint = active.Endpoint
+	}
+	return st
+}
+
+func (c *FailoverController) now() time.Time {
+	if c.nowFn != nil {
+		return c.nowFn()
+	}
+	return time.Now()
 }

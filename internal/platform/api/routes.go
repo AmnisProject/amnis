@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package api
 
 import (
@@ -73,7 +76,7 @@ func (s *Server) Handler() http.Handler {
 	if s.deps.StaticHandler != nil {
 		mux.Handle("/", s.deps.StaticHandler)
 	}
-	return withSecurityHeaders(withCSRFGuard(mux))
+	return s.withHostGuard(withSecurityHeaders(withCSRFGuard(mux)))
 }
 
 // ResolveLANBindAddr resolves the first private IPv4 address on the given bridge interface,

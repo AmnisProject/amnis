@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package cli provides vendor-neutral CLI command handlers and daemon wiring helpers
 // shared between cmd/amnis (Keenetic) and cmd/amnis-wrt (OpenWrt) with zero platform coupling.
 package cli

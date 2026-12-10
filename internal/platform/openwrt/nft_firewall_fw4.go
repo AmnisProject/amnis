@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package openwrt
 
 import (
@@ -34,7 +37,7 @@ func (m *NFTFirewallManager) syncFW4ForwardRules(ctx context.Context, ifaces []s
 			inc.WriteString("# Managed by Amnis: permit VPN forwarding and bypass fw4 flowtable offload for VPN tunnels.\n")
 			for _, iface := range sorted {
 				fmt.Fprintf(&inc, "oifname %q accept comment %q\n", iface, fw4VPNRuleComment)
-				fmt.Fprintf(&inc, "iifname %q accept comment %q\n", iface, fw4VPNRuleComment)
+				fmt.Fprintf(&inc, "iifname %q ct state established,related accept comment %q\n", iface, fw4VPNRuleComment)
 			}
 			if err := os.MkdirAll(filepath.Dir(m.fw4IncludePath), 0o755); err == nil {
 				_ = atomicfs.WriteFile(m.fw4IncludePath, []byte(inc.String()), 0o644)
@@ -53,7 +56,7 @@ func (m *NFTFirewallManager) syncFW4ForwardRules(ctx context.Context, ifaces []s
 		fmt.Fprintf(&script, "delete rule inet fw4 forward handle %s\n", h)
 	}
 	for _, iface := range sorted {
-		fmt.Fprintf(&script, "insert rule inet fw4 forward iifname %q accept comment %q\n", iface, fw4VPNRuleComment)
+		fmt.Fprintf(&script, "insert rule inet fw4 forward iifname %q ct state established,related accept comment %q\n", iface, fw4VPNRuleComment)
 		fmt.Fprintf(&script, "insert rule inet fw4 forward oifname %q accept comment %q\n", iface, fw4VPNRuleComment)
 	}
 	if script.Len() > 0 {

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package dns
 
 import (
@@ -92,7 +95,7 @@ func (b *AmnisDNSBridge) handleTCPConn(client *net.TCPConn) {
 	status, inject, devName := b.resolveClientDecision(clientIP, info)
 	var ips []string
 	if inject && len(resp) > 0 {
-		ips = b.processResponse(resp, info.domain, info.routeID)
+		ips = b.processResponse(snap.ctx, resp, info.domain, info.routeID)
 	}
 
 	_ = writeTCPDNSFrame(client, resp)

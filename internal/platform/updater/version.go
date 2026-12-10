@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package updater
 
 import (
@@ -5,12 +8,25 @@ import (
 	"fmt"
 	"net"
 	"os/exec"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
 )
+
+var releaseVersionPattern = regexp.MustCompile(`^v?\d+\.\d+\.\d+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$`)
+
+// ValidateReleaseVersion rejects path separators, traversal segments, and non-SemVer tags
+// before a version string is interpolated into release download URLs or filenames.
+func ValidateReleaseVersion(ver string) error {
+	v := strings.TrimSpace(ver)
+	if !releaseVersionPattern.MatchString(v) {
+		return fmt.Errorf("update: invalid release version %q", ver)
+	}
+	return nil
+}
 
 // ResolveArch maps runtime.GOARCH to GoReleaser archive and checksum suffixes.
 func ResolveArch(goarch string) (target, sumSuffix string, err error) {
@@ -83,16 +99,52 @@ func compareSemver(a, b string) (int, bool) {
 			return 1, true
 		}
 	}
-	aPre := strings.Contains(a, "-")
-	bPre := strings.Contains(b, "-")
+	aBase := strings.SplitN(a, "+", 2)[0]
+	bBase := strings.SplitN(b, "+", 2)[0]
+	_, aPreStr, aPre := strings.Cut(aBase, "-")
+	_, bPreStr, bPre := strings.Cut(bBase, "-")
 	switch {
 	case aPre && !bPre:
 		return -1, true
 	case !aPre && bPre:
 		return 1, true
+	case !aPre && !bPre:
+		return 0, true
 	default:
-		return strings.Compare(a, b), true
+		return comparePrerelease(aPreStr, bPreStr), true
 	}
+}
+
+func comparePrerelease(a, b string) int {
+	pa := strings.Split(a, ".")
+	pb := strings.Split(b, ".")
+	for i := 0; i < len(pa) && i < len(pb); i++ {
+		if pa[i] == pb[i] {
+			continue
+		}
+		na, errA := strconv.Atoi(pa[i])
+		nb, errB := strconv.Atoi(pb[i])
+		switch {
+		case errA == nil && errB == nil:
+			if na < nb {
+				return -1
+			}
+			return 1
+		case errA == nil:
+			return -1
+		case errB == nil:
+			return 1
+		default:
+			return strings.Compare(pa[i], pb[i])
+		}
+	}
+	if len(pa) < len(pb) {
+		return -1
+	}
+	if len(pa) > len(pb) {
+		return 1
+	}
+	return 0
 }
 
 func parseSemverCore(v string) ([3]int, bool) {
