@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package dns
 
 import (
@@ -42,6 +45,7 @@ func (b *AmnisDNSBridge) handleUDPPacket(
 	data, respBuf []byte,
 	clientAddr *net.UDPAddr,
 	upstream **net.UDPConn,
+	cachedAddr *string,
 ) {
 	start := time.Now()
 	snap := b.snapshotSettings()
@@ -62,7 +66,7 @@ func (b *AmnisDNSBridge) handleUDPPacket(
 		return
 	}
 
-	rn, usedUpstream, err := b.relayUDP(data, respBuf, info.domain, info.txID, snap, upstream)
+	rn, usedUpstream, err := b.relayUDP(data, respBuf, info.domain, info.txID, snap, upstream, cachedAddr)
 	if err != nil {
 		b.l.Warn("DNS upstream relay failed",
 			slog.String("domain", info.domain),
@@ -74,7 +78,7 @@ func (b *AmnisDNSBridge) handleUDPPacket(
 	status, inject, devName := b.resolveClientDecision(clientIP, info)
 	var ips []string
 	if inject && rn > 0 {
-		ips = b.processResponse(respBuf[:rn], info.domain, info.routeID)
+		ips = b.processResponse(snap.ctx, respBuf[:rn], info.domain, info.routeID)
 	}
 
 	_, _ = conn.WriteToUDP(respBuf[:rn], clientAddr)
@@ -94,6 +98,9 @@ func (b *AmnisDNSBridge) inspectQuery(data []byte, disableIPv6 bool) (queryInspe
 	hdr, err := parser.Start(data)
 	if err != nil {
 		b.l.Debug("failed to parse DNS header", slog.Any(logger.KeyError, err))
+		return queryInspection{}, false
+	}
+	if hdr.Response {
 		return queryInspection{}, false
 	}
 
@@ -151,6 +158,7 @@ func (b *AmnisDNSBridge) relayUDP(
 	expectedID uint16,
 	snap dnsSettingsSnapshot,
 	cached **net.UDPConn,
+	cachedAddr *string,
 ) (n int, usedUpstream string, err error) {
 	// 1. Private Split-DNS zones take strict precedence and never leak to public DoH/WAN.
 	if zoneDomain, zoneUp, ok := snap.splitZones.Resolve(domain); ok {
@@ -171,10 +179,16 @@ func (b *AmnisDNSBridge) relayUDP(
 	}
 
 	upstreamAddr := snap.upstreamAddr
+	if *cached != nil && *cachedAddr != upstreamAddr {
+		_ = (*cached).Close()
+		*cached = nil
+		*cachedAddr = ""
+	}
 	if *cached == nil {
 		c, err := net.DialTimeout("udp", upstreamAddr, fallbackDialTimeout)
 		if err == nil {
 			*cached = c.(*net.UDPConn)
+			*cachedAddr = upstreamAddr
 		}
 	}
 
@@ -186,6 +200,7 @@ func (b *AmnisDNSBridge) relayUDP(
 		// Reset socket on error/timeout so late replies cannot poison subsequent queries.
 		_ = (*cached).Close()
 		*cached = nil
+		*cachedAddr = ""
 	}
 
 	// If a custom local upstream (e.g. AdGuard Home) failed, fail over to NDM DoH first.

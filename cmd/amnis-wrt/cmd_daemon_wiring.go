@@ -1,10 +1,12 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package main
 
 import (
 	"context"
 	"fmt"
 	"log/slog"
-	"strings"
 	"time"
 
 	"github.com/AmnisProject/amnis/internal/cli"
@@ -28,16 +30,25 @@ func attachOpenWrtControlAPI(
 	app *App, cfg *config.AmnisConfig, cfgMgr *config.Manager, hub *telemetry.Hub,
 	ulmCoord *ulm.Coordinator, devTracker *devices.Tracker, dnsBridge *dns.AmnisDNSBridge,
 	anchorBridge string, orchestrator *supervisor.Manager,
-) {
+) *api.Server {
 	if cfg == nil || !cfg.WebUI.Enabled {
-		return
+		return nil
 	}
 	hub.EnableHistory(120)
 	srv := api.NewServer(&api.Deps{
 		ConfigMgr: cfgMgr, Hub: hub, ULMCoord: ulmCoord, DevTracker: devTracker,
 		DNSBridge: dnsBridge, VPNStore: app.vpnStoreInstance(),
 		Platform: openwrt.NewAPIController(app.netstack(), anchorBridge),
-		NetMgr:   app.netstack(), SetupSvc: app.newSetupService(cfgMgr),
+		NetMgr:   app.netstack(),
+		FailoverState: func() *vpn.FailoverState {
+			for _, p := range orchestrator.Payloads() {
+				if fc, ok := p.(*vpn.FailoverController); ok {
+					st := fc.State()
+					return &st
+				}
+			}
+			return nil
+		},
 		Updater: updater.NewService(&updater.Config{
 			CurrentVersion: version, RepoURL: updater.DefaultReleaseRepo,
 			ArchivePrefix: "amnis-wrt", ChecksumName: "checksums-openwrt.txt",
@@ -50,6 +61,7 @@ func attachOpenWrtControlAPI(
 	})
 	dnsBridge.SetEventSink(srv.Broker().PublishDNS)
 	orchestrator.Register(srv)
+	return srv
 }
 
 func registerOpenWrtVPNPayloads(cfg *config.AmnisConfig, fetcher vpn.DataFetcher, netMgr netstack.Manager, orchestrator *supervisor.Manager, l *logger.Logger) string {
@@ -78,7 +90,7 @@ func registerOpenWrtVPNPayloads(cfg *config.AmnisConfig, fetcher vpn.DataFetcher
 		}
 		uv := vpn.NewUserspaceProvisioner(conn.ID, netMgr, l)
 		ifaceName := "awg0"
-		if conn.Interface != "" && strings.HasPrefix(conn.Interface, "awg") {
+		if vpn.IsValidUserspaceIface(conn.Interface) {
 			ifaceName = conn.Interface
 		} else if userspaceIdx > 0 {
 			ifaceName = fmt.Sprintf("awg%d", userspaceIdx)
@@ -104,6 +116,7 @@ func runPeriodicMaintenance(ctx context.Context, cfgMgr *config.Manager, netMgr 
 		case <-ctx.Done():
 			return
 		case <-ruleTicker.C:
+			cfgMgr.ReloadIfModified()
 			curCfg := cfgMgr.Get()
 			cli.EnsureRouteIPSets(ctx, curCfg, netMgr, ulmCoord, l)
 			cli.ApplyRouteMangleRules(ctx, curCfg, netMgr, nil, l)

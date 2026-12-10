@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package ulm
 
 import (
@@ -52,10 +55,13 @@ func (c *Coordinator) refreshProvider(ctx context.Context, p *Provider, engine E
 
 	tr, commit := c.cache.SaveWithTee(ctx, p, r)
 	srcLabel := providerSourceLabel(p)
-	var count uint64
+	type stagedItem struct {
+		content string
+		ctype   ContentType
+	}
+	staged := make([]stagedItem, 0, 256)
 	err = c.normalizer.Normalize(ctx, tr, func(content string, ctype ContentType) {
-		addNormalizedEntry(engine, l3, content, ctype, routeID, srcLabel)
-		count++
+		staged = append(staged, stagedItem{content: content, ctype: ctype})
 	})
 	_ = tr.Close()
 
@@ -67,25 +73,30 @@ func (c *Coordinator) refreshProvider(ctx context.Context, p *Provider, engine E
 		return err
 	}
 
+	count := uint64(len(staged))
+	if prevEntries > 0 && count < prevEntries/2 && count < 10 {
+		if d, ok := tr.(interface{ Discard() }); ok {
+			d.Discard()
+		}
+		c.setProviderStatus(p, StatusSuspicious)
+		c.logger.Warn("sanity check failed: provider list significantly shrunken; discarding update",
+			slog.String("provider", p.ID), slog.Uint64("entries", count))
+		return fmt.Errorf("ulm: sanity check failed for %s (%d entries vs previous %d)", p.ID, count, prevEntries)
+	}
+
 	if err := commit(); err != nil {
 		c.setProviderStatus(p, StatusError)
 		return err
 	}
 
-	status := StatusSuccess
-	now := time.Now().Unix()
-	if prevEntries > 0 && count < prevEntries/2 && count < 10 {
-		status = StatusSuspicious
-		c.logger.Warn("sanity check failed: provider list significantly shrunken",
-			slog.String("provider", p.ID), slog.Uint64("entries", count))
+	for _, item := range staged {
+		addNormalizedEntry(engine, l3, item.content, item.ctype, routeID, srcLabel)
 	}
 
 	c.mu.Lock()
 	p.Entries = count
-	p.Status = status
-	if status == StatusSuccess {
-		p.LastSuccess = now
-	}
+	p.Status = StatusSuccess
+	p.LastSuccess = time.Now().Unix()
 	c.mu.Unlock()
 	return nil
 }

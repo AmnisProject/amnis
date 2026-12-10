@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package vpn
 
 import (
@@ -25,24 +28,26 @@ const (
 
 // UserspaceProvisioner manages an amneziawg-go userspace TUN tunnel via UAPI.
 type UserspaceProvisioner struct {
-	mu           sync.RWMutex
-	serviceID    string
-	ifaceName    string
-	routeID      uint32
-	binPath      string
-	sockDir      string
-	net          netstack.Manager
-	log          *logger.Logger
-	status       supervisor.ServiceStatus
-	cfg          *parsers.TransportConfig
-	startedAt    time.Time
-	maxStale     time.Duration
-	startupGrace time.Duration
-	nowFn        func() time.Time
-	procMutex    sync.Mutex
-	cmd          *exec.Cmd
-	procStop     context.CancelFunc
-	procDone     chan struct{}
+	mu            sync.RWMutex
+	opMu          sync.Mutex
+	serviceID     string
+	ifaceName     string
+	routeID       uint32
+	binPath       string
+	sockDir       string
+	net           netstack.Manager
+	log           *logger.Logger
+	status        supervisor.ServiceStatus
+	cfg           *parsers.TransportConfig
+	startedAt     time.Time
+	liveHandshake bool
+	maxStale      time.Duration
+	startupGrace  time.Duration
+	nowFn         func() time.Time
+	procMutex     sync.Mutex
+	cmd           *exec.Cmd
+	procStop      context.CancelFunc
+	procDone      chan struct{}
 }
 
 // NewUserspaceProvisioner creates a new userspace AWG 3.1+ provisioner.
@@ -64,7 +69,7 @@ func NewUserspaceProvisioner(id string, ns netstack.Manager, l *logger.Logger) *
 
 // SetInterfaceName overrides the default TUN interface name (awg0) before Start.
 func (p *UserspaceProvisioner) SetInterfaceName(name string) {
-	if name == "" {
+	if !IsValidUserspaceIface(name) {
 		return
 	}
 	p.mu.Lock()
@@ -122,9 +127,13 @@ func (p *UserspaceProvisioner) PreStart(ctx context.Context) error {
 
 // Start spawns amneziawg-go with a dedicated lifecycle context, applies UAPI config, and wires PBR.
 func (p *UserspaceProvisioner) Start(ctx context.Context) error {
+	p.opMu.Lock()
+	defer p.opMu.Unlock()
+
 	p.mu.Lock()
 	cfg, iface := p.cfg, p.ifaceName
 	p.status = supervisor.StatusStarting
+	p.liveHandshake = false
 	p.mu.Unlock()
 
 	if cfg == nil {
@@ -185,6 +194,9 @@ func (p *UserspaceProvisioner) Start(ctx context.Context) error {
 }
 
 func (p *UserspaceProvisioner) configureTunnelDataPlane(ctx context.Context, cfg *parsers.TransportConfig) error {
+	p.mu.RLock()
+	iface := p.ifaceName
+	p.mu.RUnlock()
 	var cidr string
 	if len(cfg.Address) > 0 {
 		cidr = cfg.Address[0]
@@ -193,8 +205,8 @@ func (p *UserspaceProvisioner) configureTunnelDataPlane(ctx context.Context, cfg
 	if mtu <= 0 {
 		mtu = defaultUserspaceMTU
 	}
-	if err := p.net.Network().ConfigureInterface(p.ifaceName, cidr, mtu); err != nil {
-		return fmt.Errorf("vpn-uapi: failed to configure %s link: %w", p.ifaceName, err)
+	if err := p.net.Network().ConfigureInterface(iface, cidr, mtu); err != nil {
+		return fmt.Errorf("vpn-uapi: failed to configure %s link: %w", iface, err)
 	}
 	return p.ReconcilePBR(ctx)
 }

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package catalog provides the single-source-of-truth registry, linter,
 // disk synchronization, and SHA-256 OTA feed support for Amnis unlock/bypass lists.
 package catalog

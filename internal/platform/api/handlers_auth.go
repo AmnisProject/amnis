@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package api
 
 import (
@@ -5,6 +8,7 @@ import (
 	"time"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
+	"github.com/AmnisProject/amnis/internal/core/platform"
 )
 
 func (s *Server) handleAuthMe(w http.ResponseWriter, r *http.Request) {
@@ -17,16 +21,21 @@ func (s *Server) handleAuthMe(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	authenticated := false
 	if c, err := r.Cookie(SessionCookieName); err == nil {
 		if sess, ok := s.auth.ValidateSession(c.Value); ok {
+			authenticated = true
 			if sess.IsSetup {
 				mode = "setup_session"
 				isSetup = true
 			} else {
 				mode = "authenticated"
 			}
+		} else {
+			clearSessionCookie(w)
 		}
-	} else if s.deps.SetupMode || (!hasPassword && s.auth.HasActiveSetupToken()) {
+	}
+	if !authenticated && (s.deps.SetupMode || (!hasPassword && s.auth.HasActiveSetupToken())) {
 		mode = "setup_required"
 	}
 
@@ -36,6 +45,8 @@ func (s *Server) handleAuthMe(w http.ResponseWriter, r *http.Request) {
 		"has_password": hasPassword,
 		"setup_active": s.auth.HasActiveSetupToken(),
 		"version":      s.deps.Version,
+		"license":      platform.LicenseSPDX,
+		"source_url":   platform.SourceURL,
 	})
 }
 
@@ -84,6 +95,14 @@ func (s *Server) handleAuthLogout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleAuthPassword(w http.ResponseWriter, r *http.Request) {
+	if !s.limiter.Allow(r.RemoteAddr) {
+		writeError(w, http.StatusTooManyRequests, "too many password change attempts; try again in 1 minute")
+		return
+	}
+	if s.deps.ConfigMgr == nil {
+		writeError(w, http.StatusServiceUnavailable, "config manager unavailable")
+		return
+	}
 	var req struct {
 		CurrentPassword string `json:"current_password"`
 		NewPassword     string `json:"new_password"`

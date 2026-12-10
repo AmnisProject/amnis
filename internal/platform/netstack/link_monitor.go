@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package netstack provides a unified facade for Linux networking stack operations.
 package netstack
 
@@ -105,7 +108,7 @@ func (m *LinkMonitor) ConfigureInterface(name, cidr string, mtu int) error {
 
 // DisableIPv6 disables IPv6 on a validated interface name via /proc/sys.
 func (m *LinkMonitor) DisableIPv6(iface string) error {
-	if iface == "" || strings.ContainsAny(iface, "/\\.\x00 ") {
+	if iface == "" || iface == "." || iface == ".." || strings.Contains(iface, "..") || strings.ContainsAny(iface, "/\\\x00 ") {
 		return fmt.Errorf("netstack: invalid interface name %q", iface)
 	}
 	start := time.Now()

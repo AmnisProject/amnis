@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package ulm
 
 import (
@@ -52,23 +55,41 @@ func (f *Fetcher) Fetch(ctx context.Context, p *Provider) (io.ReadCloser, error)
 		return nil, fmt.Errorf("ulm: secure fetch failed: %w", err)
 	}
 
-	// Safety: Wrap in LimitReader to prevent OOM on MIPS
+	// Safety: Enforce strict DefaultMaxFetchSize error (not silent truncation) to prevent OOM on MIPS.
 	return &fetchReadCloser{
-		Reader: io.LimitReader(stream, DefaultMaxFetchSize),
-		Closer: stream,
+		reader:    stream,
+		closer:    stream,
+		remaining: DefaultMaxFetchSize,
 	}, nil
 }
 
-// fetchReadCloser ensures the underlying stream is closed.
+// fetchReadCloser enforces a hard byte limit and ensures the underlying stream is closed.
 type fetchReadCloser struct {
-	io.Reader
-	io.Closer
+	reader    io.Reader
+	closer    io.Closer
+	remaining int64
 }
 
 func (f *fetchReadCloser) Read(p []byte) (n int, err error) {
-	return f.Reader.Read(p)
+	if f.remaining <= 0 {
+		var probe [1]byte
+		pn, perr := f.reader.Read(probe[:])
+		if pn > 0 {
+			return 0, fmt.Errorf("ulm: list exceeds %d byte safety limit", DefaultMaxFetchSize)
+		}
+		if perr != nil {
+			return 0, perr
+		}
+		return 0, io.EOF
+	}
+	if int64(len(p)) > f.remaining {
+		p = p[:f.remaining]
+	}
+	n, err = f.reader.Read(p)
+	f.remaining -= int64(n)
+	return n, err
 }
 
 func (f *fetchReadCloser) Close() error {
-	return f.Closer.Close()
+	return f.closer.Close()
 }

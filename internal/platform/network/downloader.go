@@ -1,11 +1,16 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package network
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"time"
@@ -32,17 +37,33 @@ func NewDownloader(l *logger.Logger, policy *TrustPolicy) *Downloader {
 	}
 }
 
+// NewSafeHTTPClient builds an HTTP client enforcing TrustPolicy on redirects and resolved dial IPs.
+func NewSafeHTTPClient(timeout time.Duration, policy *TrustPolicy) *http.Client {
+	return newPolicyHTTPClient(timeout, policy)
+}
+
 func newPolicyHTTPClient(timeout time.Duration, policy *TrustPolicy) *http.Client {
+	transport := &http.Transport{
+		Proxy:               nil,
+		DialContext:         policy.SafeDialContext(&net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}),
+		TLSClientConfig:     &tls.Config{MinVersion: tls.VersionTLS12},
+		ForceAttemptHTTP2:   true,
+		MaxIdleConns:        8,
+		IdleConnTimeout:     60 * time.Second,
+		TLSHandshakeTimeout: 10 * time.Second,
+	}
 	return &http.Client{
-		Timeout: timeout,
+		Timeout:   timeout,
+		Transport: transport,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= maxRedirects {
 				return errors.New("security: too many redirects")
 			}
-			if policy != nil {
-				if err := policy.ValidateURL(req.URL); err != nil {
-					return fmt.Errorf("redirect blocked: %w", err)
-				}
+			if policy == nil {
+				return ErrUntrustedDomain
+			}
+			if err := policy.ValidateURL(req.URL); err != nil {
+				return fmt.Errorf("redirect blocked: %w", err)
 			}
 			return nil
 		},
@@ -60,6 +81,9 @@ func (d *Downloader) Fetch(ctx context.Context, rawURL string) ([]byte, error) {
 		return nil, fmt.Errorf("downloader: invalid URL: %w", err)
 	}
 
+	if d.policy == nil {
+		return nil, ErrUntrustedDomain
+	}
 	if err = d.policy.ValidateURL(u); err != nil {
 		d.log.Error("security policy violation",
 			slog.String(logger.KeyOp, logger.OpFetchConfig),

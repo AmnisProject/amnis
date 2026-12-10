@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 export class APIError extends Error {
   status: number;
   constructor(status: number, message: string) {

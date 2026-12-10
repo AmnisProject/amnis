@@ -1,3 +1,4 @@
+<!-- Copyright (c) 2026 Amnis Project | SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api, APIError, formatBytes, formatDurationSec } from '../lib/api';
@@ -115,14 +116,14 @@
         { name: importName.trim() || 'imported.conf', raw: importRaw.trim() },
       );
       importRaw = '';
+      toast.ok(`${res.name} (${res.endpoint})`);
+      await load();
       selectedProfile = res.name;
       if (res.relay_host && res.relay_port) {
         relayEnabled = true;
         relayHost = res.relay_host;
         relayPort = res.relay_port;
       }
-      toast.ok(`${res.name} (${res.endpoint})`);
-      await load();
     } catch (err) {
       toast.err(err instanceof APIError ? err.message : 'Import failed');
     } finally {

@@ -1,7 +1,11 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package api
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"os"
 	"runtime"
@@ -53,6 +57,8 @@ func (s *Server) handleSystemInfo(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"version":             s.deps.Version,
+		"license":             platform.LicenseSPDX,
+		"source_url":          platform.SourceURL,
 		"platform":            caps.Platform,
 		"supports_split_wifi": supportsSplitWiFi,
 		"model":               model,
@@ -115,13 +121,15 @@ func readLogTail(path string, limit int, levelFilter string) ([]string, error) {
 		offset = size - maxLogTailReadBytes
 	}
 	if offset > 0 {
-		if _, err := f.Seek(offset, 0); err != nil {
-			return nil, err
+		if _, seekErr := f.Seek(offset, 0); seekErr != nil {
+			return nil, seekErr
 		}
 	}
-	buf := make([]byte, size-offset)
-	n, _ := f.Read(buf)
-	rawLines := strings.Split(string(buf[:n]), "\n")
+	buf, err := io.ReadAll(io.LimitReader(f, maxLogTailReadBytes))
+	if err != nil {
+		return nil, err
+	}
+	rawLines := strings.Split(string(buf), "\n")
 	if offset > 0 && len(rawLines) > 0 {
 		// Drop partial leading line after seeking into the middle of the file.
 		rawLines = rawLines[1:]

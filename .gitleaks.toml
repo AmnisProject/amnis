@@ -4,13 +4,19 @@ title = "Amnis Gitleaks Config"
 useDefault = true
 
 [[allowlists]]
-description = "Allow SOPS-encrypted files and gitignored input/ scratchpad"
+description = "Allow SOPS-encrypted ciphertext ONLY inside secrets/*.sops.* files"
+condition = "AND"
 paths = [
-    '''secrets/.*\.sops\..*''',
-    '''input/.*'''
+    '''secrets/.*\.sops\..*'''
 ]
 regexes = [
     '''ENC\[AES256_GCM,data:[^\]]+\]'''
+]
+
+[[allowlists]]
+description = "Allow gitignored input/ scratchpad"
+paths = [
+    '''input/.*'''
 ]
 
 [[allowlists]]

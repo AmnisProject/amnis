@@ -1,3 +1,4 @@
+<!-- Copyright (c) 2026 Amnis Project | SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api, APIError, setUnauthorizedHandler } from './lib/api';
@@ -112,8 +113,8 @@
     for (let i = 0; i < 14; i++) {
       await new Promise((r) => window.setTimeout(r, 900));
       try {
-        await api.get<StatusResponse>('/api/v1/status');
-        return;
+        const res = await fetch('/api/v1/auth/me', { credentials: 'same-origin' });
+        if (res.ok) return;
       } catch {
         // daemon still restarting
       }
@@ -127,7 +128,7 @@
       await waitForReconnect();
       globalState.restartRequired = false;
       toast.ok(t('saved'));
-      await refreshGlobalStatus();
+      await checkAuth();
     } catch (err) {
       toast.err(err instanceof APIError ? err.message : 'Restart failed');
     } finally {
@@ -329,6 +330,14 @@
         <Diagnostics version={auth.version} onLogout={() => void logout()} />
       {/if}
     </main>
+
+    <footer class="app-footer mono">
+      <span>Amnis {auth.version}</span>
+      <span>·</span>
+      <span>GNU AGPL-3.0-only</span>
+      <span>·</span>
+      <a href="https://github.com/AmnisProject/amnis" target="_blank" rel="noopener noreferrer">Source Code</a>
+    </footer>
   </div>
 {/if}
 
@@ -358,7 +367,14 @@
   .nav-btn:hover { color: var(--text); background: var(--bg-elev); border-color: transparent; }
   .nav-btn.active { background: var(--accent-dim); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 600; }
   .controls { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
-  .content { width: 100%; max-width: 1200px; margin: 0 auto; padding: 20px 16px 36px; }
+  .content { width: 100%; max-width: 1200px; margin: 0 auto; padding: 20px 16px 36px; flex: 1 0 auto; }
+  .app-footer {
+    width: 100%; max-width: 1200px; margin: 0 auto; padding: 10px 16px 18px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px;
+    font-size: 11px; color: var(--muted); border-top: 1px solid var(--border-subtle);
+  }
+  .app-footer a { color: var(--muted); text-decoration: underline; }
+  .app-footer a:hover { color: var(--text); }
 
   @media (max-width: 1020px) {
     .ver { display: none; }

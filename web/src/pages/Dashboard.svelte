@@ -1,3 +1,4 @@
+<!-- Copyright (c) 2026 Amnis Project | SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api, APIError, formatBytes, formatDurationSec, formatRate } from '../lib/api';
@@ -69,8 +70,8 @@
       for (let i = 0; i < 14; i++) {
         await new Promise((r) => window.setTimeout(r, 900));
         try {
-          await api.get<StatusResponse>('/api/v1/status');
-          break;
+          const probe = await fetch('/api/v1/auth/me', { credentials: 'same-origin' });
+          if (probe.ok) break;
         } catch {
           // waiting for daemon restart
         }

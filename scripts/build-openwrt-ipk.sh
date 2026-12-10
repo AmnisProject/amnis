@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (c) 2026 Amnis Project
+# SPDX-License-Identifier: AGPL-3.0-only
 # -----------------------------------------------------------------------------
 # Build a native OpenWrt 23.05 / 24.10+ .ipk package for cmd/amnis-wrt.
 # Usage:
@@ -94,6 +96,7 @@ if [ -x /etc/init.d/amnis ]; then
     /etc/init.d/amnis disable >/dev/null 2>&1 || true
 fi
 nft delete table inet amnis >/dev/null 2>&1 || true
+rm -f /usr/share/nftables.d/chain-pre/forward/100-amnis-vpn.nft
 exit 0
 EOF
 chmod 0755 "${CTRL_DIR}/prerm"

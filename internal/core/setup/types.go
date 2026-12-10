@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package setup provides the shared domain validation and activation engine
 // used by the interactive CLI wizard, JSON presets, and the WebUI Setup Wizard.
 package setup

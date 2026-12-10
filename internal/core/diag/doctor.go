@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package diag provides shared diagnostics (5-stage doctor, domain trace probe,
 // and sanitized diagnostic bundle collection) used by both CLI and Control API.
 package diag

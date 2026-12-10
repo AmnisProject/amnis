@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package atomicfs provides crash-safe atomic file writes with fsync for Flash-backed filesystems.
 package atomicfs
 

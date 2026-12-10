@@ -147,7 +147,7 @@ tasks:
   test:
     desc: Run tests with race detector
     cmds:
-      - go test -v -race -cover ./...
+      - AMNIS_STRICT_KEYS=1 go test -v -race -cover ./...
 
   fmt:
     desc: Format all go files using gofumpt

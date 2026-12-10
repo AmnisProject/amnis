@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package netstack
 
 import (
@@ -19,9 +22,10 @@ func (m *iptablesManager) SyncDeviceAccounting(ctx context.Context, vpnIface str
 		return nil
 	}
 
+	m.ensureAmnisForward(ctx)
 	_ = m.run(ctx, "-t", tableFilter, "-N", acctChain)
-	_, _ = m.ensureRule(ctx, []string{"-t", tableFilter, "-I", chainForward, "1", "-i", iface, "-j", acctChain})
-	_, _ = m.ensureRule(ctx, []string{"-t", tableFilter, "-I", chainForward, "1", "-o", iface, "-j", acctChain})
+	_, _ = m.ensureRule(ctx, []string{"-t", tableFilter, "-I", amnisForwardChain, "1", "-i", iface, "-j", acctChain})
+	_, _ = m.ensureRule(ctx, []string{"-t", tableFilter, "-I", amnisForwardChain, "1", "-o", iface, "-j", acctChain})
 
 	m.mu.Lock()
 	m.acctIface = iface

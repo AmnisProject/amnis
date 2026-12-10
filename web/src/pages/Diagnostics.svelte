@@ -1,3 +1,4 @@
+<!-- Copyright (c) 2026 Amnis Project | SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api, APIError, formatDurationSec } from '../lib/api';
@@ -161,6 +162,7 @@
         <div><span class="muted">Model:</span> <strong>{sysInfo?.model || (sysInfo?.platform === 'openwrt' ? 'OpenWrt' : 'Keenetic')}</strong></div>
         <div><span class="muted">{sysInfo?.platform === 'openwrt' ? 'OpenWrt:' : 'KeeneticOS:'}</span> <strong>{sysInfo?.os_release || '—'}</strong></div>
         <div><span class="muted">Amnis:</span> <strong>{sysInfo?.version || version || '—'} ({sysInfo?.arch || '—'})</strong></div>
+        <div><span class="muted">License:</span> <strong>{sysInfo?.license || 'AGPL-3.0-only'}</strong> · <a href={sysInfo?.source_url || 'https://github.com/AmnisProject/amnis'} target="_blank" rel="noopener noreferrer" style="color: var(--accent);">Source</a></div>
         <div><span class="muted">PID / Uptime:</span> <strong>{sysInfo?.pid || '—'} · {snap ? formatDurationSec(snap.system.uptime / 1e9) : '—'}</strong></div>
         <div><span class="muted">Segment / MAC:</span> <strong>{sysInfo?.segment || '—'} · {sysInfo?.xt_mac_backend || 'auto'}</strong></div>
         <div><span class="muted">VmRSS / Heap:</span> <strong>{snap ? `${(snap.system.proc_rss_kb / 1024).toFixed(1)} MB / ${(snap.system.go_heap_kb / 1024).toFixed(2)} MB (${snap.system.goroutines} gr)` : '—'}</strong></div>

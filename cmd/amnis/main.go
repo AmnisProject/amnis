@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package main
 
 import (
@@ -193,6 +196,7 @@ func dispatchCommand(ctx context.Context, cmdArgs []string, app *App) error {
 
 func renderVersion() {
 	fmt.Printf("amnis %s (commit %s, built %s, %s/%s)\n", version, commit, date, runtime.GOOS, runtime.GOARCH)
+	fmt.Printf("License: %s · Source: %s\n", platform.LicenseName, platform.SourceURL)
 }
 
 func printUsage() {

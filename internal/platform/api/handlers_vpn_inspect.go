@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package api
 
 import (
@@ -164,14 +167,22 @@ func (s *Server) handleVPNProfileDelete(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	name := filepath.Base(strings.TrimSpace(r.PathValue("name")))
-	if name == "" || name == "." || name == ".." || !strings.HasSuffix(name, ".conf") {
+	if name == "" || name == "." || name == ".." || (!strings.HasSuffix(name, ".conf") && !strings.HasSuffix(name, ".vpn")) {
 		writeError(w, http.StatusBadRequest, "invalid profile name")
 		return
 	}
 	cfg := s.deps.ConfigMgr.Get()
+	if cfg == nil {
+		writeError(w, http.StatusServiceUnavailable, "config unavailable")
+		return
+	}
 	for _, c := range cfg.Connections {
 		if c.Enabled && c.Profile == name {
 			writeError(w, http.StatusConflict, "cannot delete active VPN profile; switch active profile first")
+			return
+		}
+		if c.Failover != nil && c.Failover.Enabled && c.Failover.BackupProfile == name {
+			writeError(w, http.StatusConflict, "cannot delete failover backup VPN profile; update failover settings first")
 			return
 		}
 	}

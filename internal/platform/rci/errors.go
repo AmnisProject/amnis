@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package rci
 
 import (
@@ -30,31 +33,58 @@ func IsSessionBusy(err error) bool {
 		strings.Contains(strings.ToLower(err.Error()), "session")
 }
 
-// InspectResponse body for internal NDM errors.
-// Keenetic often returns 200 OK but with an 'error' object inside.
+// InspectResponse checks HTTP 200 RCI JSON bodies for embedded NDM error objects or status arrays.
 func InspectResponse(body []byte) error {
-	var rciResp struct {
-		Error   *Error `json:"error"`
-		Message string `json:"message"`
-		Status  string `json:"status"`
-	}
-
-	if err := json.Unmarshal(body, &rciResp); err != nil {
-		// If it's not our expected error structure, it might be valid data.
+	trimmed := strings.TrimSpace(string(body))
+	if trimmed == "" {
 		return nil
 	}
+	if strings.HasPrefix(trimmed, "[") {
+		var items []json.RawMessage
+		if err := json.Unmarshal(body, &items); err != nil {
+			return nil
+		}
+		for _, item := range items {
+			if err := inspectSingleObject(item); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	return inspectSingleObject(body)
+}
 
+func inspectSingleObject(raw []byte) error {
+	var rciResp struct {
+		Error   *Error          `json:"error"`
+		Message string          `json:"message"`
+		Status  json.RawMessage `json:"status"`
+	}
+	if err := json.Unmarshal(raw, &rciResp); err != nil {
+		return nil
+	}
 	if rciResp.Error != nil {
 		return rciResp.Error
 	}
-
-	// Some commands return 'status': 'error' without a full error object
-	if strings.EqualFold(rciResp.Status, "error") || strings.EqualFold(rciResp.Message, "error") {
-		return &Error{
-			Status:  rciResp.Status,
-			Message: rciResp.Message,
+	if len(rciResp.Status) > 0 {
+		var statusStr string
+		if err := json.Unmarshal(rciResp.Status, &statusStr); err == nil {
+			if strings.EqualFold(statusStr, "error") {
+				return &Error{Status: statusStr, Message: rciResp.Message}
+			}
+		} else {
+			var statusArr []Error
+			if err := json.Unmarshal(rciResp.Status, &statusArr); err == nil {
+				for i := range statusArr {
+					if strings.EqualFold(statusArr[i].Status, "error") {
+						return &statusArr[i]
+					}
+				}
+			}
 		}
 	}
-
+	if strings.EqualFold(rciResp.Message, "error") {
+		return &Error{Status: "error", Message: rciResp.Message}
+	}
 	return nil
 }

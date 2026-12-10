@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (c) 2026 Amnis Project
+# SPDX-License-Identifier: AGPL-3.0-only
 # -----------------------------------------------------------------------------
 # Build a native Entware/opkg .ipk package for Keenetic routers (mipsel-3.4 / aarch64-3.10).
 # Usage:

@@ -1,3 +1,4 @@
+<!-- Copyright (c) 2026 Amnis Project | SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
   import { api, APIError } from '../lib/api';
   import { t } from '../lib/i18n.svelte';

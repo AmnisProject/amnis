@@ -1,6 +1,9 @@
 # Amnis CI: Universal Cross-Compilation Engine (Go 1.27.4 + Zig CC + GoReleaser v2)
 FROM debian:bookworm-slim AS builder
 
+LABEL org.opencontainers.image.licenses="AGPL-3.0-only" \
+      org.opencontainers.image.source="https://github.com/AmnisProject/amnis"
+
 ARG GO_VERSION=1.27.4
 ARG ZIG_VERSION=0.17.0
 ARG GORELEASER_VERSION=2.19.0

@@ -1,3 +1,4 @@
+<!-- Copyright (c) 2026 Amnis Project | SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api, APIError } from '../lib/api';
@@ -87,6 +88,10 @@
     try {
       await api.post('/api/v1/setup/claim', { token: token.trim() });
       claimed = true;
+      token = '';
+      if (window.location.search) {
+        window.history.replaceState({}, '', window.location.pathname + '#setup');
+      }
       await loadAudit();
     } catch (err) {
       errorMsg = err instanceof APIError ? err.message : 'Invalid setup token';
@@ -240,7 +245,7 @@
         .map(([id]) => id);
       const res = await api.post<{ status: string; redirect_port?: number }>('/api/v1/setup/apply', {
         password,
-        bridge: isSplitWiFi ? 'br2' : segmentChoice || 'br0',
+        bridge: isSplitWiFi ? 'br2' : segmentChoice || defaultBridge,
         split_wifi: isSplitWiFi
           ? {
               enabled: true,

@@ -1,7 +1,11 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package keeneticvpn
 
 import (
 	"fmt"
+	"net"
 	"strconv"
 	"strings"
 
@@ -32,16 +36,9 @@ func (p *NativeProvisioner) mapToRCIConfig(name string, cfg *parsers.TransportCo
 		},
 	}
 
-	clientAddr := ""
-	if len(cfg.Address) > 0 {
-		clientAddr = cfg.Address[0]
-	} else if addr, ok := cfg.Auth["Address"]; ok {
-		clientAddr = addr
-	}
-	if clientAddr != "" {
-		parts := strings.Split(clientAddr, "/")
+	if clientAddr := selectFirstIPv4Addr(cfg.Address, cfg.Auth["Address"]); clientAddr != "" {
 		rciCfg.IP.Address = []rci.InterfaceAddrEntry{
-			{Address: parts[0], Mask: "255.255.255.255"},
+			{Address: clientAddr, Mask: "255.255.255.255"},
 		}
 	}
 
@@ -163,4 +160,18 @@ func obfsIntRange(obfs map[string]interface{}, key string) (minVal, maxVal *int)
 		}
 	}
 	return nil, nil
+}
+
+func selectFirstIPv4Addr(addrs []string, fallback string) string {
+	candidates := append([]string(nil), addrs...)
+	if fallback != "" {
+		candidates = append(candidates, fallback)
+	}
+	for _, raw := range candidates {
+		host := strings.TrimSpace(strings.Split(raw, "/")[0])
+		if ip := net.ParseIP(host); ip != nil && ip.To4() != nil {
+			return ip.To4().String()
+		}
+	}
+	return ""
 }

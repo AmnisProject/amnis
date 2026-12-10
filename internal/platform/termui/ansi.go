@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package termui provides zero-dependency ANSI terminal formatting, UTF-8 QR rendering,
 // and TTY password input shared across all Amnis router targets (Keenetic and OpenWrt).
 package termui

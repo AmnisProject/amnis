@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package ulm
 
 import (
@@ -71,14 +74,19 @@ func (e *radixEngine) AddWithSource(domain string, id RouteID, source string) {
 	defer e.mu.Unlock()
 
 	domain = strings.TrimSpace(strings.ToLower(domain))
-	if domain == "" {
-		e.logger.Debug("attempted to add empty domain", slog.Uint64("count", uint64(id)))
+	if domain == "" || strings.HasPrefix(domain, ".") || strings.Contains(domain, "..") {
+		e.logger.Debug("attempted to add invalid domain", slog.Uint64("count", uint64(id)))
+		return
+	}
+
+	// Defense-in-depth: refuse bare single-label TLDs (e.g. "com", ".ru") so Radix Tree can never match an entire TLD.
+	if !strings.Contains(domain, ".") {
 		return
 	}
 
 	curr := e.root
 	end := len(domain)
-	addedSeg := false
+	segCount := 0
 	for i := len(domain) - 1; i >= -1; i-- {
 		if i == -1 || domain[i] == '.' {
 			seg := domain[i+1 : end]
@@ -92,12 +100,12 @@ func (e *radixEngine) AddWithSource(domain string, id RouteID, source string) {
 					curr.children[seg] = next
 				}
 				curr = next
-				addedSeg = true
+				segCount++
 			}
 			end = i
 		}
 	}
-	if addedSeg {
+	if segCount >= 2 {
 		// RouteBypass (0) always takes precedence over unlock routes on the exact same domain.
 		if curr.isLeaf && curr.routeID == RouteBypass && id != RouteBypass {
 			return

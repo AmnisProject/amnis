@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package main
 
 import (
@@ -119,7 +122,7 @@ func runStart(
 	configureDNSBridge(dnsBridge, cfg, listenPort)
 	orchestrator.Register(dnsBridge)
 	hub.Register(newDNSTelemetryProvider(dnsBridge))
-	attachControlAPI(cfg, cfgMgr, hub, ulmCoord, devTracker, dnsBridge, client, netMgr, guard, orchestrator, l)
+	apiSrv := attachControlAPI(cfg, cfgMgr, hub, ulmCoord, devTracker, dnsBridge, client, netMgr, guard, orchestrator, l)
 	vpnIface := registerVPNPayloads(runCtx, cfg, guard, l, client, netMgr, orchestrator)
 	attachDeviceAccountant(runCtx, devTracker, netMgr, vpnIface)
 
@@ -127,8 +130,12 @@ func runStart(
 		l.Warn("service starting in PAUSED state — traffic interception disabled",
 			slog.String(logger.KeyOp, logger.OpStateChange))
 		_ = keenetic.InstallNDMHook(runCtx, keenetic.HookConfig{Bridge: bridgeIface, Port: listenPort, Mode: "paused", VPNIface: vpnIface})
+		if apiSrv != nil {
+			if err := apiSrv.Start(runCtx); err != nil {
+				l.Warn("control API failed to start in PAUSED state", slog.Any(logger.KeyError, err))
+			}
+		}
 	} else {
-		_ = keenetic.InstallNDMHook(runCtx, keenetic.HookConfig{Bridge: bridgeIface, Port: listenPort, Mode: config.DefaultDNSMode, VPNIface: vpnIface})
 		ensureRouteIPSets(runCtx, cfg, netMgr, nil, l)
 		applyRouteMangleRules(runCtx, cfg, netMgr, l)
 		_ = netMgr.Firewall().SetBlockQUIC(runCtx, cfg.Network.BlockQUIC)
@@ -142,6 +149,7 @@ func runStart(
 			})
 			return fmt.Errorf("start: orchestrator failed: %w", err)
 		}
+		_ = keenetic.InstallNDMHook(runCtx, keenetic.HookConfig{Bridge: bridgeIface, Port: listenPort, Mode: config.DefaultDNSMode, VPNIface: vpnIface})
 		go runPeriodicMaintenance(runCtx, cfgMgr, netMgr, ulmCoord, devTracker, l)
 	}
 
@@ -228,6 +236,7 @@ func runPeriodicMaintenance(ctx context.Context, cfgMgr *config.Manager, netMgr 
 		case <-ctx.Done():
 			return
 		case <-ruleTicker.C:
+			cfgMgr.ReloadIfModified()
 			curCfg := cfgMgr.Get()
 			ensureRouteIPSets(ctx, curCfg, netMgr, ulmCoord, l)
 			applyRouteMangleRules(ctx, curCfg, netMgr, l)

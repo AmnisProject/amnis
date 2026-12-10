@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cli
 
 import (
@@ -199,7 +202,16 @@ func RunWebSetupWizard(ctx context.Context, deps *api.Deps) error {
 
 	select {
 	case <-doneCh:
-		time.Sleep(500 * time.Millisecond)
+		// Wait briefly for HTTP 200 flush, then stop setup server BEFORE starting daemon to avoid EADDRINUSE.
+		time.Sleep(300 * time.Millisecond)
+		shutCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		_ = srv.Stop(shutCtx)
+		cancel()
+		if cp.SetupSvc != nil {
+			if err := cp.SetupSvc.StartService(ctx); err != nil {
+				return fmt.Errorf("webui setup: start service failed: %w", err)
+			}
+		}
 		RenderLines(
 			"\n  "+termui.BadgeOK("WebUI Setup Complete! Amnis is now running."),
 			"  Run "+termui.BoldAmber("amnis status")+" or "+termui.BoldCyan("amnis webui status")+" to verify.",

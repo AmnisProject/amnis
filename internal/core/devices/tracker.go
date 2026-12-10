@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package devices
 
 import (
@@ -131,9 +134,6 @@ func (t *Tracker) Refresh(ctx context.Context, policies []config.DevicePolicy) (
 			}
 		}
 		list = append(list, info)
-		if info.IP != "" {
-			byIP[info.IP] = info
-		}
 	}
 	sort.Slice(list, func(i, j int) bool {
 		if list[i].Active != list[j].Active {
@@ -144,6 +144,15 @@ func (t *Tracker) Refresh(ctx context.Context, policies []config.DevicePolicy) (
 		}
 		return strings.ToLower(list[i].Name) < strings.ToLower(list[j].Name)
 	})
+	for i := range list {
+		if list[i].IP == "" {
+			continue
+		}
+		// Active hosts take deterministic precedence over offline leases sharing the same IP.
+		if _, exists := byIP[list[i].IP]; !exists {
+			byIP[list[i].IP] = list[i]
+		}
+	}
 
 	prevBackend := ""
 	if cur := t.state.Load(); cur != nil {
@@ -160,7 +169,10 @@ func (t *Tracker) Refresh(ctx context.Context, policies []config.DevicePolicy) (
 
 // SyncKernel refreshes the hotspot cache and applies non-split device rules to the kernel firewall.
 func (t *Tracker) SyncKernel(ctx context.Context, policies []config.DevicePolicy) error {
-	list, _ := t.Refresh(ctx, policies)
+	list, fetchErr := t.Refresh(ctx, policies)
+	if fetchErr != nil {
+		return fetchErr
+	}
 	t.syncAccounting(ctx, list)
 	if t.applier == nil {
 		return nil
@@ -229,17 +241,5 @@ func (t *Tracker) Snapshot() PolicySnapshot {
 	}
 	copied := make([]DeviceInfo, len(cur.list))
 	copy(copied, cur.list)
-	return PolicySnapshot{
-		Backend: cur.backend,
-		Devices: copied,
-	}
-}
-
-func bestName(name, hostname, ip, mac string) string {
-	for _, s := range []string{name, hostname, ip, mac} {
-		if trimmed := strings.TrimSpace(s); trimmed != "" {
-			return trimmed
-		}
-	}
-	return mac
+	return PolicySnapshot{Backend: cur.backend, Devices: copied}
 }

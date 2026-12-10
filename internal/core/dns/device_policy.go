@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package dns
 
 import (
@@ -52,15 +55,16 @@ func (b *AmnisDNSBridge) resolveClientDecision(clientIP string, info queryInspec
 	return "PASS", false, devName
 }
 
-// processResponse extracts A records from a DNS reply and synchronously injects them
+// processResponse extracts safe public A records from a valid DNS reply and synchronously injects them
 // into the route-specific kernel IPSet with a tight timeout before the reply reaches the client.
-func (b *AmnisDNSBridge) processResponse(data []byte, domain string, routeID ulm.RouteID) []string {
+func (b *AmnisDNSBridge) processResponse(ctxBase context.Context, data []byte, domain string, routeID ulm.RouteID) []string {
 	if b.ipset == nil {
 		return nil
 	}
 
 	var parser dnsmessage.Parser
-	if _, err := parser.Start(data); err != nil {
+	hdr, err := parser.Start(data)
+	if err != nil || !hdr.Response || hdr.RCode != dnsmessage.RCodeSuccess {
 		return nil
 	}
 	for {
@@ -69,6 +73,7 @@ func (b *AmnisDNSBridge) processResponse(data []byte, domain string, routeID ulm
 		}
 	}
 
+	const maxInjectIPs = 32
 	var ips []string
 	for {
 		answer, err := parser.Answer()
@@ -77,7 +82,13 @@ func (b *AmnisDNSBridge) processResponse(data []byte, domain string, routeID ulm
 		}
 		if answer.Header.Type == dnsmessage.TypeA {
 			if a, ok := answer.Body.(*dnsmessage.AResource); ok {
-				ips = append(ips, net.IP(a.A[:]).String())
+				ip := net.IP(a.A[:])
+				if isSafePublicIPv4(ip) {
+					ips = append(ips, ip.String())
+					if len(ips) >= maxInjectIPs {
+						break
+					}
+				}
 			}
 		}
 	}
@@ -96,7 +107,6 @@ func (b *AmnisDNSBridge) processResponse(data []byte, domain string, routeID ulm
 		slog.String(logger.KeySet, targetSet),
 		slog.Int(logger.KeyBytes, len(ips)))
 
-	ctxBase := b.ctx
 	if ctxBase == nil {
 		ctxBase = context.Background()
 	}
@@ -109,4 +119,20 @@ func (b *AmnisDNSBridge) processResponse(data []byte, domain string, routeID ulm
 			slog.Any(logger.KeyError, err))
 	}
 	return ips
+}
+
+func isSafePublicIPv4(ip net.IP) bool {
+	ip4 := ip.To4()
+	if ip4 == nil {
+		return false
+	}
+	if ip4.IsUnspecified() || ip4.IsLoopback() || ip4.IsPrivate() ||
+		ip4.IsLinkLocalUnicast() || ip4.IsLinkLocalMulticast() || ip4.IsMulticast() {
+		return false
+	}
+	// Reject RFC 6598 CGNAT (100.64.0.0/10) and reserved 240.0.0.0/4.
+	if (ip4[0] == 100 && ip4[1]&0xc0 == 64) || ip4[0] >= 240 {
+		return false
+	}
+	return true
 }

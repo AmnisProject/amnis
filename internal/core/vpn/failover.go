@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package vpn
 
 import (
@@ -19,19 +22,26 @@ type FailoverTarget interface {
 	SetConfig(cfg *parsers.TransportConfig)
 }
 
+type handshakeReporter interface {
+	HasLiveHandshake() bool
+}
+
 var (
-	_ FailoverTarget        = (*UserspaceProvisioner)(nil)
-	_ supervisor.SelfHealer = (*FailoverController)(nil)
+	_ FailoverTarget          = (*UserspaceProvisioner)(nil)
+	_ supervisor.SelfHealer   = (*FailoverController)(nil)
+	_ supervisor.PBRRecoverer = (*FailoverController)(nil)
 )
 
 // FailoverController wraps a VPN FailoverTarget with anti-flap multi-path failover and optional auto-failback.
 type FailoverController struct {
 	mu                  sync.RWMutex
+	opMu                sync.Mutex
 	inner               FailoverTarget
 	cfg                 config.FailoverConfig
 	slots               []FailoverSlot
 	activeIdx           int
 	consecutiveFailures int
+	sameSlotRestarted   bool
 	switchCount         int
 	lastSwitchAt        time.Time
 	lastReason          string
@@ -72,6 +82,8 @@ func (c *FailoverController) PreStart(ctx context.Context) error {
 
 // Start applies the active slot transport configuration and starts the wrapped VPN payload.
 func (c *FailoverController) Start(ctx context.Context) error {
+	c.opMu.Lock()
+	defer c.opMu.Unlock()
 	c.mu.RLock()
 	var slotCfg *parsers.TransportConfig
 	if len(c.slots) > 0 {
@@ -86,7 +98,19 @@ func (c *FailoverController) Start(ctx context.Context) error {
 
 // Stop terminates the wrapped VPN payload cleanly.
 func (c *FailoverController) Stop(ctx context.Context) error {
+	c.opMu.Lock()
+	defer c.opMu.Unlock()
 	return c.inner.Stop(ctx)
+}
+
+// ReconcilePBR forwards in-place PBR reconciliation to the wrapped provisioner without dropping the tunnel.
+func (c *FailoverController) ReconcilePBR(ctx context.Context) error {
+	c.opMu.Lock()
+	defer c.opMu.Unlock()
+	if rec, ok := c.inner.(supervisor.PBRRecoverer); ok {
+		return rec.ReconcilePBR(ctx)
+	}
+	return nil
 }
 
 // Probe forwards health checks to the active tunnel, tracks consecutive failures,
@@ -102,8 +126,15 @@ func (c *FailoverController) Probe(ctx context.Context) error {
 	}
 
 	c.mu.Lock()
-	c.consecutiveFailures = 0
-	shouldFailback := c.cfg.Enabled && c.cfg.AutoFailback &&
+	graceOnly := false
+	if hr, ok := c.inner.(handshakeReporter); ok && c.sameSlotRestarted && !hr.HasLiveHandshake() {
+		graceOnly = true
+	}
+	if !graceOnly {
+		c.consecutiveFailures = 0
+		c.sameSlotRestarted = false
+	}
+	shouldFailback := !graceOnly && c.cfg.Enabled && c.cfg.AutoFailback &&
 		c.activeIdx != 0 && len(c.slots) > 1 &&
 		!c.lastSwitchAt.IsZero() && c.now().Sub(c.lastSwitchAt) >= c.cfg.EffectiveFailbackInterval()
 	c.mu.Unlock()
@@ -117,49 +148,60 @@ func (c *FailoverController) Probe(ctx context.Context) error {
 // Recover restarts the active tunnel or fails over to the next candidate slot once
 // FailThreshold is met and the anti-flap cooldown has elapsed.
 func (c *FailoverController) Recover(ctx context.Context) error {
+	c.opMu.Lock()
+	defer c.opMu.Unlock()
+
 	c.mu.Lock()
-	if !c.cfg.Enabled || len(c.slots) <= 1 || c.consecutiveFailures < c.cfg.EffectiveThreshold() {
-		c.mu.Unlock()
-		return c.inner.Start(ctx)
-	}
 	now := c.now()
-	if !c.lastSwitchAt.IsZero() && now.Sub(c.lastSwitchAt) < c.cfg.EffectiveCooldown() {
+	canSwitch := c.cfg.Enabled && len(c.slots) > 1 &&
+		c.consecutiveFailures >= c.cfg.EffectiveThreshold() &&
+		(c.lastSwitchAt.IsZero() || now.Sub(c.lastSwitchAt) >= c.cfg.EffectiveCooldown())
+	if !canSwitch {
+		c.sameSlotRestarted = true
 		c.mu.Unlock()
 		return c.inner.Start(ctx)
 	}
 	prevIdx := c.activeIdx
-	nextIdx := (c.activeIdx + 1) % len(c.slots)
-	next := c.slots[nextIdx]
+	slots := append([]FailoverSlot(nil), c.slots...)
 	reason := c.lastReason
 	c.mu.Unlock()
 
-	c.log.Warn("switching VPN tunnel to failover candidate",
-		slog.String(logger.KeyOp, "failover"),
-		slog.String(logger.KeyService, c.ID()),
-		slog.String("slot", next.Kind),
-		slog.String(logger.KeyEndpoint, next.Endpoint),
-		slog.String(logger.KeyReason, reason))
+	var lastErr error
+	for step := 1; step < len(slots); step++ {
+		nextIdx := (prevIdx + step) % len(slots)
+		next := slots[nextIdx]
+		c.log.Warn("switching VPN tunnel to failover candidate",
+			slog.String(logger.KeyOp, "failover"),
+			slog.String(logger.KeyService, c.ID()),
+			slog.String("slot", next.Kind),
+			slog.String(logger.KeyEndpoint, next.Endpoint),
+			slog.String(logger.KeyReason, reason))
 
-	c.inner.SetConfig(next.Config)
-	if err := c.inner.Start(ctx); err != nil {
-		// Restore previous config pointer so subsequent retries remain consistent.
-		c.mu.RLock()
-		prev := c.slots[prevIdx]
-		c.mu.RUnlock()
-		c.inner.SetConfig(prev.Config)
-		return fmt.Errorf("vpn-failover: switch to %s (%s) failed: %w", next.Kind, next.Endpoint, err)
+		c.inner.SetConfig(next.Config)
+		if err := c.inner.Start(ctx); err != nil {
+			lastErr = fmt.Errorf("vpn-failover: switch to %s (%s) failed: %w", next.Kind, next.Endpoint, err)
+			continue
+		}
+		c.mu.Lock()
+		c.activeIdx = nextIdx
+		c.switchCount++
+		c.consecutiveFailures = 0
+		c.sameSlotRestarted = false
+		c.lastSwitchAt = now
+		c.mu.Unlock()
+		return nil
 	}
 
-	c.mu.Lock()
-	c.activeIdx = nextIdx
-	c.switchCount++
-	c.consecutiveFailures = 0
-	c.lastSwitchAt = now
-	c.mu.Unlock()
-	return nil
+	// All failover candidates failed: restore previous slot and attempt restart so tunnel does not strand.
+	prev := slots[prevIdx]
+	c.inner.SetConfig(prev.Config)
+	_ = c.inner.Start(ctx)
+	return lastErr
 }
 
 func (c *FailoverController) tryFailback(ctx context.Context) {
+	c.opMu.Lock()
+	defer c.opMu.Unlock()
 	c.mu.Lock()
 	prevIdx := c.activeIdx
 	primary := c.slots[0]
@@ -189,39 +231,7 @@ func (c *FailoverController) tryFailback(ctx context.Context) {
 	c.activeIdx = 0
 	c.switchCount++
 	c.consecutiveFailures = 0
+	c.sameSlotRestarted = false
 	c.lastReason = "auto-failback"
 	c.mu.Unlock()
-}
-
-// State returns a thread-safe snapshot of the failover controller state.
-func (c *FailoverController) State() FailoverState {
-	if c == nil {
-		return FailoverState{}
-	}
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	st := FailoverState{
-		Enabled:             c.cfg.Enabled,
-		Mode:                c.cfg.EffectiveMode(),
-		FailoverActive:      c.activeIdx != 0,
-		SlotsCount:          len(c.slots),
-		SwitchCount:         c.switchCount,
-		ConsecutiveFailures: c.consecutiveFailures,
-		LastSwitchAt:        c.lastSwitchAt,
-		LastReason:          c.lastReason,
-	}
-	if c.activeIdx >= 0 && c.activeIdx < len(c.slots) {
-		active := c.slots[c.activeIdx]
-		st.ActiveKind = active.Kind
-		st.ActiveProfile = active.Profile
-		st.ActiveEndpoint = active.Endpoint
-	}
-	return st
-}
-
-func (c *FailoverController) now() time.Time {
-	if c.nowFn != nil {
-		return c.nowFn()
-	}
-	return time.Now()
 }

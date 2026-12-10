@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package main
 
 import (
@@ -23,6 +26,7 @@ import (
 	"github.com/AmnisProject/amnis/internal/core/ulm"
 	"github.com/AmnisProject/amnis/internal/platform/atomicfs"
 	"github.com/AmnisProject/amnis/internal/platform/logger"
+	"github.com/AmnisProject/amnis/internal/platform/openwrt"
 	"github.com/AmnisProject/amnis/internal/platform/termui"
 )
 
@@ -121,7 +125,7 @@ func runDaemon(ctx context.Context, app *App) error {
 	hub := telemetry.NewHub(l)
 	hub.Register(orchestrator)
 	hub.Register(telemetry.NewSystemProvider())
-	hub.Register(telemetry.NewIPSetProvider(telemetry.DefaultExec, config.DefaultIPSetName))
+	hub.Register(telemetry.NewNFTSetProvider(telemetry.DefaultExec, openwrt.NFTTableName, config.DefaultIPSetName))
 	hub.Register(telemetry.NewVPNProvider(nil))
 
 	devTracker := app.newDeviceTracker()
@@ -131,17 +135,19 @@ func runDaemon(ctx context.Context, app *App) error {
 	orchestrator.Register(dnsBridge)
 	hub.Register(cli.NewDNSTelemetryProvider(dnsBridge))
 
-	attachOpenWrtControlAPI(app, cfg, cfgMgr, hub, ulmCoord, devTracker, dnsBridge, anchorBridge, orchestrator)
+	apiSrv := attachOpenWrtControlAPI(app, cfg, cfgMgr, hub, ulmCoord, devTracker, dnsBridge, anchorBridge, orchestrator)
 	vpnIface := registerOpenWrtVPNPayloads(cfg, app.astGuard(), netMgr, orchestrator, l)
 	cli.AttachDeviceAccountant(runCtx, devTracker, netMgr, vpnIface)
 
 	if isServicePaused() {
 		l.Warn("service starting in PAUSED state — traffic interception disabled", slog.String(logger.KeyOp, logger.OpStateChange))
 		_ = dnsHook.RemoveHook(runCtx)
-	} else {
-		if err := dnsHook.InstallHook(runCtx, anchorBridge, listenPort); err != nil {
-			l.Warn("failed to install nftables DNS DNAT hook", slog.Any(logger.KeyError, err))
+		if apiSrv != nil {
+			if err := apiSrv.Start(runCtx); err != nil {
+				l.Warn("control API failed to start in PAUSED state", slog.Any(logger.KeyError, err))
+			}
 		}
+	} else {
 		cli.EnsureRouteIPSets(runCtx, cfg, netMgr, nil, l)
 		cli.ApplyRouteMangleRules(runCtx, cfg, netMgr, nil, l)
 		_ = netMgr.Firewall().SetBlockQUIC(runCtx, cfg.Network.BlockQUIC)
@@ -152,6 +158,9 @@ func runDaemon(ctx context.Context, app *App) error {
 			_ = dnsHook.RemoveHook(context.Background())
 			_ = netMgr.Firewall().Cleanup(context.Background())
 			return fmt.Errorf("start: orchestrator failed: %w", err)
+		}
+		if err := dnsHook.InstallHook(runCtx, anchorBridge, listenPort); err != nil {
+			l.Warn("failed to install nftables DNS DNAT hook", slog.Any(logger.KeyError, err))
 		}
 		go runPeriodicMaintenance(runCtx, cfgMgr, netMgr, dnsHook, ulmCoord, devTracker, anchorBridge, listenPort, l)
 	}

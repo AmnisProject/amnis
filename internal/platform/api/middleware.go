@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package api
 
 import (
@@ -17,7 +20,7 @@ const (
 	csrfHeaderName = "X-Amnis-CSRF"
 	jsonKeyStatus  = "status"
 	jsonStatusOK   = "ok"
-	maxBodyBytes   = 256 * 1024
+	maxBodyBytes   = 640 * 1024
 	rateLimitMax   = 5
 	rateLimitWin   = time.Minute
 	rateLimitCap   = 64
@@ -120,7 +123,44 @@ func withCSRFGuard(next http.Handler) http.Handler {
 	})
 }
 
-func (s *Server) requireAuth(allowSetup bool, fn http.HandlerFunc) http.HandlerFunc {
+func (s *Server) withHostGuard(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		listenAddr := s.ListenAddr()
+		if listenAddr != "" && !isAllowedLANHost(r.Host, listenAddr) {
+			writeError(w, http.StatusMisdirectedRequest, "untrusted Host header")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func isAllowedLANHost(reqHost, listenAddr string) bool {
+	if reqHost == "" {
+		return false
+	}
+	host := reqHost
+	if h, _, err := net.SplitHostPort(reqHost); err == nil {
+		host = h
+	}
+	host = strings.Trim(strings.ToLower(strings.TrimSpace(host)), "[]")
+	if host == "" {
+		return false
+	}
+	if lh, _, err := net.SplitHostPort(listenAddr); err == nil {
+		if strings.EqualFold(host, strings.Trim(lh, "[]")) {
+			return true
+		}
+	}
+	if host == "localhost" || host == "127.0.0.1" || host == "::1" {
+		return true
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast()
+	}
+	return false
+}
+
+func (s *Server) requireAuth(setupOnly bool, fn http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		c, err := r.Cookie(SessionCookieName)
 		if err != nil {
@@ -129,17 +169,16 @@ func (s *Server) requireAuth(allowSetup bool, fn http.HandlerFunc) http.HandlerF
 		}
 		sess, ok := s.auth.ValidateSession(c.Value)
 		if !ok {
+			clearSessionCookie(w)
 			writeError(w, http.StatusUnauthorized, "session expired")
 			return
 		}
-		if sess.IsSetup && !allowSetup {
+		if sess.IsSetup && !setupOnly {
 			writeError(w, http.StatusForbidden, "setup session cannot access operational endpoints")
 			return
 		}
-		if !sess.IsSetup && allowSetup {
-			// Operational sessions are also allowed where setup endpoints are shared if needed.
-			ctx := context.WithValue(r.Context(), sessionCtxKey{}, sess)
-			fn(w, r.WithContext(ctx))
+		if !sess.IsSetup && setupOnly {
+			writeError(w, http.StatusForbidden, "setup endpoints require an active setup session")
 			return
 		}
 		ctx := context.WithValue(r.Context(), sessionCtxKey{}, sess)

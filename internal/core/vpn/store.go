@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package vpn orchestrates the lifecycle of AmneziaWG 3.1+ VPN interfaces.
 package vpn
 

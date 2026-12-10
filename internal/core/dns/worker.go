@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package dns
 
 import (
@@ -17,6 +20,7 @@ func (b *AmnisDNSBridge) worker(id int, stopCh <-chan struct{}) {
 		slog.Int("id", id))
 
 	var upstream *net.UDPConn
+	var upstreamAddr string
 	defer func() {
 		if upstream != nil {
 			_ = upstream.Close()
@@ -24,7 +28,7 @@ func (b *AmnisDNSBridge) worker(id int, stopCh <-chan struct{}) {
 	}()
 
 	buf := make([]byte, 2048)
-	respBuf := make([]byte, 2048)
+	respBuf := make([]byte, dohMaxResponseSize)
 
 	for {
 		select {
@@ -47,6 +51,6 @@ func (b *AmnisDNSBridge) worker(id int, stopCh <-chan struct{}) {
 			continue
 		}
 
-		b.handleUDPPacket(conn, buf[:n], respBuf, clientAddr, &upstream)
+		b.handleUDPPacket(conn, buf[:n], respBuf, clientAddr, &upstream, &upstreamAddr)
 	}
 }

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package config
 
 import (
@@ -21,6 +24,7 @@ type Manager struct {
 	log        *logger.Logger
 	cfg        *AmnisConfig
 	configPath string
+	lastMod    time.Time
 }
 
 // NewManager initializes the configuration orchestration layer.
@@ -54,6 +58,8 @@ func (m *Manager) Load(path string) (*AmnisConfig, error) {
 	targetPath := path
 	if targetPath == "" {
 		targetPath = m.configPath
+	} else {
+		m.configPath = targetPath
 	}
 
 	m.log.Debug("loading system configuration", slog.String(logger.KeyPath, targetPath))
@@ -61,6 +67,9 @@ func (m *Manager) Load(path string) (*AmnisConfig, error) {
 	cfg, err := m.loadFromFile(targetPath)
 	if err == nil {
 		m.cfg = cfg
+		if info, sErr := os.Stat(targetPath); sErr == nil {
+			m.lastMod = info.ModTime()
+		}
 		return cfg.Clone(), nil
 	}
 
@@ -104,12 +113,35 @@ func (m *Manager) Update(fn func(*AmnisConfig) error) error {
 	}
 
 	m.cfg = newCfg
+	if info, sErr := os.Stat(m.configPath); sErr == nil {
+		m.lastMod = info.ModTime()
+	}
 	_ = saveConfigAtomic(m.configPath+".bak", newCfg)
 
 	m.log.Info("configuration transaction committed",
 		slog.Duration(logger.KeyTook, time.Since(start)))
 
 	return nil
+}
+
+// ReloadIfModified re-reads the on-disk config when an external CLI process updated it.
+func (m *Manager) ReloadIfModified() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.configPath == "" {
+		return false
+	}
+	info, err := os.Stat(m.configPath)
+	if err != nil || !info.ModTime().After(m.lastMod) {
+		return false
+	}
+	cfg, err := m.loadFromFile(m.configPath)
+	if err != nil {
+		return false
+	}
+	m.cfg = cfg
+	m.lastMod = info.ModTime()
+	return true
 }
 
 func (m *Manager) loadFromFile(path string) (*AmnisConfig, error) {
@@ -149,5 +181,5 @@ func saveConfigAtomic(path string, cfg *AmnisConfig) error {
 	if err != nil {
 		return fmt.Errorf("config: marshal failed: %w", err)
 	}
-	return atomicfs.WriteFile(path, data, 0o640)
+	return atomicfs.WriteFile(path, data, 0o600)
 }
