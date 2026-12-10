@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package netstack
 
 import (
@@ -19,18 +22,23 @@ func TestLinkMonitor_Basic(t *testing.T) {
 	defer cancel()
 
 	t.Run("WaitInterface_Timeout", func(t *testing.T) {
-		if !testing.Short() {
-			t.Skip("skipping slow netlink timeout test")
+		if testing.Short() {
+			t.Skip("skipping netlink timeout test in -short mode")
 		}
-		err := lm.WaitInterface(ctx, "nonexistent0")
+		err := lm.WaitInterface(ctx, "amnis-nonexistent0")
 		if err == nil {
-			t.Error("expected timeout error")
+			t.Error("expected timeout error for nonexistent interface")
 		}
 	})
 
-	t.Run("DisableIPv6_Error", func(t *testing.T) {
-		err := lm.DisableIPv6("lo")
-		// On some CI it might work, on others fail (no perms). We just want coverage.
-		t.Logf("DisableIPv6(lo) err: %v", err)
+	t.Run("DisableIPv6_ValidationAndMissingIface", func(t *testing.T) {
+		for _, bad := range []string{"", ".", "..", "../lo", "eth0/bad", "bad name"} {
+			if err := lm.DisableIPv6(bad); err == nil {
+				t.Errorf("DisableIPv6(%q) expected validation error, got nil", bad)
+			}
+		}
+		if err := lm.DisableIPv6("amnis-nonexistent0"); err == nil {
+			t.Error("expected error for nonexistent interface")
+		}
 	})
 }

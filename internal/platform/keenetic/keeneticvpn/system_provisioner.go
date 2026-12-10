@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package keeneticvpn
 
 import (
@@ -175,16 +178,13 @@ func (p *SystemProvisioner) Probe(ctx context.Context) error {
 	return nil
 }
 
-// Stop removes only Amnis PBR rules while leaving the router-managed RCI tunnel intact.
-func (p *SystemProvisioner) Stop(ctx context.Context) error {
+// Stop marks the system VPN payload inactive without wiping shared firewall chains or sibling tunnels.
+func (p *SystemProvisioner) Stop(_ context.Context) error {
 	p.updateStatus(supervisor.StatusInactive)
 	p.log.Info("detaching PBR from system VPN interface",
 		slog.String(logger.KeyOp, logger.OpTeardown),
 		slog.String(logger.KeyIface, p.KernelInterface()))
-	if p.net == nil {
-		return nil
-	}
-	return p.net.PBR().Cleanup(ctx)
+	return nil
 }
 
 func (p *SystemProvisioner) applyPBR(ctx context.Context, kernelIface string) error {

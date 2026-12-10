@@ -1,8 +1,12 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package ulm
 
 import (
 	"context"
 	"log/slog"
+	"sort"
 	"sync"
 	"sync/atomic"
 )
@@ -17,6 +21,7 @@ type Coordinator struct {
 	cache        *CacheManager
 	logger       *slog.Logger
 
+	refreshMu sync.Mutex
 	mu        sync.RWMutex
 	providers map[string]*Provider
 	ipset     IPSetBatchAdder
@@ -116,6 +121,8 @@ func (c *Coordinator) RegisterProvider(p *Provider) {
 
 // Boot performs cold start by loading all providers from local shadow cache and syncing L3 CIDRs.
 func (c *Coordinator) Boot(ctx context.Context, factory func() Engine) error {
+	c.refreshMu.Lock()
+	defer c.refreshMu.Unlock()
 	c.logger.Info("performing cold boot from shadow cache")
 
 	newEngine := factory()
@@ -139,6 +146,8 @@ func (c *Coordinator) Boot(ctx context.Context, factory func() Engine) error {
 // RefreshAll updates all registered providers, falling back to cache per failed provider
 // and preserving the previous active engine if all providers fail completely.
 func (c *Coordinator) RefreshAll(ctx context.Context, factory func() Engine) error {
+	c.refreshMu.Lock()
+	defer c.refreshMu.Unlock()
 	c.logger.Info("initiating full providers refresh")
 
 	providers := c.snapshotProviders()
@@ -196,11 +205,14 @@ func (c *Coordinator) RefreshAll(ctx context.Context, factory func() Engine) err
 
 func (c *Coordinator) snapshotProviders() []*Provider {
 	c.mu.RLock()
-	defer c.mu.RUnlock()
 	providers := make([]*Provider, 0, len(c.providers))
 	for _, p := range c.providers {
 		providers = append(providers, p)
 	}
+	c.mu.RUnlock()
+	sort.Slice(providers, func(i, j int) bool {
+		return providers[i].ID < providers[j].ID
+	})
 	return providers
 }
 

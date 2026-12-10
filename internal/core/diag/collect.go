@@ -1,7 +1,11 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package diag
 
 import (
 	"archive/tar"
+	"bytes"
 	"compress/gzip"
 	"context"
 	"encoding/json"
@@ -24,9 +28,32 @@ const maxCollectFileBytes = 4 * 1024 * 1024
 
 var secretLinePatterns = []*regexp.Regexp{
 	regexp.MustCompile(`(?i)("password_hash"\s*:\s*)"[^"]*"`),
-	regexp.MustCompile(`(?i)(PrivateKey\s*=\s*)\S+`),
-	regexp.MustCompile(`(?i)(PresharedKey\s*=\s*)\S+`),
-	regexp.MustCompile(`(?i)(HeaderProtectionKey\s*=\s*)\S+`),
+	regexp.MustCompile(`(?i)("(?:client_priv_key|psk_key|private_key|preshared_key|header_protection_key)"\s*:\s*)"[^"]*"`),
+	regexp.MustCompile(`(?i)((?:PrivateKey|PresharedKey|HeaderProtectionKey|private_key|preshared_key|header_protection_key)\s*=\s*)\S+`),
+	regexp.MustCompile(`(?i)((?:password|passwd|secret|token|api_key)\s*[=:]\s*)\S+`),
+	regexp.MustCompile(`(?i)(Authorization:\s*Bearer\s+)\S+`),
+	regexp.MustCompile(`(vpn://)[A-Za-z0-9+/_=-]+`),
+}
+
+type limitedBuffer struct {
+	buf       bytes.Buffer
+	limit     int
+	truncated bool
+}
+
+func (lb *limitedBuffer) Write(p []byte) (int, error) {
+	avail := lb.limit - lb.buf.Len()
+	if avail > 0 {
+		if len(p) > avail {
+			_, _ = lb.buf.Write(p[:avail])
+			lb.truncated = true
+		} else {
+			_, _ = lb.buf.Write(p)
+		}
+	} else {
+		lb.truncated = true
+	}
+	return len(p), nil
 }
 
 // SanitizeSecrets redacts password hashes and WireGuard/AmneziaWG key material from diagnostic data.
@@ -134,7 +161,15 @@ func addCommandOutputToTar(ctx context.Context, tw *tar.Writer, name, cmdName st
 	cmdCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	output, err := exec.CommandContext(cmdCtx, cmdName, args...).CombinedOutput()
+	cmd := exec.CommandContext(cmdCtx, cmdName, args...)
+	outBuf := &limitedBuffer{limit: maxCollectFileBytes}
+	cmd.Stdout = outBuf
+	cmd.Stderr = outBuf
+	err := cmd.Run()
+	output := outBuf.buf.Bytes()
+	if outBuf.truncated {
+		output = append(output, []byte("\n[TRUNCATED: output exceeded 4 MiB limit]\n")...)
+	}
 	if err != nil {
 		l.Warn("diagnostic command failed", slog.String(logger.KeyCommand, cmdName), slog.Any(logger.KeyError, err))
 		output = append(output, []byte(fmt.Sprintf("\nCommand failed: %v\n", err))...)

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package openwrt
 
 import (
@@ -84,13 +87,20 @@ func (m *NFTFirewallManager) ApplyMangleRules(ctx context.Context, mark uint32, 
 	}
 
 	m.mu.Lock()
+	prev, hadPrev := m.mangleRoutes[mark]
 	m.mangleRoutes[mark] = ipsetName
 	script := m.buildPreroutingScriptLocked()
-	m.mu.Unlock()
-
-	if _, err := m.exec.RunStdin(ctx, script, "nft", "-f", "-"); err != nil {
+	_, err := m.exec.RunStdin(ctx, script, "nft", "-f", "-")
+	if err != nil {
+		if hadPrev {
+			m.mangleRoutes[mark] = prev
+		} else {
+			delete(m.mangleRoutes, mark)
+		}
+		m.mu.Unlock()
 		return fmt.Errorf("nftfw: apply mangle rules (mark=0x%x, set=%s): %w", mark, ipsetName, err)
 	}
+	m.mu.Unlock()
 	m.log.Info("applied nftables conntrack-aware mangle rules",
 		slog.String(logger.KeyOp, "firewall-apply"),
 		slog.Uint64(logger.KeyMark, uint64(mark)),
@@ -107,18 +117,23 @@ func (m *NFTFirewallManager) EnableMasquerade(ctx context.Context, outIface stri
 	}
 
 	m.mu.Lock()
+	_, existed := m.masqIfaces[iface]
 	m.masqIfaces[iface] = struct{}{}
 	ifaces := make([]string, 0, len(m.masqIfaces))
 	for k := range m.masqIfaces {
 		ifaces = append(ifaces, k)
 	}
 	script := m.buildForwardAndPostScriptLocked()
-	m.mu.Unlock()
-
-	if _, err := m.exec.RunStdin(ctx, script, "nft", "-f", "-"); err != nil {
+	_, err := m.exec.RunStdin(ctx, script, "nft", "-f", "-")
+	if err != nil {
+		if !existed {
+			delete(m.masqIfaces, iface)
+		}
+		m.mu.Unlock()
 		return fmt.Errorf("nftfw: enable masquerade on %s: %w", iface, err)
 	}
 	m.syncFW4ForwardRules(ctx, ifaces)
+	m.mu.Unlock()
 	m.log.Info("enabled nftables masquerade and tcpmss clamping",
 		slog.String(logger.KeyOp, "firewall-apply"),
 		slog.String(logger.KeyIface, iface))
@@ -130,12 +145,12 @@ func (m *NFTFirewallManager) Cleanup(ctx context.Context) error {
 	m.log.Warn("cleaning up Amnis nftables table", slog.String(logger.KeyOp, "firewall-cleanup"))
 
 	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.mangleRoutes = make(map[uint32]string)
 	m.masqIfaces = make(map[string]struct{})
 	m.acctIface = ""
 	m.acctClients = make(map[string]struct{})
 	m.blockQUIC = false
-	m.mu.Unlock()
 
 	m.syncFW4ForwardRules(ctx, nil)
 	if _, err := m.exec.Run(ctx, "nft", "delete", "table", "inet", m.table); err != nil && !isNFTNotFound(err) {
@@ -214,7 +229,7 @@ func (m *NFTFirewallManager) buildForwardAndPostScriptLocked() string {
 		fmt.Fprintf(&b, "add rule inet %s %s oifname %q tcp flags syn / syn,rst tcp option maxseg size set rt mtu\n", m.table, chainForward, iface)
 		fmt.Fprintf(&b, "add rule inet %s %s iifname %q tcp flags syn / syn,rst tcp option maxseg size set rt mtu\n", m.table, chainForward, iface)
 		fmt.Fprintf(&b, "add rule inet %s %s oifname %q accept\n", m.table, chainForward, iface)
-		fmt.Fprintf(&b, "add rule inet %s %s iifname %q accept\n", m.table, chainForward, iface)
+		fmt.Fprintf(&b, "add rule inet %s %s iifname %q ct state established,related accept\n", m.table, chainForward, iface)
 	}
 
 	fmt.Fprintf(&b, "flush chain inet %s %s\n", m.table, chainPostrouting)

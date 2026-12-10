@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package setup
 
 import (
@@ -171,6 +174,14 @@ func (s *Service) deployRuntime(
 		}
 	}
 	return nil
+}
+
+// StartService invokes the platform service start/restart hook after setup configuration is persisted.
+func (s *Service) StartService(ctx context.Context) error {
+	if s == nil || s.deps.StartService == nil {
+		return nil
+	}
+	return s.deps.StartService(ctx)
 }
 
 func resolveCatalogProviders(cat *catalog.Catalog, ids []string) []config.ProviderConfig {

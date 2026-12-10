@@ -1,3 +1,4 @@
+<!-- Copyright (c) 2026 Amnis Project | SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
   export type IconName =
     | 'dashboard' | 'dns' | 'devices' | 'lists' | 'vpn' | 'diag'

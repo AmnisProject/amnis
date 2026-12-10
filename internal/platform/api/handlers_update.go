@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package api
 
 import (
@@ -8,6 +11,7 @@ import (
 	"time"
 
 	"github.com/AmnisProject/amnis/internal/platform/logger"
+	"github.com/AmnisProject/amnis/internal/platform/updater"
 )
 
 func (s *Server) handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
@@ -35,6 +39,17 @@ func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
+	}
+	if ver := strings.TrimSpace(req.Version); ver != "" {
+		if err := updater.ValidateReleaseVersion(ver); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if !updater.IsUpdateAvailable(s.deps.Version, ver) {
+			writeError(w, http.StatusBadRequest, "requested version is not newer than current version")
+			return
+		}
+		req.Version = ver
 	}
 	if !s.deps.Updater.TryBeginApply() {
 		writeError(w, http.StatusConflict, "update already in progress")

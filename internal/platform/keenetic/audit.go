@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package keenetic provides KeeneticOS-specific platform orchestration:
 // system audit, NDM netfilter hook generation, DNS/IPv6 RCI provisioning,
 // kernel rule cleanup, and streaming binary inspection.

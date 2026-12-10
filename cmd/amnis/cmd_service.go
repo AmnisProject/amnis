@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package main
 
 import (
@@ -84,7 +87,7 @@ func runService(ctx context.Context, args []string, mgr *config.Manager, l *logg
 func runUninstall(ctx context.Context, args []string, mgr *config.Manager, l *logger.Logger) error {
 	fs := flag.NewFlagSet("uninstall", flag.ContinueOnError)
 	var full, yes bool
-	fs.BoolVar(&full, "full", false, "Also wipe /opt/etc/amnis configs, VPN profiles, and logs")
+	fs.BoolVar(&full, "full", false, "Also wipe Amnis configs, VPN profiles, and logs")
 	fs.BoolVar(&yes, "yes", false, "Skip interactive confirmation prompt")
 	fs.BoolVar(&yes, "y", false, "Alias for --yes")
 	if err := fs.Parse(args); err != nil {

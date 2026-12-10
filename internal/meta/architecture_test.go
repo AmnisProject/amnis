@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package meta
 
 import (
@@ -26,7 +29,7 @@ func getGoFiles(t *testing.T) []string {
 		}
 		if info.IsDir() {
 			name := info.Name()
-			if name == "vendor" || name == ".git" || name == "input" {
+			if name == "vendor" || name == ".git" || name == "input" || name == "node_modules" || name == ".vitepress" || name == "dist" {
 				return filepath.SkipDir
 			}
 			return nil
@@ -55,8 +58,20 @@ func TestGranularityConstraint(t *testing.T) {
 		}
 		scanner := bufio.NewScanner(bytes.NewReader(b))
 		lineCount := 0
+		inLicenseHeader := true
 		for scanner.Scan() {
+			txt := strings.TrimSpace(scanner.Text())
+			if inLicenseHeader {
+				if strings.HasPrefix(txt, "// Copyright") || strings.HasPrefix(txt, "// SPDX-License-Identifier:") || txt == "" {
+					continue
+				}
+				inLicenseHeader = false
+			}
 			lineCount++
+		}
+		if err := scanner.Err(); err != nil {
+			t.Errorf("scanner error in %s: %v", file, err)
+			continue
 		}
 		if lineCount > maxLines {
 			t.Errorf("File %s has %d lines, exceeding maximum allowed (%d lines) [GRANULARITY_CONSTRAINT]", file, lineCount, maxLines)
@@ -108,16 +123,10 @@ func TestDependencyInversion(t *testing.T) {
 		moduleRoot + "internal/platform/api",
 		moduleRoot + "internal/platform/webui",
 	}
-	pureDomainDirs := []string{
-		"internal/core/config/",
-		"internal/core/devices/",
-		"internal/core/diag/",
-		"internal/core/dns/",
-		"internal/core/platform/",
-		"internal/core/setup/",
-		"internal/core/supervisor/",
-		"internal/core/telemetry/",
-		"internal/core/ulm/",
+	// Default-deny netstack/rci imports across all internal/core/* packages except internal/core/vpn
+	// (which legitimately orchestrates netstack PBR/interface wiring for userspace tunnels).
+	netstackAllowedInCore := []string{
+		"internal/core/vpn/",
 	}
 	forbiddenInPureDomain := []string{
 		moduleRoot + "internal/platform/rci",
@@ -136,10 +145,10 @@ func TestDependencyInversion(t *testing.T) {
 			continue
 		}
 
-		isPureDomain := false
-		for _, dir := range pureDomainDirs {
+		isPureDomain := true
+		for _, dir := range netstackAllowedInCore {
 			if strings.Contains(cleanPath, dir) {
-				isPureDomain = true
+				isPureDomain = false
 				break
 			}
 		}

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package webui serves the embedded Svelte 5 SPA assets with pre-compressed gzip support
 // and SPA history fallback. Zero assets are read or served when webui.enabled is false.
 package webui
@@ -14,7 +17,7 @@ import (
 //go:embed all:dist
 var embeddedFS embed.FS
 
-const fallbackIndexHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Amnis WebUI</title></head><body>Amnis Control API is running. Run <code>task web:build</code> to bundle the Svelte 5 UI.</body></html>`
+const fallbackIndexHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Amnis WebUI</title></head><body>Amnis Control API is running. Run <code>task web:build</code> to bundle the Svelte 5 UI. <p>Licensed under GNU AGPL-3.0-only · <a href="https://github.com/AmnisProject/amnis">Corresponding Source</a></p></body></html>`
 
 // Handler returns an HTTP handler serving embedded static files with gzip negotiation and SPA fallback.
 func Handler() http.Handler {

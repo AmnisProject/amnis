@@ -2,7 +2,7 @@
 # Fast, parallel, and rigorous. Compliance with ADP Tier 1.
 
 pre-commit:
-  parallel: true
+  parallel: false
   commands:
     # --- SECTION 1: SECURITY ---
     
@@ -42,7 +42,7 @@ pre-commit:
     test:
       tags: quality
       glob: "*.go"
-      run: go test -race -timeout 60s ./...
+      run: AMNIS_STRICT_KEYS=1 go test -race -timeout 60s ./...
 
     # --- SECTION 3: STYLE & FORMATTING ---
 

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package telemetry
 
 import (
@@ -142,7 +145,7 @@ func detectUserspaceAWGTunnel() (VPNTunnelState, bool) {
 			}, true
 		}
 	}
-	return VPNTunnelState{}, false
+	return VPNTunnelState{Active: false}, true
 }
 
 func probeUserspaceUAPI(iface string) (endpoint string, hsAge time.Duration) {
@@ -177,7 +180,7 @@ func probeUserspaceUAPI(iface string) (endpoint string, hsAge time.Duration) {
 		}
 	}
 	if lastHS > 0 {
-		hsAge = NormalizeHandshakeAge(int(lastHS))
+		hsAge = NormalizeHandshakeAge64(lastHS)
 	}
 	return endpoint, hsAge
 }
@@ -202,12 +205,16 @@ func readUint64File(path string) uint64 {
 
 // NormalizeHandshakeAge normalizes relative seconds (e.g. 79) and Unix epoch timestamps (> 1e9).
 func NormalizeHandshakeAge(raw int) time.Duration {
+	return NormalizeHandshakeAge64(int64(raw))
+}
+
+// NormalizeHandshakeAge64 is the 64-bit safe version avoiding int32 truncation on 32-bit MIPS.
+func NormalizeHandshakeAge64(raw int64) time.Duration {
 	if raw <= 0 {
 		return 0
 	}
-	// Values >= 1_000_000_000 (Sep 2001+) are Unix epoch timestamps; smaller positive values are relative age seconds.
 	if raw >= 1_000_000_000 {
-		d := time.Since(time.Unix(int64(raw), 0))
+		d := time.Since(time.Unix(raw, 0))
 		if d < 0 {
 			return 0
 		}

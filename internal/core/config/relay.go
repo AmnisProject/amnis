@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package config
 
 import (
@@ -47,10 +50,22 @@ func (r *RelayConfig) Endpoint() string {
 	return net.JoinHostPort(strings.TrimSpace(r.Host), strconv.Itoa(int(r.Port)))
 }
 
-// Validate checks that an enabled or configured relay has a valid host and UDP port.
+const forbiddenRelayHostChars = " \t\r\n\x00/\\\"';$`|&<>"
+
+// Validate checks that an enabled or configured relay has a valid host, UDP port, and optional orig_endpoint.
 func (r *RelayConfig) Validate() error {
 	if r == nil {
 		return nil
+	}
+	if orig := strings.TrimSpace(r.OrigEndpoint); orig != "" {
+		oHost, oPort, err := net.SplitHostPort(orig)
+		if err != nil {
+			return fmt.Errorf("config: invalid relay orig_endpoint %q: %w", orig, err)
+		}
+		pNum, pErr := strconv.Atoi(strings.TrimSpace(oPort))
+		if pErr != nil || pNum < 1 || pNum > 65535 || strings.TrimSpace(oHost) == "" || strings.ContainsAny(oHost, forbiddenRelayHostChars) {
+			return fmt.Errorf("config: invalid relay orig_endpoint %q", orig)
+		}
 	}
 	host := strings.TrimSpace(r.Host)
 	if !r.Enabled && host == "" && r.Port == 0 {
@@ -59,7 +74,7 @@ func (r *RelayConfig) Validate() error {
 	if host == "" {
 		return errors.New("config: relay host cannot be empty")
 	}
-	if strings.ContainsAny(host, " \t\r\n/\\") {
+	if strings.ContainsAny(host, forbiddenRelayHostChars) {
 		return fmt.Errorf("config: invalid relay host %q", host)
 	}
 	if r.Port == 0 {

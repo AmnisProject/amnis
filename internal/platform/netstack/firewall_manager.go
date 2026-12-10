@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package netstack
 
 import (
@@ -11,13 +14,14 @@ import (
 )
 
 const (
-	amnisChain   = "AMNIS_MANGLE"
-	chainForward = "FORWARD"
-	tableMangle  = "mangle"
-	tableNat     = "nat"
-	tableFilter  = "filter"
-	mainBridge   = "br0"
-	markMaskHex  = "0xff"
+	amnisChain        = "AMNIS_MANGLE"
+	amnisForwardChain = "AMNIS_FORWARD"
+	chainForward      = "FORWARD"
+	tableMangle       = "mangle"
+	tableNat          = "nat"
+	tableFilter       = "filter"
+	mainBridge        = "br0"
+	markMaskHex       = "0xff"
 )
 
 type iptablesManager struct {
@@ -120,6 +124,11 @@ func (m *iptablesManager) ApplyMangleRules(ctx context.Context, mark uint32, ips
 	return nil
 }
 
+func (m *iptablesManager) ensureAmnisForward(ctx context.Context) {
+	_ = m.run(ctx, "-t", tableFilter, "-N", amnisForwardChain)
+	_, _ = m.ensureRule(ctx, []string{"-t", tableFilter, "-I", chainForward, "1", "-j", amnisForwardChain})
+}
+
 func (m *iptablesManager) EnableMasquerade(ctx context.Context, outIface string) error {
 	m.log.Info("enabling NAT masquerade for tunnel interface",
 		slog.String(logger.KeyOp, "firewall-apply"),
@@ -129,8 +138,11 @@ func (m *iptablesManager) EnableMasquerade(ctx context.Context, outIface string)
 	if _, err := m.ensureRule(ctx, args); err != nil {
 		return fmt.Errorf("firewall: enable masquerade on %s: %w", outIface, err)
 	}
-	_, _ = m.ensureRule(ctx, []string{"-t", tableFilter, "-I", chainForward, "1", "-o", outIface, "-j", "ACCEPT"})
-	_, _ = m.ensureRule(ctx, []string{"-t", tableFilter, "-I", chainForward, "1", "-i", outIface, "-j", "ACCEPT"})
+	m.ensureAmnisForward(ctx)
+	_, _ = m.ensureRule(ctx, []string{"-t", tableFilter, "-A", amnisForwardChain, "-o", outIface, "-j", "ACCEPT"})
+	if _, err := m.ensureRule(ctx, []string{"-t", tableFilter, "-A", amnisForwardChain, "-i", outIface, "-m", "conntrack", "--ctstate", "RELATED,ESTABLISHED", "-j", "ACCEPT"}); err != nil {
+		_, _ = m.ensureRule(ctx, []string{"-t", tableFilter, "-A", amnisForwardChain, "-i", outIface, "-m", "state", "--state", "RELATED,ESTABLISHED", "-j", "ACCEPT"})
+	}
 	_, _ = m.ensureRule(ctx, []string{"-t", tableMangle, "-I", chainForward, "1", "-o", outIface, "-p", "tcp", "--tcp-flags", "SYN,RST", "SYN", "-j", "TCPMSS", "--clamp-mss-to-pmtu"})
 	_, _ = m.ensureRule(ctx, []string{"-t", tableMangle, "-I", chainForward, "1", "-i", outIface, "-p", "tcp", "--tcp-flags", "SYN,RST", "SYN", "-j", "TCPMSS", "--clamp-mss-to-pmtu"})
 
@@ -198,6 +210,8 @@ func (m *iptablesManager) Cleanup(ctx context.Context) error {
 	for _, iface := range ifaces {
 		m.deleteAll(ctx, "-t", tableNat, "-D", "POSTROUTING", "-o", iface, "-j", "MASQUERADE")
 		m.deleteAll(ctx, "-t", tableFilter, "-D", chainForward, "-o", iface, "-j", "ACCEPT")
+		m.deleteAll(ctx, "-t", tableFilter, "-D", chainForward, "-i", iface, "-m", "conntrack", "--ctstate", "RELATED,ESTABLISHED", "-j", "ACCEPT")
+		m.deleteAll(ctx, "-t", tableFilter, "-D", chainForward, "-i", iface, "-m", "state", "--state", "RELATED,ESTABLISHED", "-j", "ACCEPT")
 		m.deleteAll(ctx, "-t", tableFilter, "-D", chainForward, "-i", iface, "-j", "ACCEPT")
 		m.deleteAll(ctx, "-t", tableFilter, "-D", chainForward, "-i", iface, "-j", acctChain)
 		m.deleteAll(ctx, "-t", tableFilter, "-D", chainForward, "-o", iface, "-j", acctChain)
@@ -208,6 +222,9 @@ func (m *iptablesManager) Cleanup(ctx context.Context) error {
 		m.deleteAll(ctx, "-t", tableFilter, "-D", chainForward, "-i", acctIface, "-j", acctChain)
 		m.deleteAll(ctx, "-t", tableFilter, "-D", chainForward, "-o", acctIface, "-j", acctChain)
 	}
+	m.deleteAll(ctx, "-t", tableFilter, "-D", chainForward, "-j", amnisForwardChain)
+	_ = m.run(ctx, "-t", tableFilter, "-F", amnisForwardChain)
+	_ = m.run(ctx, "-t", tableFilter, "-X", amnisForwardChain)
 	_ = m.run(ctx, "-t", tableFilter, "-F", acctChain)
 	_ = m.run(ctx, "-t", tableFilter, "-X", acctChain)
 	m.cleanupQUIC(ctx)

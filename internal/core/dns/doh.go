@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package dns
 
 import (
@@ -46,6 +49,9 @@ func NewDoHClient(upstreams []config.DoHServer, httpClient *http.Client) *DoHCli
 	cli := httpClient
 	if cli == nil {
 		cli = &http.Client{
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
 			Transport: &http.Transport{
 				Proxy: nil,
 				DialContext: (&net.Dialer{
@@ -175,7 +181,7 @@ func (b *AmnisDNSBridge) SetBuiltInDoH(enabled bool, upstreams []config.DoHServe
 	if enabled {
 		if b.dohClient == nil {
 			b.dohClient = NewDoHClient(upstreams, nil)
-		} else if len(upstreams) > 0 {
+		} else if upstreams != nil {
 			b.dohClient.SetUpstreams(upstreams)
 		}
 	}

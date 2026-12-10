@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (c) 2026 Amnis Project
+# SPDX-License-Identifier: AGPL-3.0-only
 # -----------------------------------------------------------------------------
 # Amnis Installer & Upgrader for OpenWrt 23.05 / 24.10 / 25.12+ (fw4/nftables)
 # Usage:
@@ -48,6 +50,44 @@ if ! command -v nft >/dev/null 2>&1; then
     exit 1
 fi
 
+# Detect architecture via DISTRIB_ARCH from /etc/openwrt_release first because uname -m
+# reports "mips" (not "mipsel") on little-endian mipsel_24kc OpenWrt routers.
+DISTRIB_ARCH="$(sed -n "s/^DISTRIB_ARCH=['\"]*\\([^'\"]*\\)['\"]*/\\1/p" /etc/openwrt_release | head -n 1 || true)"
+case "${DISTRIB_ARCH}" in
+    x86_64)         TARGET_ARCH="linux_amd64" ;;
+    aarch64*)       TARGET_ARCH="linux_arm64" ;;
+    arm_*)          TARGET_ARCH="linux_armv7" ;;
+    mipsel_*)       TARGET_ARCH="linux_mipsle_softfloat" ;;
+    mips_*)
+        echo "Error: Big-endian MIPS (${DISTRIB_ARCH}) is unsupported; only little-endian mipsel is supported." >&2
+        exit 1
+        ;;
+    *)
+        ARCH_RAW="$(uname -m)"
+        case "${ARCH_RAW}" in
+            x86_64|amd64)   TARGET_ARCH="linux_amd64" ;;
+            aarch64|arm64)  TARGET_ARCH="linux_arm64" ;;
+            armv7*)         TARGET_ARCH="linux_armv7" ;;
+            mipsel|mips*el) TARGET_ARCH="linux_mipsle_softfloat" ;;
+            *)
+                echo "Error: Unsupported OpenWrt architecture: ${DISTRIB_ARCH:-${ARCH_RAW}}" >&2
+                exit 1
+                ;;
+        esac
+        ;;
+esac
+
+echo "[1/4] Installing runtime prerequisites (kmod-tun, ca-bundle, curl)..."
+if command -v apk >/dev/null 2>&1; then
+    apk update >/dev/null 2>&1 || true
+    apk add --no-cache kmod-tun ca-bundle curl >/dev/null 2>&1 || true
+elif command -v opkg >/dev/null 2>&1; then
+    opkg update >/dev/null 2>&1 || true
+    for pkg in kmod-tun ca-bundle curl nftables-json; do
+        opkg list-installed 2>/dev/null | grep -q "^${pkg} " || opkg install "${pkg}" >/dev/null 2>&1 || true
+    done
+fi
+
 if [ -z "${AMNIS_VERSION:-}" ]; then
     if command -v curl >/dev/null 2>&1; then
         LATEST_URL="$(curl -fsSLI --max-time 8 -o /dev/null -w '%{url_effective}' "${AMNIS_REPO}/releases/latest" 2>/dev/null || true)"
@@ -64,30 +104,7 @@ if [ -z "${AMNIS_VERSION:-}" ]; then
     fi
 fi
 
-ARCH_RAW="$(uname -m)"
-case "${ARCH_RAW}" in
-    x86_64|amd64)   TARGET_ARCH="linux_amd64" ;;
-    aarch64|arm64)  TARGET_ARCH="linux_arm64" ;;
-    armv7*)         TARGET_ARCH="linux_armv7" ;;
-    mipsel|mips*el) TARGET_ARCH="linux_mipsle_softfloat" ;;
-    *)
-        echo "Error: Unsupported OpenWrt architecture: ${ARCH_RAW}" >&2
-        exit 1
-        ;;
-esac
-
 echo "=== Amnis OpenWrt Installer (${AMNIS_VERSION} · ${TARGET_ARCH}) ==="
-
-echo "[1/4] Installing runtime prerequisites (kmod-tun, ca-bundle, curl)..."
-if command -v apk >/dev/null 2>&1; then
-    apk update >/dev/null 2>&1 || true
-    apk add --no-cache kmod-tun ca-bundle curl >/dev/null 2>&1 || true
-elif command -v opkg >/dev/null 2>&1; then
-    opkg update >/dev/null 2>&1 || true
-    for pkg in kmod-tun ca-bundle curl nftables-json; do
-        opkg list-installed 2>/dev/null | grep -q "^${pkg} " || opkg install "${pkg}" >/dev/null 2>&1 || true
-    done
-fi
 
 VER_NO_V="${AMNIS_VERSION#v}"
 TAR_NAME="amnis-wrt_${VER_NO_V}_${TARGET_ARCH}.tar.gz"
@@ -101,12 +118,19 @@ echo "[2/4] Downloading ${TAR_NAME} and verifying SHA-256..."
 fetch_file "${TAR_URL}" "${TMP_DIR}/${TAR_NAME}"
 fetch_file "${SUM_URL}" "${TMP_DIR}/checksums.txt"
 
-EXPECTED="$(grep " ${TAR_NAME}\$" "${TMP_DIR}/checksums.txt" | awk '{print $1}' | head -n 1)"
+EXPECTED="$(awk -v f="${TAR_NAME}" '{name=$2; sub(/^\*/, "", name); if (name == f) { print $1; exit }}' "${TMP_DIR}/checksums.txt")"
 if [ -z "${EXPECTED}" ]; then
     echo "Error: Checksum entry for ${TAR_NAME} not found in checksums-openwrt.txt (fail-closed)." >&2
     exit 1
 fi
-ACTUAL="$(sha256sum "${TMP_DIR}/${TAR_NAME}" | awk '{print $1}')"
+if command -v sha256sum >/dev/null 2>&1; then
+    ACTUAL="$(sha256sum "${TMP_DIR}/${TAR_NAME}" | awk '{print $1}')"
+elif command -v openssl >/dev/null 2>&1; then
+    ACTUAL="$(openssl dgst -sha256 "${TMP_DIR}/${TAR_NAME}" | awk '{print $NF}')"
+else
+    echo "Error: sha256sum or openssl is required for SHA-256 verification." >&2
+    exit 1
+fi
 if [ "${ACTUAL}" != "${EXPECTED}" ]; then
     echo "Error: SHA-256 mismatch for ${TAR_NAME}: got ${ACTUAL}, want ${EXPECTED}" >&2
     exit 1

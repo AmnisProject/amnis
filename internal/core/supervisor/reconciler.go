@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package supervisor
 
 import (
@@ -46,6 +49,11 @@ func (r *Reconciler) Run(ctx context.Context) {
 
 // reconcile detects missing PBR rules and triggers recovery, including when StatusDegraded.
 func (r *Reconciler) reconcile(ctx context.Context) {
+	defer func() {
+		if rec := recover(); rec != nil {
+			r.log.Error("panic recovered in reconciler", slog.Any(logger.KeyError, rec))
+		}
+	}()
 	status := r.mgr.Status()
 	if status != StatusRunning && status != StatusDegraded {
 		return
@@ -71,6 +79,6 @@ func (r *Reconciler) reconcile(ctx context.Context) {
 	}
 
 	if status == StatusDegraded {
-		r.mgr.setStatus(StatusRunning)
+		r.mgr.maybeRestoreRunning()
 	}
 }

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package supervisor
 
 import (
@@ -11,11 +14,15 @@ import (
 	"github.com/AmnisProject/amnis/internal/platform/logger"
 )
 
-const payloadDNSBridge = "dns-bridge"
+const (
+	payloadDNSBridge  = "dns-bridge"
+	payloadControlAPI = "control-api"
+)
 
 // Manager orchestrates the lifecycle and drift recovery of all Amnis payloads.
 type Manager struct {
 	mu            sync.Mutex
+	opMu          sync.Mutex
 	log           *logger.Logger
 	checkPBR      PBRStatusChecker
 	registry      *Registry
@@ -24,6 +31,8 @@ type Manager struct {
 	probeFailures map[string]int
 	lastRecovery  map[string]time.Time
 	nowFn         func() time.Time
+	runCancel     context.CancelFunc
+	wg            sync.WaitGroup
 }
 
 // NewManager initializes the central service orchestrator.
@@ -63,14 +72,19 @@ func (m *Manager) Register(p Payload) {
 		slog.String(logger.KeyService, p.ID()))
 }
 
+// Payloads returns a snapshot of all registered payloads.
+func (m *Manager) Payloads() []Payload {
+	return m.registry.All()
+}
+
 // Start initiates all registered payloads. If a critical payload fails, already-started
 // payloads are rolled back and an error is returned.
 func (m *Manager) Start(ctx context.Context) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	m.opMu.Lock()
+	defer m.opMu.Unlock()
 
 	start := time.Now()
-	m.status = StatusStarting
+	m.setStatus(StatusStarting)
 	m.log.Info("supervisor initiating startup sequence",
 		slog.String(logger.KeyOp, logger.OpStateChange))
 
@@ -84,7 +98,7 @@ func (m *Manager) Start(ctx context.Context) error {
 				slog.Any(logger.KeyError, err))
 			if p.IsCritical() {
 				m.rollbackStarted(ctx, started)
-				m.status = StatusCrashed
+				m.setStatus(StatusCrashed)
 				return fmt.Errorf("supervisor: critical payload %s pre-start failed: %w", p.ID(), err)
 			}
 			continue
@@ -96,7 +110,7 @@ func (m *Manager) Start(ctx context.Context) error {
 				slog.Any(logger.KeyError, err))
 			if p.IsCritical() {
 				m.rollbackStarted(ctx, started)
-				m.status = StatusCrashed
+				m.setStatus(StatusCrashed)
 				return fmt.Errorf("supervisor: critical payload %s start failed: %w", p.ID(), err)
 			}
 			continue
@@ -104,13 +118,28 @@ func (m *Manager) Start(ctx context.Context) error {
 		started = append(started, p)
 	}
 
-	m.status = StatusRunning
+	m.setStatus(StatusRunning)
 	m.log.Info("supervisor sequence complete",
 		slog.String(logger.KeyOp, logger.OpStateChange),
 		slog.Duration(logger.KeyTook, time.Since(start)))
 
-	go m.runProber(ctx)
-	go m.reconciler.Run(ctx)
+	runCtx, cancel := context.WithCancel(ctx)
+	m.mu.Lock()
+	if m.runCancel != nil {
+		m.runCancel()
+	}
+	m.runCancel = cancel
+	m.mu.Unlock()
+
+	m.wg.Add(2)
+	go func() {
+		defer m.wg.Done()
+		m.runProber(runCtx)
+	}()
+	go func() {
+		defer m.wg.Done()
+		m.reconciler.Run(runCtx)
+	}()
 	return nil
 }
 
@@ -120,10 +149,19 @@ func (m *Manager) rollbackStarted(ctx context.Context, started []Payload) {
 	}
 }
 
-// Stop gracefully shuts down all payloads in reverse registration order.
+// Stop gracefully shuts down background loops and all payloads in reverse registration order.
 func (m *Manager) Stop(ctx context.Context) error {
 	m.mu.Lock()
-	defer m.mu.Unlock()
+	cancel := m.runCancel
+	m.runCancel = nil
+	m.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+	m.wg.Wait()
+
+	m.opMu.Lock()
+	defer m.opMu.Unlock()
 
 	start := time.Now()
 	m.log.Warn("supervisor initiating shutdown sequence",
@@ -139,7 +177,7 @@ func (m *Manager) Stop(ctx context.Context) error {
 		}
 	}
 
-	m.status = StatusInactive
+	m.setStatus(StatusInactive)
 	m.log.Info("supervisor shutdown complete",
 		slog.String(logger.KeyOp, logger.OpStateChange),
 		slog.Duration(logger.KeyTook, time.Since(start)))
@@ -148,6 +186,11 @@ func (m *Manager) Stop(ctx context.Context) error {
 
 // handleDrift attempts in-place PBR reconciliation without duplicating listener or tunnel processes.
 func (m *Manager) handleDrift(ctx context.Context, component string) {
+	m.opMu.Lock()
+	defer m.opMu.Unlock()
+	if ctx.Err() != nil {
+		return
+	}
 	m.setStatus(StatusDegraded)
 
 	m.log.Warn("handling kernel state drift",
@@ -156,7 +199,7 @@ func (m *Manager) handleDrift(ctx context.Context, component string) {
 
 	recovered := true
 	for _, p := range m.registry.All() {
-		if p.ID() == payloadDNSBridge {
+		if p.ID() == payloadDNSBridge || p.ID() == payloadControlAPI {
 			continue
 		}
 		if rec, ok := p.(PBRRecoverer); ok {
@@ -178,7 +221,7 @@ func (m *Manager) handleDrift(ctx context.Context, component string) {
 	}
 
 	if recovered {
-		m.setStatus(StatusRunning)
+		m.maybeRestoreRunning()
 	}
 }
 

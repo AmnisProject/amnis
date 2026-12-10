@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package rcitest provides test-only programmable mocks for internal/platform/rci.
 // Kept outside internal/platform/rci so zero mock bytes enter production binaries.
 package rcitest

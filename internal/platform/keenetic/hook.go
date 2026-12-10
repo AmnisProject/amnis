@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package keenetic
 
 import (
@@ -105,7 +108,7 @@ if [ "${table}" = "mangle" ] && [ "${AMNIS_MODE}" != "paused" ] && amnis_is_runn
     fi
 fi
 
-if [ "${table}" = "filter" ] && [ "${AMNIS_MODE}" != "paused" ]; then
+if [ "${table}" = "filter" ] && [ "${AMNIS_MODE}" != "paused" ] && amnis_is_running; then
     if [ "${AMNIS_BRIDGE}" != "br0" ]; then
         /opt/sbin/iptables -w -t filter -C FORWARD -i "${AMNIS_BRIDGE}" -o br0 -j ACCEPT 2>/dev/null || \
             /opt/sbin/iptables -w -t filter -I FORWARD 1 -i "${AMNIS_BRIDGE}" -o br0 -j ACCEPT 2>/dev/null || true
@@ -113,10 +116,15 @@ if [ "${table}" = "filter" ] && [ "${AMNIS_MODE}" != "paused" ]; then
             /opt/sbin/iptables -w -t filter -I FORWARD 1 -i br0 -o "${AMNIS_BRIDGE}" -j ACCEPT 2>/dev/null || true
     fi
     if ip link show "${AMNIS_VPN_IFACE}" >/dev/null 2>&1; then
-        /opt/sbin/iptables -w -t filter -C FORWARD -o "${AMNIS_VPN_IFACE}" -j ACCEPT 2>/dev/null || \
-            /opt/sbin/iptables -w -t filter -I FORWARD 1 -o "${AMNIS_VPN_IFACE}" -j ACCEPT 2>/dev/null || true
-        /opt/sbin/iptables -w -t filter -C FORWARD -i "${AMNIS_VPN_IFACE}" -j ACCEPT 2>/dev/null || \
-            /opt/sbin/iptables -w -t filter -I FORWARD 1 -i "${AMNIS_VPN_IFACE}" -j ACCEPT 2>/dev/null || true
+        /opt/sbin/iptables -w -t filter -N AMNIS_FORWARD 2>/dev/null || true
+        /opt/sbin/iptables -w -t filter -C FORWARD -j AMNIS_FORWARD 2>/dev/null || \
+            /opt/sbin/iptables -w -t filter -I FORWARD 1 -j AMNIS_FORWARD 2>/dev/null || true
+        /opt/sbin/iptables -w -t filter -C AMNIS_FORWARD -o "${AMNIS_VPN_IFACE}" -j ACCEPT 2>/dev/null || \
+            /opt/sbin/iptables -w -t filter -A AMNIS_FORWARD -o "${AMNIS_VPN_IFACE}" -j ACCEPT 2>/dev/null || true
+        /opt/sbin/iptables -w -t filter -C AMNIS_FORWARD -i "${AMNIS_VPN_IFACE}" -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || \
+            /opt/sbin/iptables -w -t filter -A AMNIS_FORWARD -i "${AMNIS_VPN_IFACE}" -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || \
+            /opt/sbin/iptables -w -t filter -C AMNIS_FORWARD -i "${AMNIS_VPN_IFACE}" -m state --state RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || \
+            /opt/sbin/iptables -w -t filter -A AMNIS_FORWARD -i "${AMNIS_VPN_IFACE}" -m state --state RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || true
     fi
 fi
 `

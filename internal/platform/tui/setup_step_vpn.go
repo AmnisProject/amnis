@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package tui
 
 import (
@@ -56,7 +59,7 @@ func (w *SetupWizard) runInteractiveVPN() error {
 				BadgeErr("Invalid choice:"), len(profiles))
 		}
 	} else {
-		writeln(w.out, Gray("  No existing profiles found in /opt/etc/amnis/vpn/."))
+		writeln(w.out, Gray("  No existing VPN profiles found in configured profiles directory."))
 	}
 
 	if !selected {

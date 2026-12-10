@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package keeneticvpn orchestrates KeeneticOS HTTP RCI native and system-managed WireGuard/AmneziaWG tunnels.
 package keeneticvpn
 
@@ -97,10 +100,13 @@ func (p *NativeProvisioner) SetConfig(cfg *parsers.TransportConfig) {
 	p.mu.Unlock()
 }
 
-// PreStart ensures no stale Amnis VPN artifacts exist before provisioning.
-func (p *NativeProvisioner) PreStart(ctx context.Context) error {
+// PreStart validates RCI client readiness before provisioning without wiping shared firewall chains.
+func (p *NativeProvisioner) PreStart(_ context.Context) error {
 	p.log.Info("preparing native VPN environment", slog.String(logger.KeyOp, logger.OpBootstrap))
-	return p.Teardown(ctx)
+	if p.client == nil {
+		return errors.New("vpn: RCI client not initialized")
+	}
+	return nil
 }
 
 // Start creates the native RCI tunnel and applies kernel PBR routing rules.

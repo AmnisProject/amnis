@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package catalog
 
 import (
@@ -116,6 +119,9 @@ func (c *Catalog) UpdateFromFeed(
 		if !inFeed || meta.Path == "" || len(meta.SHA256) != 64 {
 			return updated, fmt.Errorf("catalog: list %q missing valid manifest metadata", id)
 		}
+		if !isSafeFeedRelPath(meta.Path) {
+			return updated, fmt.Errorf("catalog: unsafe manifest path %q for %s", meta.Path, id)
+		}
 
 		listURL := base + "/" + strings.TrimLeft(meta.Path, "/")
 		payload, fErr := fetchBounded(ctx, fetcher, listURL, maxFeedListBytes)
@@ -130,6 +136,9 @@ func (c *Catalog) UpdateFromFeed(
 		}
 		if countActiveListEntries(string(payload)) == 0 {
 			return updated, fmt.Errorf("catalog: refusing empty OTA list %q", id)
+		}
+		if issues, cidrs := validateBuiltinContent(&entry, string(payload), make(map[string]string), make(map[string]string)); len(issues) > 0 || cidrs > maxTotalCIDRBudget {
+			return updated, fmt.Errorf("catalog: OTA content validation failed for %s: %s", id, strings.Join(issues, "; "))
 		}
 
 		dst := entry.ResolvedLocalPath()
@@ -163,6 +172,18 @@ func fetchBounded(ctx context.Context, fetcher ulm.StreamFetcher, rawURL string,
 		return nil, fmt.Errorf("payload from %s exceeds %d byte limit", rawURL, limit)
 	}
 	return data, nil
+}
+
+func isSafeFeedRelPath(rel string) bool {
+	if rel == "" || strings.HasPrefix(rel, "/") || strings.ContainsAny(rel, "\\?# \t\r\n") {
+		return false
+	}
+	for _, seg := range strings.Split(rel, "/") {
+		if seg == "" || seg == "." || seg == ".." {
+			return false
+		}
+	}
+	return true
 }
 
 func countActiveListEntries(content string) int {

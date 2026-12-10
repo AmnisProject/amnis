@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package updater
 
 import (
@@ -12,6 +15,21 @@ import (
 	"strings"
 	"time"
 )
+
+func newDefaultHTTPClient() *http.Client {
+	return &http.Client{
+		Timeout: 95 * time.Second,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 5 {
+				return errors.New("update: too many redirects")
+			}
+			if len(via) > 0 && via[0].URL.Scheme == "https" && req.URL.Scheme != "https" {
+				return fmt.Errorf("update: blocked HTTPS-to-%s redirect", req.URL.Scheme)
+			}
+			return nil
+		},
+	}
+}
 
 // DeriveReleaseAPIURL computes the GitHub or Gitea latest-release API endpoint for repoURL.
 func DeriveReleaseAPIURL(repoURL, githubAPIBase string) (apiURL string, isGitHub bool, err error) {

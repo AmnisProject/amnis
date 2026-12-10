@@ -36,6 +36,7 @@ archives:
     # Recommended template for multi-target MIPS builds
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}_{{ .Mips }}"
     files:
+      - LICENSE
       - amneziawg-go*
 
 # Software Bill of Materials (SBOM) using Syft

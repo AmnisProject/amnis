@@ -1,6 +1,10 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package parsers
 
 import (
+	"encoding/json"
 	"fmt"
 	"net"
 	"strconv"
@@ -68,4 +72,44 @@ func extractCascadeRelay(cfg *TransportConfig, sources ...map[string]any) error 
 	cfg.RelayHost = host
 	cfg.RelayPort = uint16(portNum)
 	return nil
+}
+
+func formatPort(v any) (string, error) {
+	switch p := v.(type) {
+	case json.Number:
+		n, err := p.Int64()
+		if err != nil || n < 1 || n > 65535 {
+			return "", fmt.Errorf("invalid port %s", p.String())
+		}
+		return strconv.FormatInt(n, 10), nil
+	case float64:
+		if p != float64(int(p)) || p < 1 || p > 65535 {
+			return "", fmt.Errorf("invalid port %v", p)
+		}
+		return strconv.Itoa(int(p)), nil
+	case string:
+		p = strings.TrimSpace(p)
+		n, err := strconv.Atoi(p)
+		if err != nil || n < 1 || n > 65535 {
+			return "", fmt.Errorf("invalid port %q", p)
+		}
+		return strconv.Itoa(n), nil
+	default:
+		return "", fmt.Errorf("unsupported port type %T", v)
+	}
+}
+
+func applyJSONMTU(cfg *TransportConfig, raw any) {
+	switch m := raw.(type) {
+	case json.Number:
+		if v, err := m.Int64(); err == nil {
+			cfg.MTU = int(v)
+		}
+	case string:
+		if v, err := strconv.Atoi(strings.TrimSpace(m)); err == nil {
+			cfg.MTU = v
+		}
+	case float64:
+		cfg.MTU = int(m)
+	}
 }

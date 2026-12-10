@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package api
 
 import (
@@ -126,17 +129,34 @@ func (s *Server) handleDNSStream(w http.ResponseWriter, r *http.Request) {
 	defer pingTicker.Stop()
 
 	ctx := r.Context()
+	sess, _ := ctx.Value(sessionCtxKey{}).(Session)
+	isSessionValid := func() bool {
+		if sess.ID == "" {
+			return true
+		}
+		_, valid := s.auth.ValidateSession(sess.ID)
+		return valid
+	}
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case ev := <-evCh:
+			if !isSessionValid() {
+				return
+			}
 			writeSSEEvent(w, flusher, "dns_query", ev)
 		case <-metricsTicker.C:
+			if !isSessionValid() {
+				return
+			}
 			if s.deps.Hub != nil {
 				writeSSEEvent(w, flusher, "metrics_tick", s.deps.Hub.Latest())
 			}
 		case <-pingTicker.C:
+			if !isSessionValid() {
+				return
+			}
 			_, _ = fmt.Fprint(w, ": ping\n\n")
 			flusher.Flush()
 		}

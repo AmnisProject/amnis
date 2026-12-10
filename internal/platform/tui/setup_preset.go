@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package tui provides the native ANSI terminal interface and non-interactive setup for Amnis.
 package tui
 

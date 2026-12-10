@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package openwrt provides native OpenWrt 23.05/24.10+ (fw4/nftables, procd, ubus/leases)
 // platform adapters for cmd/amnis-wrt while keeping zero compile-time coupling to Keenetic RCI.
 package openwrt
@@ -66,7 +69,7 @@ func isValidNFTIdent(s string) bool {
 }
 
 func isValidIfaceName(s string) bool {
-	if s == "" || len(s) > 15 {
+	if s == "" || len(s) > 15 || s == "." || s == ".." || strings.Contains(s, "..") || s[0] == '-' || s[0] == '.' {
 		return false
 	}
 	for i := 0; i < len(s); i++ {

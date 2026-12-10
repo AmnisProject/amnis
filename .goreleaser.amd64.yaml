@@ -32,7 +32,7 @@ archives:
   - formats: ["tar.gz"]
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     files:
-      - none*
+      - LICENSE
 
 # Software Bill of Materials (SBOM)
 sboms:
@@ -97,7 +97,7 @@ release:
     ## Amnis {{ .Tag }}
 
     Policy-based AmneziaWG 3.1+ Mode A & DNS micro-proxy daemon for **Keenetic (Entware)** and **OpenWrt 23.05 / 24.10 / 25.12+ (`fw4` / `nftables`)** routers.
-    Multi-arch builds (`amd64` / `arm64` / `armv7` / `mipsle` softfloat, `.tar.gz` + Entware & OpenWrt `.ipk`) with SPDX SBOM, Keyless Cosign signatures, and SLSA Build Provenance attached.
+    Licensed under **GNU AGPL-3.0-only**. Multi-arch builds (`amd64` / `arm64` / `armv7` / `mipsle` softfloat, `.tar.gz` + Entware & OpenWrt `.ipk`) with SPDX SBOM, Keyless Cosign signatures, and SLSA Build Provenance attached.
   footer: |
     ---
     {{- if .PreviousTag }}

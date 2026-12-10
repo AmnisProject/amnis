@@ -1,17 +1,24 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package parsers
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
-	"strconv"
+	"net"
 	"strings"
 )
 
 // ParseAmneziaVPN parses vpn:// links (Base64 + Zlib + JSON) and strictly validates AWG 3.1+ Mode A.
 func ParseAmneziaVPN(input string, log *slog.Logger) (*TransportConfig, error) {
+	if len(input) > MaxConfigSize {
+		return nil, fmt.Errorf("amnezia vpn link exceeds %d byte limit", MaxConfigSize)
+	}
 	l := safeLogger(log).With(slog.String("component", "parser-amnezia"))
 	l.Debug("starting Amnezia VPN link parsing")
 
@@ -40,7 +47,9 @@ func ParseAmneziaVPN(input string, log *slog.Logger) (*TransportConfig, error) {
 	}
 
 	var data map[string]any
-	if err := json.Unmarshal(rawJSON, &data); err != nil {
+	dec := json.NewDecoder(bytes.NewReader(rawJSON))
+	dec.UseNumber()
+	if err := dec.Decode(&data); err != nil {
 		l.Warn("json unmarshal failed", slog.Any("error", err))
 		return nil, fmt.Errorf("json unmarshal failed: %w", err)
 	}
@@ -86,7 +95,7 @@ func mapAmneziaJSONToConfig(data map[string]any, l *slog.Logger) (*TransportConf
 		if err != nil {
 			return nil, err
 		}
-		cfg.Endpoint = fmt.Sprintf("%s:%s", host, portStr)
+		cfg.Endpoint = net.JoinHostPort(host, portStr)
 	}
 
 	resolveAmneziaDNSPlaceholders(cfg, data)
@@ -101,25 +110,6 @@ func mapAmneziaJSONToConfig(data map[string]any, l *slog.Logger) (*TransportConf
 		slog.String("endpoint", cfg.Endpoint))
 
 	return cfg, nil
-}
-
-func formatPort(v any) (string, error) {
-	switch p := v.(type) {
-	case float64:
-		if p != float64(int(p)) || p < 1 || p > 65535 {
-			return "", fmt.Errorf("invalid port %v", p)
-		}
-		return strconv.Itoa(int(p)), nil
-	case string:
-		p = strings.TrimSpace(p)
-		n, err := strconv.Atoi(p)
-		if err != nil || n < 1 || n > 65535 {
-			return "", fmt.Errorf("invalid port %q", p)
-		}
-		return strconv.Itoa(n), nil
-	default:
-		return "", fmt.Errorf("unsupported port type %T", v)
-	}
 }
 
 func mapAWGContainer(cfg *TransportConfig, awg map[string]any) error {
@@ -138,7 +128,9 @@ func mapAWGContainer(cfg *TransportConfig, awg map[string]any) error {
 	}
 
 	var lc map[string]any
-	if err := json.Unmarshal([]byte(lastConf), &lc); err != nil {
+	lcDec := json.NewDecoder(strings.NewReader(lastConf))
+	lcDec.UseNumber()
+	if err := lcDec.Decode(&lc); err != nil {
 		return extractCascadeRelay(cfg, awg)
 	}
 
@@ -167,22 +159,13 @@ func mapAWGContainer(cfg *TransportConfig, awg map[string]any) error {
 	}
 
 	if rawCfg, ok := lc["config"].(string); ok && strings.Contains(rawCfg, "[Interface]") {
-		if parsed, err := parseAWGINIRaw(rawCfg); err == nil {
-			mergeEmbeddedINI(cfg, parsed)
+		parsed, err := parseAWGINIRaw(rawCfg)
+		if err != nil {
+			return fmt.Errorf("embedded INI config invalid: %w", err)
 		}
+		mergeEmbeddedINI(cfg, parsed)
 	}
 	return nil
-}
-
-func applyJSONMTU(cfg *TransportConfig, raw any) {
-	switch m := raw.(type) {
-	case string:
-		if v, err := strconv.Atoi(strings.TrimSpace(m)); err == nil {
-			cfg.MTU = v
-		}
-	case float64:
-		cfg.MTU = int(m)
-	}
 }
 
 func mergeEmbeddedINI(dst, src *TransportConfig) {

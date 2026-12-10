@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package meta
 
 import (
@@ -47,7 +50,7 @@ func TestNoHardcodedOptPaths(t *testing.T) {
 			if err != nil {
 				return true
 			}
-			if strings.HasPrefix(val, "/opt/") {
+			if strings.Contains(val, "/opt/") {
 				pos := fset.Position(lit.Pos())
 				t.Errorf("%s:%d hardcodes Entware path %q; use internal/core/platform.DefaultPaths() [NO_HARDCODED_OPT_PATHS]",
 					clean, pos.Line, val)

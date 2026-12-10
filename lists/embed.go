@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package lists embeds the unified Amnis curated unlock and bypass list catalog.
 package lists
 

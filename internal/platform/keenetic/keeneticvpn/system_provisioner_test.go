@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package keeneticvpn
 
 import (
@@ -70,8 +73,8 @@ func TestSystemProvisioner_LifecycleDoesNotMutateRCI(t *testing.T) {
 	if p.Status() != supervisor.StatusInactive {
 		t.Errorf("expected StatusInactive after Stop, got %v", p.Status())
 	}
-	if stack.PBRMock.Cleanups != 1 {
-		t.Errorf("expected 1 PBR cleanup on Stop, got %d", stack.PBRMock.Cleanups)
+	if stack.PBRMock.Cleanups != 0 {
+		t.Errorf("per-tunnel Stop must not wipe global PBR chains/sibling tunnels, got %d cleanups", stack.PBRMock.Cleanups)
 	}
 
 	if client.Calls["EnsureInterface"] != 0 {

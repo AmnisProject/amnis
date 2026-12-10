@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package main
 
 import (
@@ -86,6 +89,13 @@ func TestCLIDNSRouteAndULMCommands(t *testing.T) {
 	setupTestOpenWrtPaths(t)
 	app := newApp(logger.NewDiscard())
 	ctx := context.Background()
+
+	// Remove default remote community provider URL so unit tests remain 100% offline/hermetic.
+	_, mgr := app.config()
+	_ = mgr.Update(func(c *config.AmnisConfig) error {
+		c.ULM.Providers = nil
+		return nil
+	})
 
 	if err := dispatchCommand(ctx, []string{"dns", "add", "https://dns.example.com/dns-query", "--name", "TestDoH"}, app); err != nil {
 		t.Fatalf("dns add: %v", err)

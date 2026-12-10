@@ -1,3 +1,4 @@
+<!-- Copyright (c) 2026 Amnis Project | SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api, APIError } from '../lib/api';
@@ -46,9 +47,13 @@
   async function save() {
     busy = true;
     try {
-      const res = await api.put<{ subnets: SubnetRoute[] }>('/api/v1/network/subnets', { subnets });
+      const res = await api.put<{ subnets: SubnetRoute[]; hot_applied?: boolean }>('/api/v1/network/subnets', { subnets });
       subnets = res.subnets ?? [];
-      toast.ok(t('saved'));
+      if (res.hot_applied === false) {
+        toast.info(t('restartBanner'));
+      } else {
+        toast.ok(t('saved'));
+      }
     } catch (err) {
       toast.err(err instanceof APIError ? err.message : 'Save failed');
     } finally {

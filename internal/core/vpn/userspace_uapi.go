@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package vpn
 
 import (
@@ -56,6 +59,9 @@ func BuildUAPIConfig(cfg *parsers.TransportConfig) (string, error) {
 	b.WriteString("set=1\nprivate_key=" + privHex + "\n")
 	for _, k := range obfsKeys {
 		if val := ObfsString(cfg.Obfs, k); val != "" && val != "0" {
+			if strings.ContainsAny(val, "\r\n\x00") {
+				return "", fmt.Errorf("vpn-uapi: disallowed control characters in %s", k)
+			}
 			b.WriteString(strings.ToLower(k) + "=" + val + "\n")
 		}
 	}
@@ -89,17 +95,16 @@ func BuildUAPIConfig(cfg *parsers.TransportConfig) (string, error) {
 }
 
 func appendAWG31UAPI(b *strings.Builder, obfs map[string]interface{}) error {
-	if len(obfs) == 0 {
-		return nil
+	hpk := strings.TrimSpace(ObfsString(obfs, "HeaderProtectionKey"))
+	if hpk == "" {
+		return errors.New("vpn-uapi: missing mandatory header_protection_key (AmneziaWG 3.1+ required)")
 	}
-	if hpk := strings.TrimSpace(ObfsString(obfs, "HeaderProtectionKey")); hpk != "" {
-		if hpkHex, err := keyToHex(hpk); err == nil {
-			b.WriteString("header_protection_key=" + hpkHex + "\n")
-		} else if len(hpk) == 64 && isValidHex(hpk) {
-			b.WriteString("header_protection_key=" + strings.ToLower(hpk) + "\n")
-		} else {
-			return errors.New("vpn-uapi: invalid header_protection_key (expected 32-byte base64 or 64-char hex)")
-		}
+	if hpkHex, err := keyToHex(hpk); err == nil {
+		b.WriteString("header_protection_key=" + hpkHex + "\n")
+	} else if len(hpk) == 64 && isValidHex(hpk) {
+		b.WriteString("header_protection_key=" + strings.ToLower(hpk) + "\n")
+	} else {
+		return errors.New("vpn-uapi: invalid header_protection_key (expected 32-byte base64 or 64-char hex)")
 	}
 	rangeUAPIKeys := []struct{ cfgKey, uapiKey string }{
 		{"ContentPaddingAddition", "content_padding_addition"},
@@ -111,6 +116,9 @@ func appendAWG31UAPI(b *strings.Builder, obfs map[string]interface{}) error {
 	}
 	for _, rk := range rangeUAPIKeys {
 		if val := ObfsString(obfs, rk.cfgKey); val != "" {
+			if strings.ContainsAny(val, "\r\n\x00") {
+				return fmt.Errorf("vpn-uapi: disallowed control characters in %s", rk.cfgKey)
+			}
 			b.WriteString(rk.uapiKey + "=" + val + "\n")
 		}
 	}
@@ -148,10 +156,7 @@ func keyToHex(b64 string) (string, error) {
 	return hex.EncodeToString(raw), nil
 }
 
-func isValidHex(s string) bool {
-	_, err := hex.DecodeString(s)
-	return err == nil
-}
+func isValidHex(s string) bool { _, err := hex.DecodeString(s); return err == nil }
 
 func hasBinaryMarker(path, needle string) bool {
 	f, err := os.Open(path)

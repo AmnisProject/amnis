@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package api
 
 import (
@@ -9,29 +12,56 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/AmnisProject/amnis/internal/core/ulm"
 	"github.com/AmnisProject/amnis/internal/platform/atomicfs"
+	"github.com/AmnisProject/amnis/internal/platform/network"
 )
 
 const maxPreviewBytes = 2 * 1024 * 1024
 
+var (
+	userListIDPattern = regexp.MustCompile(`^user-[a-z0-9][a-z0-9-]{0,48}$`)
+	customListMu      sync.Mutex
+)
+
+// safeUserListPath resolves a user-* list ID strictly inside s.userListsDir(),
+// rejecting traversal, invalid IDs, and symlink escapes.
+func (s *Server) safeUserListPath(id string) (string, error) {
+	if !userListIDPattern.MatchString(id) {
+		return "", fmt.Errorf("invalid user list id %q", id)
+	}
+	base, err := filepath.Abs(s.userListsDir())
+	if err != nil {
+		return "", err
+	}
+	base = filepath.Clean(base)
+	if evalBase, eErr := filepath.EvalSymlinks(base); eErr == nil {
+		base = filepath.Clean(evalBase)
+	}
+	target := filepath.Join(base, id+".list")
+	if info, statErr := os.Lstat(target); statErr == nil && info.Mode()&os.ModeSymlink != 0 {
+		return "", errors.New("symlinks are not allowed for user lists")
+	}
+	if !strings.HasPrefix(target, base+string(filepath.Separator)) {
+		return "", errors.New("user list path escapes sandbox")
+	}
+	return target, nil
+}
+
 func validateExternalListURL(raw string) (string, error) {
 	resolved := ulm.NormalizeListURL(raw)
 	u, err := url.Parse(resolved)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
-		return "", errors.New("invalid URL (expected https:// or http://)")
+	if err != nil {
+		return "", errors.New("invalid URL")
 	}
-	host := strings.ToLower(u.Hostname())
-	if host == "localhost" || strings.HasSuffix(host, ".local") {
-		return "", errors.New("local hostnames are not allowed for external lists")
-	}
-	if ip := net.ParseIP(host); ip != nil {
-		if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsUnspecified() {
-			return "", errors.New("private or loopback IP addresses are not allowed")
-		}
+	if err := network.NewDefaultPolicy().ValidateURL(u); err != nil {
+		return "", err
 	}
 	return resolved, nil
 }
@@ -65,7 +95,7 @@ func (s *Server) handleULMListPreview(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		httpReq.Header.Set("User-Agent", "Amnis-ULM/1.0")
-		client := &http.Client{Timeout: 10 * time.Second}
+		client := network.NewSafeHTTPClient(10*time.Second, network.NewDefaultPolicy())
 		resp, err := client.Do(httpReq)
 		if err != nil {
 			writeError(w, http.StatusBadGateway, "fetch failed: "+err.Error())
@@ -111,7 +141,7 @@ func normalizeCustomEntry(raw string) (string, bool) {
 	if d == "" {
 		return "", false
 	}
-	if strings.ContainsAny(d, " \t\r\n/\\;|&$`") {
+	if strings.HasPrefix(d, "#") || strings.ContainsAny(d, " \t\r\n/\\;|&$`") {
 		if ip, _, err := net.ParseCIDR(d); err == nil && ip.To4() != nil {
 			return d, true
 		}
@@ -141,6 +171,8 @@ func readCustomLines(path string) []string {
 }
 
 func appendCustomLine(path, entry string) error {
+	customListMu.Lock()
+	defer customListMu.Unlock()
 	lines := readCustomLines(path)
 	for _, l := range lines {
 		if strings.EqualFold(l, entry) {
@@ -152,6 +184,8 @@ func appendCustomLine(path, entry string) error {
 }
 
 func removeCustomLine(path, entry string) error {
+	customListMu.Lock()
+	defer customListMu.Unlock()
 	target := strings.ToLower(strings.TrimSpace(entry))
 	lines := readCustomLines(path)
 	kept := make([]string, 0, len(lines))

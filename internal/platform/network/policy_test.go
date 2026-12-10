@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Amnis Project
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package network
 
 import (
@@ -41,10 +44,12 @@ func TestTrustPolicy_ValidatePath(t *testing.T) {
 	t.Parallel()
 	p := NewDefaultPolicy()
 
-	// Create a symlink inside /tmp pointing outside sandbox (/etc/hosts).
+	// Create a symlink inside /tmp pointing outside sandbox (/etc/hosts) and a dir symlink (/etc).
 	tmpDir := t.TempDir()
 	escapeLink := filepath.Join(tmpDir, "escape.conf")
 	_ = os.Symlink("/etc/hosts", escapeLink)
+	escapeDirLink := filepath.Join(tmpDir, "etc_dir")
+	_ = os.Symlink("/etc", escapeDirLink)
 
 	tests := []struct {
 		name    string
@@ -53,10 +58,12 @@ func TestTrustPolicy_ValidatePath(t *testing.T) {
 	}{
 		{"Allowed Opt", "/opt/etc/amnis/vpn/test.conf", false},
 		{"Allowed Tmp", "/tmp/amnis_import.conf", false},
+		{"Blocked Opt Outside Amnis", "/opt/etc/shadow", true},
 		{"Prefix Bypass OptEvil", "/opt_evil/secret.conf", true},
 		{"Prefix Bypass TmpEvil", "/tmp_evil/secret.conf", true},
 		{"Directory Traversal", "/opt/etc/amnis/../../etc/shadow", true},
 		{"Symlink Escape", escapeLink, true},
+		{"Nested Nonexistent Under Symlink Escape", filepath.Join(escapeDirLink, "nonexistent", "file.conf"), true},
 		{"Root Access", "/etc/shadow", true},
 	}
 
