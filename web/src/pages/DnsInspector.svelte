@@ -286,8 +286,8 @@
             </thead>
             <tbody>
               {#each filtered as ev, idx (`${ev.ts}-${ev.domain}-${idx}`)}
-                {@const root = extractRootDomain(ev.domain)}
-                {@const isSub = root !== ev.domain.toLowerCase()}
+                {const root = $derived(extractRootDomain(ev.domain))}
+                {const isSub = $derived(root !== ev.domain.toLowerCase())}
                 <tr>
                   <td class="col-time mono muted hide-sm">{formatTime(ev.ts)}</td>
                   <td class="col-client mono">

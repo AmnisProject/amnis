@@ -277,7 +277,7 @@
       </button>
     </form>
     {#if probeRes}
-      {@const act = probeRes.ulm_action.toLowerCase()}
+      {const act = $derived(probeRes.ulm_action.toLowerCase())}
       <div class="panel stack" style="gap: 6px; font-size: 13px;">
         <div class="between">
           <div class="row" style="gap: 8px;">
