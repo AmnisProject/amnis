@@ -13,19 +13,37 @@ updates:
     directory: "/web"
     schedule:
       interval: "monthly"
+    ignore:
+      # Major toolchain jumps require coordinated Vite/Svelte-plugin/TypeScript migration.
+      - dependency-name: "vite"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@sveltejs/vite-plugin-svelte"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     groups:
       web-dependencies:
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"
 
   - package-ecosystem: "npm"
     directory: "/docs"
     schedule:
       interval: "monthly"
+    ignore:
+      # vitepress-plugin-mermaid peerDependency pins mermaid v11 (v12+ breaks npm ERESOLVE).
+      - dependency-name: "mermaid"
+        update-types: ["version-update:semver-major"]
     groups:
       docs-dependencies:
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"
 
   - package-ecosystem: "github-actions"
     directory: "/"
