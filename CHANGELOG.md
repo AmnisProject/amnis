@@ -4,6 +4,20 @@ All notable changes to **Amnis** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.3] - 2026-12-20
+
+Security maintenance release upgrading Go & Tailscale Go to `1.27.5`, patching stdlib and `golang.org/x/net` CVEs, hardening Dependabot configuration, and refreshing Svelte 5 WebUI dependencies.
+
+### Security
+- **Go `1.27.5` & Tailscale Go `1.27.5` Toolchain Upgrade**: Upgraded `go.mod`, CI/release workflows, and GHCR Docker builders (`cross-builder`, `mips-builder` via `tailscale.go1.27` = `go1.27.5`) to resolve 4 Go standard library vulnerabilities (`GO-2026-7052`, `GO-2026-7051`, `GO-2026-7049`, `GO-2026-7038`).
+- **Go Dependencies (`go.mod`, `go.sum`)**: Upgraded `golang.org/x/net` (`v0.63.0` -> `v0.65.0`, resolving reachable `GO-2026-7051` in ULM domain IDNA normalization and `GO-2026-7052`), `golang.org/x/crypto` (`v0.59.0` -> `v0.62.0`), `golang.org/x/sys` (`v0.50.0` -> `v0.51.0`), and `golang.org/x/text` (`v0.44.0` -> `v0.45.0`).
+
+### Changed
+- **WebUI (`web/`)**: Updated `svelte` (`5.59.2` -> `5.62.0`) and `svelte-check` (`4.7.9` -> `4.8.1`), migrating deprecated `{@const ...}` tags to Svelte 5.62 declaration tags (`{const ... = $derived(...)}`) in `DnsInspector.svelte`, `Lists.svelte`, and `Vpn.svelte` (`0 errors, 0 warnings`, `75.1 KB` gzip).
+- **CI / Dependabot (`.github/dependabot.yml`)**: Scoped `/web` and `/docs` grouped updates to `minor`/`patch` and ignored uncoordinated major jumps for `vite`, `@sveltejs/vite-plugin-svelte`, `typescript`, and `mermaid` to prevent broken `npm ERESOLVE` PRs.
+
+---
+
 ## [1.2.2] - 2026-12-11
 
 Security Hardening, Subsystem Remediation & GNU AGPL-3.0-only Code Fixation release — validated live on **KN-1811 Ultra** (`arm64`, KeeneticOS `5.2`) and across **OpenWrt `23.05.5`, `24.10.8`, and `25.12.6`** (`128 MB RAM` PVE lab, 30/30 stages).
