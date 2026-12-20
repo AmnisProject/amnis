@@ -71,7 +71,7 @@ task fmt             # gofumpt
 task lint            # golangci-lint v2
 task test            # go test -race ./... (including internal/meta AST guards)
 task secrets:verify  # gitleaks + SOPS AES256_GCM header verification
-govulncheck ./...    # Go 1.27.4 stdlib + dependency CVE scan
+govulncheck ./...    # Go 1.27.5 stdlib + dependency CVE scan
 ```
 
 - **CI-Only Release Mandate**: Production and hardware testbench binaries are built exclusively by the GitHub Actions CI/CD pipeline (`ghcr.io/amnisproject/cross-builder` and `ghcr.io/amnisproject/mips-builder` with GoReleaser v2).

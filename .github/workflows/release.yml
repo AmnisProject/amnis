@@ -41,7 +41,7 @@ jobs:
     steps:
       - uses: actions/setup-go@v7
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
       - name: Compile & verify Mode A marker
         run: |
           git clone --depth 1 --branch "${AWG_REF}" "${AWG_REPO}" /tmp/awg
@@ -60,7 +60,7 @@ jobs:
     container:
       image: ghcr.io/amnisproject/mips-builder:latest
     steps:
-      - name: Compile with Tailscale Go 1.27.4 & verify Mode A marker
+      - name: Compile with Tailscale Go 1.27.5 & verify Mode A marker
         run: |
           git clone --depth 1 --branch "${AWG_REF}" "${AWG_REPO}" /tmp/awg
           cd /tmp/awg

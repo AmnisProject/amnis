@@ -11,7 +11,7 @@ Consolidated empirical hardware and KeeneticOS platform profiles captured from r
 | **SoC** | MediaTek MT7621A | MediaTek MT7981B (Filogic 820) | MediaTek MT7986 (Filogic 830) |
 | **CPU** | MIPS32 24Kc, 2C/4T @ 880 MHz | ARM Cortex-A53, 2C @ 1.3 GHz | ARM Cortex-A53, 4C @ 2.0 GHz |
 | **Go Target** | `linux/mipsle` (`GOMIPS=softfloat`) | `linux/arm64` | `linux/arm64` |
-| **Toolchain** | Tailscale Go 1.27.4 (`CGO_ENABLED=0`) | Go 1.27.4 + Zig CC (`musl`) | Go 1.27.4 + Zig CC (`musl`) |
+| **Toolchain** | Tailscale Go 1.27.5 (`CGO_ENABLED=0`) | Go 1.27.5 + Zig CC (`musl`) | Go 1.27.5 + Zig CC (`musl`) |
 | **RAM** | 512 MB DDR3 (budget baseline: 128 MB class) | 512 MB | 512 MB DDR4 |
 | **Flash** | 128–256 MB | 256 MB | 256 MB (~103 MB `/storage`) |
 | **Linux Kernel** | 4.9.x | 4.9.x / 5.4.x | 4.9.x |

@@ -1,8 +1,8 @@
-# Amnis MIPS Production Builder: Tailscale Go 1.27.4 + GoReleaser v2, Syft, Cosign
+# Amnis MIPS Production Builder: Tailscale Go 1.27.5 + GoReleaser v2, Syft, Cosign
 
-# --- Phase 1: Build Tailscale Go 1.27.4 from Source ---
+# --- Phase 1: Build Tailscale Go 1.27.5 from Source ---
 FROM alpine:3.20 AS go-builder
-ARG GO_BOOTSTRAP_VERSION=1.27.4
+ARG GO_BOOTSTRAP_VERSION=1.27.5
 RUN apk add --no-cache git bash perl gcc musl-dev curl
 RUN curl --retry 5 -fsSL "https://go.dev/dl/go${GO_BOOTSTRAP_VERSION}.linux-amd64.tar.gz" | tar -C /usr/local -xz
 ENV GOROOT_BOOTSTRAP=/usr/local/go

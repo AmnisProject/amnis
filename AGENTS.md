@@ -7,7 +7,7 @@
 | Key | Value |
 |-----|-------|
 | **Domain** | Policy-based VPN routing & DNS micro-proxy daemon for Keenetic (Entware) and OpenWrt (`fw4`/`nftables`) embedded routers |
-| **Tech Stack** | Go 1.27.4, Tailscale Go 1.27.4 (MIPSle), Shared Native ANSI CLI (`internal/cli`), Unified Opt-in Embedded Svelte 5 SPA (`75.8 KB gzip`) |
+| **Tech Stack** | Go 1.27.5, Tailscale Go 1.27.5 (MIPSle), Shared Native ANSI CLI (`internal/cli`), Unified Opt-in Embedded Svelte 5 SPA (`75.8 KB gzip`) |
 | **Target Platforms** | **Keenetic**: MIPSle softfloat (MT7621) + ARM64 (MT7622/MT7981/MT7986), Linux Kernel 4.9, Entware (`/opt`). **OpenWrt `23.05`/`24.10`/`25.12+`**: `x86_64`, `aarch64_generic`, `arm_cortex-a7_neon-vfpv4`, `mipsel_24kc` (`fw4`/`nftables`, `procd`) |
 | **Architecture** | Clean Architecture Monorepo (`cmd/amnis` + `cmd/amnis-wrt`, **88.1%** shared Go code, AST-enforced `TestPlatformIsolation`), UDP+TCP DNS Snooping (`:9753`) + Built-in RFC 8484 DoH + Keenetic Netlink `hash:net` IPSet / OpenWrt atomic `table inet amnis` (`nft -f -`) + Multi-profile `CONNMARK 0x64..0x73/0xff` PBR (`table 100..115`, `priority 90..105`) + Per-Device MAC Policies + FastNAT-safe `ConntrackAccountant` + VPN-scoped `BlockQUIC` + RCI (`127.0.0.1:79`) / `ubus`+DHCP |
 | **Secrets Standard** | **SOPS + age** (`secrets/*.sops.*`, `.sops.yaml`) for local hardware testbench configs. Plaintext credentials in Git are strictly forbidden |
@@ -18,7 +18,7 @@
 1. **Strict AmneziaWG 3.1+ Mandate**: Legacy WireGuard and AmneziaWG `< 3.1` (`1.0`, `1.5`, `2.0`) are strictly rejected across the project due to active and passive TSPU DPI fingerprinting vulnerabilities (static magic headers, predictable handshake lengths, and cookie probing). Amnis exclusively targets **AmneziaWG 3.1+ Mode A** (`HeaderProtectionKey`, `ContentPaddingAddition`, `RandomTrailers`, `DisableCookies`, dynamic timers, and CPS `I1`–`I5`).
 2. **NO HARD-FLOAT (MIPSle)**: `GOARCH=mipsle GOMIPS=softfloat` is the ONLY allowed target for MIPS builds.
 3. **64-Bit Atomic Alignment**: All 64-bit atomic fields (`atomic.Int64`, `atomic.Uint64`) MUST be placed as the **first field** in their struct (8-byte aligned) to prevent `SIGBUS` panics on 32-bit MIPS. Enforced by `TestMIPSAtomicAlignment` in `internal/meta/architecture_test.go`.
-4. **MIPS Toolchain**: Production MIPS releases MUST be compiled with **Tailscale Go 1.27.4** (`tailscale_go` build tag, `ghcr.io/amnisproject/mips-builder:latest`), which includes critical Kernel 4.9 futex and memory-pressure patches.
+4. **MIPS Toolchain**: Production MIPS releases MUST be compiled with **Tailscale Go 1.27.5** (`tailscale_go` build tag, `ghcr.io/amnisproject/mips-builder:latest`), which includes critical Kernel 4.9 futex and memory-pressure patches.
 5. **CI-Only Release Builds**: Manual local cross-compilation (`GOARCH=mipsle go build`) is prohibited for production releases or hardware validation. Trusted artifacts are produced exclusively by CI/CD (`GoReleaser v2` + `Zig CC`).
 6. **Logfmt-Only Logging**: Operational logs MUST use `slog.NewTextHandler` (logfmt) with canonical keys from `internal/platform/logger/constants.go`. `slog.NewJSONHandler` is prohibited in production code paths. System logs (`/opt/var/log/amnis.log`) and high-frequency DNS snooping logs (`/opt/var/log/amnis-queries.log`, `component=dns-query`) are strictly separated and capped by a 2 MB `RotatingWriter`.
 7. **Clean Architecture & Granularity**: `internal/core/*` MUST NOT import `internal/platform/rci`, `internal/platform/netstack`, or `internal/platform/tui`. Production code MUST NOT contain test mocks (`internal/testutil/` only). Keep `.go` source files modular (target `< 200` lines, hard ceiling `250` lines). No `//nolint` without explicit inline justification.
@@ -50,5 +50,5 @@ task web:build       # svelte-check + Vite 6 unified embedded SPA build
 task lists:lint      # ULM 2.0 catalog & CIDR validation
 task docs:build      # VitePress documentation build
 task secrets:verify  # gitleaks + SOPS encryption verification
-govulncheck ./...    # Go 1.27.4 stdlib + dependency CVE scan
+govulncheck ./...    # Go 1.27.5 stdlib + dependency CVE scan
 ```

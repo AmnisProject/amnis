@@ -61,15 +61,15 @@ type BrokenStats struct {
 
 ---
 
-## 4. Toolchain Tracks (Go 1.27.4 & Tailscale Go 1.27.4)
+## 4. Toolchain Tracks (Go 1.27.5 & Tailscale Go 1.27.5)
 
-Amnis enforces a unified language level (`go 1.27` in `go.mod`) across three CI Docker images built on **Go 1.27.4**:
+Amnis enforces a unified language level (`go 1.27` in `go.mod`) across three CI Docker images built on **Go 1.27.5**:
 
 | Target | Toolchain | Build Tags | CI Docker Image |
 | :--- | :--- | :--- | :--- |
-| `linux/mipsle` (`softfloat`) | **Tailscale Go 1.27.4** (`tailscale.go1.27` branch) | `-tags=tailscale_go,netgo,osusergo` | `ghcr.io/amnisproject/mips-builder:latest` |
-| `linux/arm64` & `linux/amd64` | **Upstream Go 1.27.4** + Zig CC | `-tags=netgo,osusergo` | `ghcr.io/amnisproject/cross-builder:latest` |
-| Unit tests / lint / vulncheck | **Upstream Go 1.27.4** | — | GitHub Actions `ubuntu-latest` |
+| `linux/mipsle` (`softfloat`) | **Tailscale Go 1.27.5** (`tailscale.go1.27` branch) | `-tags=tailscale_go,netgo,osusergo` | `ghcr.io/amnisproject/mips-builder:latest` |
+| `linux/arm64` & `linux/amd64` | **Upstream Go 1.27.5** + Zig CC | `-tags=netgo,osusergo` | `ghcr.io/amnisproject/cross-builder:latest` |
+| Unit tests / lint / vulncheck | **Upstream Go 1.27.5** | — | GitHub Actions `ubuntu-latest` |
 
 ### Why Tailscale Go Is Mandatory for MIPS
 
@@ -105,7 +105,7 @@ Keenetic MIPS routers typically have 16–32 MB flash (or Entware USB storage) a
 
 Full historical chronology is preserved in [MIPS Stabilization Chronicle](../research/mips-stabilization-chronicle.md):
 - `v0.7.4`–`v0.8.8`: Upstream Go 1.23–1.26 crashed immediately on Kernel 4.9 with `futexwakeup returned -89` -> `SIGSEGV`.
-- `v0.9.0`: Temporary relief with Go 1.18, superseded by building **Tailscale Go from source** (`tailscale.go1.25`, now upgraded to **`tailscale.go1.27` = Go 1.27.4**).
+- `v0.9.0`: Temporary relief with Go 1.18, superseded by building **Tailscale Go from source** (`tailscale.go1.25`, now upgraded to **`tailscale.go1.27` = Go 1.27.5**).
 - `v0.48.2`–`v0.49.1`: Verified 66-hour zero-leak soak on KN-1011 (`MT7621`, KeeneticOS 5.1.5, Kernel 4.9) with bundled `amneziawg-go` 3.1+ Mode A.
 
 ---

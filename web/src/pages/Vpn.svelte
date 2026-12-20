@@ -207,7 +207,7 @@
       </div>
 
       {#if selectedObj?.details}
-        {@const d = selectedObj.details}
+        {const d = $derived(selectedObj.details)}
         <div class="panel stack" style="gap: 10px;">
           <div class="between">
             <h3 style="margin: 0;">{t('vpnInspectorTitle')}: <span class="mono">{selectedObj.name}</span></h3>

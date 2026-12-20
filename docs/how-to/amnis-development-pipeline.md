@@ -7,7 +7,7 @@ This guide defines the local development workflow, quality gates, and Triple-Tra
 ## 1. Local Developer Loop
 
 ### Prerequisites
-- **Go 1.27.4+** (host architecture for local tests and linting).
+- **Go 1.27.5+** (host architecture for local tests and linting).
 - **Task (`go-task`)** and **Lefthook** (`task install-tools`).
 - **SOPS + age** for editing encrypted testbench credentials (`secrets/*.sops.*`).
 
@@ -43,8 +43,8 @@ Amnis runs on GitHub Actions (`github.com/AmnisProject/amnis`) using purpose-bui
 
 | Docker Image | Dockerfile | Toolchain | CI Jobs |
 | :--- | :--- | :--- | :--- |
-| `ghcr.io/amnisproject/cross-builder:latest` | `build/docker/Dockerfile.cross` | Go **1.27.4**, **Zig CC 0.17.0**, `GoReleaser` v2.19.0, `svu`, `syft`, `cosign` | `release-amd64`, `release-arm64` |
-| `ghcr.io/amnisproject/mips-builder:latest` | `build/docker/Dockerfile.mips` | **Tailscale Go 1.27.4** (`tailscale.go1.27`), `GoReleaser` v2.19.0, `syft`, `cosign` | `build-amneziawg-go-mipsle`, `release-mipsle` |
+| `ghcr.io/amnisproject/cross-builder:latest` | `build/docker/Dockerfile.cross` | Go **1.27.5**, **Zig CC 0.17.0**, `GoReleaser` v2.19.0, `svu`, `syft`, `cosign` | `release-amd64`, `release-arm64` |
+| `ghcr.io/amnisproject/mips-builder:latest` | `build/docker/Dockerfile.mips` | **Tailscale Go 1.27.5** (`tailscale.go1.27`), `GoReleaser` v2.19.0, `syft`, `cosign` | `build-amneziawg-go-mipsle`, `release-mipsle` |
 
 Rebuild builder images locally with:
 
@@ -53,8 +53,8 @@ task ci-image-build
 ```
 
 ### Why Zig CC + Tailscale Go?
-- **AMD64 & ARM64 (`cross-builder`)**: Vanilla Go 1.27.4 + Zig CC (`musl` static linking) yields zero-glibc-dependency static binaries with full compiler optimizations.
-- **MIPSle Softfloat (`mips-builder`)**: Linux Kernel 4.9 on MediaTek `MT7621` lacks `futex_time64` syscalls (`ENOSYS -89`) used by modern `musl`/CGO and vanilla Go runtimes. Production MIPS releases are therefore compiled with `CGO_ENABLED=0 GOARCH=mipsle GOMIPS=softfloat -tags=tailscale_go,netgo,osusergo` using **Tailscale Go 1.27.4**, which includes Kernel 4.9 futex and memory-pressure patches.
+- **AMD64 & ARM64 (`cross-builder`)**: Vanilla Go 1.27.5 + Zig CC (`musl` static linking) yields zero-glibc-dependency static binaries with full compiler optimizations.
+- **MIPSle Softfloat (`mips-builder`)**: Linux Kernel 4.9 on MediaTek `MT7621` lacks `futex_time64` syscalls (`ENOSYS -89`) used by modern `musl`/CGO and vanilla Go runtimes. Production MIPS releases are therefore compiled with `CGO_ENABLED=0 GOARCH=mipsle GOMIPS=softfloat -tags=tailscale_go,netgo,osusergo` using **Tailscale Go 1.27.5**, which includes Kernel 4.9 futex and memory-pressure patches.
 
 ### CI-Only Release Mandate
 Manual local cross-compilation is strictly prohibited for production releases and hardware validation. Local cross-builds (`GOOS=linux GOARCH=mipsle GOMIPS=softfloat go build -o /dev/null ./cmd/amnis`) are permitted exclusively as compile-time sanity checks.

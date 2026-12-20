@@ -24,6 +24,6 @@ Amnis enforces a strict **Zero-Plaintext-Secrets** standard across the repositor
 
 ## Release Supply Chain Security
 
-- **CI-Only Release Mandate**: Production binaries (`linux_mipsle_softfloat`, `linux_arm64`, `linux_amd64`) are built exclusively in hermetic CI containers (`GoReleaser v2` + `Zig CC` + `Go 1.27.4` / `Tailscale Go 1.27.4`).
+- **CI-Only Release Mandate**: Production binaries (`linux_mipsle_softfloat`, `linux_arm64`, `linux_amd64`) are built exclusively in hermetic CI containers (`GoReleaser v2` + `Zig CC` + `Go 1.27.5` / `Tailscale Go 1.27.5`).
 - **SBOM & Checksums**: Every release publishes per-architecture SHA-256 checksums (`checksums-<arch>.txt`) and SPDX JSON SBOMs (`*.sbom.json`) attested with **Sigstore Cosign**, verified fail-closed by `scripts/install.sh`, `amnis update`, and `cmd/amnis-testbench`.
 

@@ -29,7 +29,7 @@ features:
     details: Нативные ядерные туннели KeeneticOS 5.2+ (nwg0), системные туннели (SystemProvisioner) или встроенный amneziawg-go (awg0 + watchdog) на Keenetic 4.x–5.1 и OpenWrt 23.05–25.12+, плюс Cascade Relay и HA-резервирование.
   - icon: ⚡
     title: Мультиплатформенный минимализм
-    details: Статические бинарники Go 1.27.4 / Tailscale Go 1.27.4 для MIPSle softfloat, ARMv7, ARM64 и AMD64 (~12–19 МБ VmRSS). Сохраняет MediaTek PPE/HWNAT на Keenetic и fw4 flow_offloading=1 на OpenWrt.
+    details: Статические бинарники Go 1.27.5 / Tailscale Go 1.27.5 для MIPSle softfloat, ARMv7, ARM64 и AMD64 (~12–19 МБ VmRSS). Сохраняет MediaTek PPE/HWNAT на Keenetic и fw4 flow_offloading=1 на OpenWrt.
   - icon: 🧭
     title: ULM 2.0, встроенный DoH и синхронный DNS
     details: UDP+TCP DNS микро-прокси (:9753) с Radix-деревом, встроенный Go DoH RFC 8484, Split-DNS зоны, 13 кураторских списков (включая amnis-ru-bypass), внешние списки (v2fly/dnsmasq/Clash/GitHub) и L3 CIDR.

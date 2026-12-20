@@ -29,7 +29,7 @@ features:
     details: Native KeeneticOS 5.2+ kernel tunnels (nwg0), router-owned SystemProvisioner, or bundled userspace amneziawg-go (awg0 + handshake watchdog) on Keenetic 4.x–5.1 and OpenWrt 23.05–25.12+, with optional Cascade Relay & HA Failover.
   - icon: ⚡
     title: Embedded Multi-Platform Footprint
-    details: Static Go 1.27.4 & Tailscale Go 1.27.4 binaries for MIPSle softfloat, ARMv7, ARM64, and AMD64 (~12–19 MB VmRSS). Preserves MediaTek PPE/HWNAT offload on Keenetic and fw4 flow_offloading=1 on OpenWrt.
+    details: Static Go 1.27.5 & Tailscale Go 1.27.5 binaries for MIPSle softfloat, ARMv7, ARM64, and AMD64 (~12–19 MB VmRSS). Preserves MediaTek PPE/HWNAT offload on Keenetic and fw4 flow_offloading=1 on OpenWrt.
   - icon: 🧭
     title: ULM 2.0, Built-in DoH & Synchronous DNS
     details: UDP+TCP DNS micro-proxy (:9753) with lazy Radix Tree, Built-in RFC 8484 Go DoH, Split-DNS zones, 13 curated built-in lists (including amnis-ru-bypass), external lists (v2fly/dnsmasq/Clash/GitHub), and L3 CIDR injection.
