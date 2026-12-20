@@ -2,7 +2,7 @@ version: "3"
 
 vars:
   BINARY_NAME: amnis
-  GO_VERSION: 1.27.4
+  GO_VERSION: 1.27.5
   SOPS_YAML: secrets/testbench.sops.yaml
   SOPS_ENV: secrets/testbench.sops.env
 

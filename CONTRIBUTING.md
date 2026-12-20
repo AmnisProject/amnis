@@ -8,7 +8,7 @@ Before opening a Pull Request, please review our engineering charter in [`AGENTS
 
 ## 🛠 Prerequisites & Local Setup
 
-1. **Go 1.27.4+**: Required for local development and unit testing (`go.mod`).
+1. **Go 1.27.5+**: Required for local development and unit testing (`go.mod`).
 2. **Task (`go-task`) & Lefthook**: Install developer tools and pre-commit hooks via:
    ```bash
    task install-tools

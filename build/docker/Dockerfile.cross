@@ -1,10 +1,10 @@
-# Amnis CI: Universal Cross-Compilation Engine (Go 1.27.4 + Zig CC + GoReleaser v2)
+# Amnis CI: Universal Cross-Compilation Engine (Go 1.27.5 + Zig CC + GoReleaser v2)
 FROM debian:bookworm-slim AS builder
 
 LABEL org.opencontainers.image.licenses="AGPL-3.0-only" \
       org.opencontainers.image.source="https://github.com/AmnisProject/amnis"
 
-ARG GO_VERSION=1.27.4
+ARG GO_VERSION=1.27.5
 ARG ZIG_VERSION=0.17.0
 ARG GORELEASER_VERSION=2.19.0
 ARG LINT_VERSION=2.15.0
@@ -20,7 +20,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     && rm -rf /var/lib/apt/lists/*
 
-# 1. Install Go 1.27.4
+# 1. Install Go 1.27.5
 RUN curl --retry 5 -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-$(dpkg --print-architecture).tar.gz" | tar -C /usr/local -xz
 ENV PATH="/usr/local/go/bin:${PATH}"
 

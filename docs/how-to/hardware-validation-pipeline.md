@@ -9,7 +9,7 @@ This guide documents the SSH-driven hardware validation pipeline executed by `cm
 ### Developer Workstation
 | Requirement | Minimum | Notes |
 | :--- | :--- | :--- |
-| Go toolchain | `1.27.4` | Used to run `cmd/amnis-testbench` on the host. |
+| Go toolchain | `1.27.5` | Used to run `cmd/amnis-testbench` on the host. |
 | `task` | `3.x` | Executes `task testbench`. |
 | `sops` + `age` | `3.9+` | Decrypts `secrets/testbench.sops.yaml` in memory. |
 | `ssh` | OpenSSH 9+ | Key-based authentication (`BatchMode=yes`). |
