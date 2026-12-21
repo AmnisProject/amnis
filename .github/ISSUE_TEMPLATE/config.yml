@@ -1,11 +1,14 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Documentation
-    url: https://amnisproject.github.io/amnis
-    about: Read installation guides, architecture specs, and troubleshooting before opening an issue.
+  - name: Documentation (EN / RU)
+    url: https://amnisproject.github.io/amnis/
+    about: Read Keenetic Entware, OpenWrt fw4, and DNS/ULM guides before opening an issue.
+  - name: Community Chat — Amnis & Nezia (Telegram, RU)
+    url: https://t.me/amnis_help
+    about: Ask setup questions, share custom ULM lists, or discuss router configs with peers.
+  - name: Private Support & Logs (Telegram, RU / EN)
+    url: https://t.me/a1go_support_bot?start=amnis
+    about: Self-service FAQ or private ticket bridge for amnis collect diagnostic archives.
   - name: Security Vulnerability Report
     url: https://github.com/AmnisProject/amnis/security/advisories/new
     about: Report DNS leaks, firewall bypasses, RCI injection, or credential exposure privately.
-  - name: GitHub Discussions
-    url: https://github.com/AmnisProject/amnis/discussions
-    about: Ask setup questions, share custom ULM lists, or discuss ideas with the community.
