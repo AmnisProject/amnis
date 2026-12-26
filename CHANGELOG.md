@@ -4,6 +4,21 @@ All notable changes to **Amnis** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.5] - 2026-12-27
+
+Installable WebUI PWA and native OpenWrt LuCI Launcher (`Services -> Amnis`) release.
+
+### Added
+- **Installable WebUI PWA (`web/public/`, `web/`, `internal/platform/webui/`)**:
+  - Added a complete Web App Manifest (`manifest.webmanifest`), custom router-optimized 8-bit PNG & SVG app icons (`favicon-32.png`, `favicon.svg`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`), and a Zero-Trust App Shell Service Worker (`sw.js`) that caches static `/assets/*` and icons while keeping `/api/*` strictly `NetworkOnly` (`77.5 KB gzip` SPA bundle).
+  - Updated `internal/platform/webui/embed.go` with explicit MIME types and `Cache-Control` headers for `.webmanifest`, `.png`, and `.svg` assets (`TestSetAssetHeaders_PWAMimeAndCache`).
+- **Native OpenWrt LuCI Launcher (`internal/platform/openwrt/luci*`, `cmd/amnis-wrt/`, `scripts/build-openwrt-ipk.sh`)**:
+  - Added a declarative zero-Lua `Services -> Amnis` LuCI view (`luci-app-amnis.json`, `luci-app-amnis.acl.json`, `amnis.view.js`, `~4 KB`) showing `procd` status/PID, Start/Restart/Stop controls, and an **Open Amnis WebUI** button (`noopener,noreferrer`, no `iframe` — preserving `X-Frame-Options: DENY` and preventing HTTPS/HTTP mixed content).
+  - Enforced a minimal Zero-Trust `rpcd` ACL granting `ubus` access only to `service.list`, `rc.list`, `rc.init` and `file.read` strictly on `/var/run/amnis-webui.port` (no access to `/etc/amnis/amnis.json`).
+  - Automatically synced on LuCI-equipped OpenWrt routers (safe no-op on headless OpenWrt), packaged into OpenWrt `.ipk` builds with LuCI index cache invalidation, and removed cleanly on `amnis uninstall`.
+
+---
+
 ## [1.2.4] - 2026-12-27
 
 Bugfix, ULM conflict-priority, VPN latency diagnostics, and engineering standards alignment release.

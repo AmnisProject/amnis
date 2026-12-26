@@ -133,13 +133,16 @@ nft list table inet amnis        # Просмотр атомарных прав�
 amnis devices list               # Список LAN-устройств (ubus / DHCP / ARP)
 ```
 
-### Встроенный WebUI (`75.8 КБ` gzip · выключен по умолчанию)
+### Встроенный WebUI (`77.5 КБ` gzip · PWA · выключен по умолчанию) и нативный LuCI Launcher
 
 ```sh
 amnis webui enable               # Включить LAN-only WebUI на http://<IP-br-lan>:9780 (выведет QR)
 amnis webui passwd               # Сменить пароль WebUI (bcrypt, ввод скрыт)
 amnis webui disable              # Остановить сервер (0 открытых портов, 0 лишней RAM)
 ```
+
+- **Нативный LuCI Launcher (`Services → Amnis`):** На роутерах OpenWrt с установленным LuCI Amnis автоматически регистрирует лёгкий декларативный пункт меню **Services → Amnis** (`~4 КБ`, без Lua; на headless-образах без LuCI безопасно пропускается). На странице отображаются статус/PID `procd`, кнопки Start/Restart/Stop и кнопка **Open Amnis WebUI**, открывающая `:9780` в новой вкладке (`noopener,noreferrer` — сохраняет `X-Frame-Options: DENY` и исключает Mixed Content при HTTPS LuCI). ACL `rpcd` минимален (`service.list`, `rc.list`, `rc.init` и чтение строго `/var/run/amnis-webui.port`, без доступа к `/etc/amnis/amnis.json`).
+- **Установка как PWA:** Встроенный WebUI содержит Web App Manifest, фирменные иконки и Zero-Trust Service Worker (`/api/*` строго `NetworkOnly`) — панель можно добавить на главный экран смартфона или ПК.
 
 > [!NOTE]
 > На OpenWrt работает тот же единый Svelte 5 WebUI, что и на Keenetic: интерфейс автоматически подстраивается под платформу (скрывает специфичный для Keenetic Split Wi-Fi `br2`, подставляет `br-lan` и показывает статистику сетов `nftables`).
@@ -159,7 +162,7 @@ amnis update --version v1.2.0    # Установить конкретный р�
 ### Полное удаление без «хвостов»
 
 ```sh
-amnis uninstall --full           # Остановит procd, удалит table inet amnis, хук fw4, /etc/init.d/amnis, бинарники и конфиг
+amnis uninstall --full           # Остановит procd, удалит table inet amnis, хук fw4, LuCI launcher, /etc/init.d/amnis, бинарники и конфиг
 ```
 
 ---

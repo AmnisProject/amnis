@@ -133,13 +133,16 @@ nft list table inet amnis        # Inspect atomic nftables rules & intervals
 amnis devices list               # Show LAN devices discovered via ubus / DHCP / ARP
 ```
 
-### Opt-In Embedded WebUI (`75.8 KB` gzip · Disabled by Default)
+### Opt-In Embedded WebUI (`77.5 KB` gzip · Installable PWA · Disabled by Default) & Native LuCI Launcher
 
 ```sh
 amnis webui enable               # Enables LAN-only WebUI on http://<br-lan-ip>:9780 (prints QR)
 amnis webui passwd               # Change WebUI password (bcrypt, hidden echo)
 amnis webui disable              # Stop listener immediately (0 open ports, 0 extra RAM)
 ```
+
+- **Native LuCI Launcher (`Services → Amnis`):** On OpenWrt routers with LuCI installed, Amnis automatically registers a lightweight declarative JS menu entry (`~4 KB`, zero Lua, safe no-op on headless images) under **Services → Amnis**. It displays live `procd` status/PID, Start/Restart/Stop buttons, and an **Open Amnis WebUI** button that opens `:9780` in a new tab (`noopener,noreferrer`, preserving `X-Frame-Options: DENY` and avoiding HTTPS/HTTP mixed content). Its `rpcd` ACL is strictly Zero-Trust (`service.list`, `rc.list`, `rc.init`, and read-only access solely to `/var/run/amnis-webui.port` — never `/etc/amnis/amnis.json`).
+- **Installable PWA:** The embedded WebUI ships with a Web App Manifest, custom app icons, and a Zero-Trust App Shell Service Worker (`/api/*` stays strictly `NetworkOnly`), so you can pin it to your phone or desktop home screen.
 
 > [!NOTE]
 > OpenWrt uses the exact same embedded Svelte 5 WebUI as Keenetic, automatically adapting platform capabilities (hiding Keenetic-only Split Wi-Fi `br2`, defaulting bridge hints to `br-lan`, and displaying `nftables` set telemetry).
@@ -159,7 +162,7 @@ amnis update --version v1.2.0    # Pin a specific tag
 ### Clean Zero-Drift Uninstall
 
 ```sh
-amnis uninstall --full           # Stops procd, deletes table inet amnis, removes fw4 include, /etc/init.d/amnis, binaries & config
+amnis uninstall --full           # Stops procd, deletes table inet amnis, removes fw4 include, LuCI launcher, /etc/init.d/amnis, binaries & config
 ```
 
 ---
