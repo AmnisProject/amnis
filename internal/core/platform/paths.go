@@ -37,6 +37,7 @@ type Paths struct {
 // KeeneticEntwarePaths returns the canonical Entware (/opt) filesystem layout
 // used on Keenetic routers (MIPSle softfloat and ARM64).
 func KeeneticEntwarePaths() *Paths {
+	//nolint:gosec // G101: static router filesystem paths, no credentials
 	return &Paths{
 		Platform:          "keenetic-entware",
 		DefaultBridge:     "br0",
@@ -63,6 +64,7 @@ func KeeneticEntwarePaths() *Paths {
 // OpenWrtPaths returns the canonical filesystem layout for OpenWrt 23.05/24.10+
 // (fw4/nftables + procd), prepared for the v1.2 cmd/amnis-wrt target.
 func OpenWrtPaths() *Paths {
+	//nolint:gosec // G101: static router filesystem paths, no credentials
 	return &Paths{
 		Platform:          "openwrt",
 		DefaultBridge:     "br-lan",

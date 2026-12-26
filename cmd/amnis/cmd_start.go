@@ -31,16 +31,7 @@ import (
 )
 
 // runStart is the daemon entry point that orchestrates ULM, DNS Bridge, VPN, PBR, and telemetry.
-func runStart(
-	ctx context.Context,
-	client rci.KeeneticClient,
-	l *logger.Logger,
-	cfg *config.AmnisConfig,
-	cfgMgr *config.Manager,
-	netMgr netstack.Manager,
-	guard vpn.DataFetcher,
-	ulmGuard ulm.StreamFetcher,
-) error {
+func runStart(ctx context.Context, client rci.KeeneticClient, l *logger.Logger, cfg *config.AmnisConfig, cfgMgr *config.Manager, netMgr netstack.Manager, guard vpn.DataFetcher, ulmGuard ulm.StreamFetcher) error {
 	l = l.WithComponent("core")
 	l.Info("amnis daemon start sequence initiated",
 		slog.String(logger.KeyOp, "daemon-start"),

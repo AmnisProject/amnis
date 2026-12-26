@@ -187,6 +187,7 @@ func (s *Server) requireAuth(setupOnly bool, fn http.HandlerFunc) http.HandlerFu
 }
 
 func setSessionCookie(w http.ResponseWriter, sess *Session) {
+	//nolint:gosec // G124: LAN-only HTTP WebUI on router bridge cannot require TLS Secure cookie
 	http.SetCookie(w, &http.Cookie{
 		Name:     SessionCookieName,
 		Value:    sess.ID,
@@ -198,6 +199,7 @@ func setSessionCookie(w http.ResponseWriter, sess *Session) {
 }
 
 func clearSessionCookie(w http.ResponseWriter) {
+	//nolint:gosec // G124: LAN-only HTTP WebUI on router bridge cannot require TLS Secure cookie
 	http.SetCookie(w, &http.Cookie{
 		Name:     SessionCookieName,
 		Value:    "",

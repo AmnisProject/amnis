@@ -121,7 +121,7 @@ func (c *DoHClient) Exchange(ctx context.Context, query []byte, expectedID uint1
 	}
 
 	var lastErr error
-	for i := 0; i < len(eps); i++ {
+	for i := range eps {
 		idx := (startIdx + i) % len(eps)
 		ep := eps[idx]
 		out, exErr := exchangeDoHOnce(ctx, cli, ep.url, query, expectedID)

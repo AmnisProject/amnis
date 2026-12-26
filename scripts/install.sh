@@ -90,7 +90,9 @@ if [ -d "/opt/apps/kvas" ] || [ -f "/opt/bin/kvas" ] || opkg list-installed 2>/d
     fi
     if [ "${PURGE_KVAS}" = "y" ]; then
         echo "  -> Removing KVAS..."
-        for s in /opt/etc/init.d/S*kvas*; do [ -x "$s" ] && "$s" stop 2>/dev/null || true; done
+        for s in /opt/etc/init.d/S*kvas*; do
+            if [ -x "$s" ]; then "$s" stop 2>/dev/null || true; fi
+        done
         opkg remove --force-removal-of-dependent-packages kvas >/dev/null 2>&1 || true
         rm -rf /opt/apps/kvas /opt/bin/kvas /opt/sbin/kvas /opt/etc/kvas* /opt/etc/init.d/S*kvas*
         rm -f /opt/etc/ndm/netfilter.d/*kvas* /opt/etc/ndm/ifstatechanged.d/*kvas* /opt/etc/ndm/wan.d/*kvas*

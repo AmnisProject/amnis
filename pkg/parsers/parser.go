@@ -5,7 +5,6 @@ package parsers
 
 import (
 	"errors"
-	"io"
 	"log/slog"
 	"strings"
 )
@@ -15,7 +14,7 @@ const MaxConfigSize = 1 * 1024 * 1024
 
 func safeLogger(log *slog.Logger) *slog.Logger {
 	if log == nil {
-		return slog.New(slog.NewTextHandler(io.Discard, nil))
+		return slog.New(slog.DiscardHandler)
 	}
 	return log
 }

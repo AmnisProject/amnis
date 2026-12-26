@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net"
 	"strings"
 )
@@ -169,9 +170,7 @@ func mapAWGContainer(cfg *TransportConfig, awg map[string]any) error {
 }
 
 func mergeEmbeddedINI(dst, src *TransportConfig) {
-	for k, v := range src.Obfs {
-		dst.Obfs[k] = v
-	}
+	maps.Copy(dst.Obfs, src.Obfs)
 	for k, v := range src.Auth {
 		if dst.Auth[k] == "" && v != "" {
 			dst.Auth[k] = v

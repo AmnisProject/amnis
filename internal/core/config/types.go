@@ -43,7 +43,7 @@ type AmnisConfig struct {
 	ULM         ULMConfig          `json:"ulm"`
 	Connections []ActiveConnection `json:"active_connections"`
 	Payload     PayloadConfig      `json:"payload"`
-	WebUI       WebUIConfig        `json:"webui,omitempty"`
+	WebUI       WebUIConfig        `json:"webui,omitzero"`
 	Devices     []DevicePolicy     `json:"devices,omitempty"`
 }
 

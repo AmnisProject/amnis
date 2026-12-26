@@ -162,7 +162,7 @@ func readCustomLines(path string) []string {
 		return []string{}
 	}
 	out := make([]string, 0)
-	for _, line := range strings.Split(string(data), "\n") {
+	for line := range strings.SplitSeq(string(data), "\n") {
 		if t := strings.TrimSpace(line); t != "" && !strings.HasPrefix(t, "#") {
 			out = append(out, t)
 		}

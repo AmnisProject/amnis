@@ -15,6 +15,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -54,8 +55,7 @@ func (b *Backup) Rollback() {
 	if b == nil {
 		return
 	}
-	for i := len(b.entries) - 1; i >= 0; i-- {
-		e := b.entries[i]
+	for _, e := range slices.Backward(b.entries) {
 		if e.hadOldFile {
 			_ = os.Rename(e.bak, e.dst)
 		} else {
@@ -71,7 +71,7 @@ func VerifyFileSHA256(filePath, fileName, sumPath string) error {
 		return err
 	}
 	var expected string
-	for _, line := range strings.Split(string(sumData), "\n") {
+	for line := range strings.SplitSeq(string(sumData), "\n") {
 		fields := strings.Fields(line)
 		if len(fields) >= 2 && strings.TrimPrefix(fields[1], "*") == fileName {
 			expected = strings.ToLower(fields[0])
@@ -182,6 +182,7 @@ func ExtractAndInstallTarball(tarPath, amnisBin, amnisLink, awgBin string) (back
 
 func extractAndReplace(r io.Reader, dst string) (backupEntry, error) {
 	tmpDst := dst + ".ota.tmp"
+	//nolint:gosec // G302: extracted router binary requires executable 0755 permissions
 	out, err := os.OpenFile(tmpDst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
 	if err != nil {
 		return backupEntry{}, err

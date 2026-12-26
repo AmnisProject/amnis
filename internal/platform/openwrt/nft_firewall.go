@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -179,7 +180,7 @@ func (m *NFTFirewallManager) buildPreroutingScriptLocked() string {
 	for mk := range m.mangleRoutes {
 		marks = append(marks, mk)
 	}
-	sort.Slice(marks, func(i, j int) bool { return marks[i] < marks[j] })
+	slices.Sort(marks)
 	for _, mk := range marks {
 		setName := m.mangleRoutes[mk]
 		fmt.Fprintf(&b, "add set inet %s %s { type ipv4_addr; flags interval; auto-merge; }\n", m.table, setName)

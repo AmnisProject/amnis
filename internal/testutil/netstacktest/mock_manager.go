@@ -8,6 +8,7 @@ package netstacktest
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 
 	"github.com/AmnisProject/amnis/internal/platform/netstack"
@@ -83,9 +84,7 @@ func (m *MockFirewall) ReadDeviceAccounting(_ context.Context) (map[string]netst
 	return map[string]netstack.DeviceTraffic{}, nil
 }
 
-func (m *MockFirewall) SetBlockQUIC(_ context.Context, _ bool) error {
-	return nil
-}
+func (m *MockFirewall) SetBlockQUIC(_ context.Context, _ bool) error { return nil }
 
 func (m *MockFirewall) EnableMasquerade(_ context.Context, outIface string) error {
 	m.mu.Lock()
@@ -206,14 +205,9 @@ func (m *MockNetwork) AddRule(cfg netstack.RuleConfig) error {
 func (m *MockNetwork) DeleteRule(cfg netstack.RuleConfig) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	kept := m.Rules[:0]
-	for _, r := range m.Rules {
-		if r.Table == cfg.Table && r.Mark == cfg.Mark && r.Priority == cfg.Priority {
-			continue
-		}
-		kept = append(kept, r)
-	}
-	m.Rules = kept
+	m.Rules = slices.DeleteFunc(m.Rules, func(r netstack.RuleConfig) bool {
+		return r.Table == cfg.Table && r.Mark == cfg.Mark && r.Priority == cfg.Priority
+	})
 	return nil
 }
 

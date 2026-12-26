@@ -147,10 +147,7 @@ func Banner(title, subtitle string) string {
 	}
 
 	prefixLen := 2 + len([]rune(title)) + len([]rune(sep))
-	maxSub := maxBannerInner - prefixLen - 2
-	if maxSub < 8 {
-		maxSub = 8
-	}
+	maxSub := max(maxBannerInner-prefixLen-2, 8)
 	sub := Truncate(subtitle, maxSub)
 
 	contentPlain := fmt.Sprintf("  %s%s%s", title, sep, sub)
@@ -164,10 +161,7 @@ func Banner(title, subtitle string) string {
 
 	top := tl + strings.Repeat(hz, innerWidth) + tr
 	bot := bl + strings.Repeat(hz, innerWidth) + br
-	pad := innerWidth - len([]rune(contentPlain))
-	if pad < 0 {
-		pad = 0
-	}
+	pad := max(innerWidth-len([]rune(contentPlain)), 0)
 	mid := Gray(vt) + BoldAmber("  "+title) + Gray(sep+sub) + strings.Repeat(" ", pad) + Gray(vt)
 	return Gray(top) + "\n" + mid + "\n" + Gray(bot)
 }
@@ -182,10 +176,7 @@ func Section(step, title string) string {
 	if step == "" {
 		label = fmt.Sprintf(" %s ", title)
 	}
-	lineLen := 70 - len([]rune(label))
-	if lineLen < 4 {
-		lineLen = 4
-	}
+	lineLen := max(70-len([]rune(label)), 4)
 	lead := strings.Repeat(hz, 2)
 	tail := strings.Repeat(hz, lineLen)
 	if step != "" {

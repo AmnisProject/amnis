@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -24,10 +25,8 @@ import (
 // HasFlag reports whether any of names appears in args.
 func HasFlag(args []string, names ...string) bool {
 	for _, a := range args {
-		for _, n := range names {
-			if a == n {
-				return true
-			}
+		if slices.Contains(names, a) {
+			return true
 		}
 	}
 	return false

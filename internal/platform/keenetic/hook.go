@@ -32,8 +32,8 @@ func NormalizeBridgeName(bridge string) string {
 	if b == "" {
 		return "br0"
 	}
-	if strings.HasPrefix(b, "bridge") {
-		return "br" + strings.TrimPrefix(b, "bridge")
+	if after, ok := strings.CutPrefix(b, "bridge"); ok {
+		return "br" + after
 	}
 	return b
 }

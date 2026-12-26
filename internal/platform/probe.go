@@ -142,7 +142,7 @@ func (p *Prober) GetCPUFeatures() map[string]bool {
 		if strings.HasPrefix(line, "Features") || strings.HasPrefix(line, "ase") || strings.HasPrefix(line, "Options") {
 			parts := strings.Split(line, ":")
 			if len(parts) > 1 {
-				for _, f := range strings.Fields(parts[1]) {
+				for f := range strings.FieldsSeq(parts[1]) {
 					features[f] = true
 				}
 			}

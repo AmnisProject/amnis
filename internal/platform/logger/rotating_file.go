@@ -32,7 +32,7 @@ func NewRotatingFile(path string, maxBytes int64) (*RotatingWriter, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, fmt.Errorf("logger: mkdir %s: %w", filepath.Dir(path), err)
 	}
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o640)
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		return nil, fmt.Errorf("logger: open log %s: %w", path, err)
 	}
@@ -90,7 +90,7 @@ func (w *RotatingWriter) rotateLocked() error {
 		w.file = nil
 	}
 	_ = os.Rename(w.path, w.path+".1")
-	f, err := os.OpenFile(w.path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o640)
+	f, err := os.OpenFile(w.path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 	if err != nil {
 		return fmt.Errorf("logger: reopen rotated log %s: %w", w.path, err)
 	}

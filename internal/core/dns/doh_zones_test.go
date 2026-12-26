@@ -21,7 +21,7 @@ import (
 func buildTestDNSQuery(t *testing.T, id uint16, name string) []byte {
 	t.Helper()
 	msg := dnsmessage.Message{
-		Header: dnsmessage.Header{ID: id, RecursionDesired: true},
+		ID: id, RecursionDesired: true,
 		Questions: []dnsmessage.Question{{
 			Name:  dnsmessage.MustNewName(name),
 			Type:  dnsmessage.TypeA,
@@ -38,7 +38,7 @@ func buildTestDNSQuery(t *testing.T, id uint16, name string) []byte {
 func buildTestDNSReply(t *testing.T, id uint16, name string, ip [4]byte) []byte {
 	t.Helper()
 	msg := dnsmessage.Message{
-		Header: dnsmessage.Header{ID: id, Response: true, RecursionAvailable: true},
+		ID: id, Response: true, RecursionAvailable: true,
 		Questions: []dnsmessage.Question{{
 			Name:  dnsmessage.MustNewName(name),
 			Type:  dnsmessage.TypeA,
@@ -209,7 +209,7 @@ func TestDNSBridge_SplitZoneAndBuiltInDoH_UDP(t *testing.T) {
 
 	var sawZone, sawDoH bool
 	deadline := time.After(2 * time.Second)
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		select {
 		case ev := <-eventsCh:
 			if ev.Domain == "git.corp.local" && ev.Upstream == "zone:corp.local" {

@@ -206,13 +206,7 @@ func EnsureRouteIPSets(ctx context.Context, cfg *config.AmnisConfig, netMgr nets
 }
 
 // ApplySiteToSiteSubnets filters unsafe LAN-overlapping CIDRs and applies AMNIS_S2S rules.
-func ApplySiteToSiteSubnets(
-	ctx context.Context,
-	cfg *config.AmnisConfig,
-	netMgr netstack.Manager,
-	localFn func(bridge string) []netip.Prefix,
-	l *logger.Logger,
-) {
+func ApplySiteToSiteSubnets(ctx context.Context, cfg *config.AmnisConfig, netMgr netstack.Manager, localFn func(bridge string) []netip.Prefix, l *logger.Logger) {
 	if cfg == nil || netMgr == nil {
 		return
 	}
@@ -237,13 +231,7 @@ func ApplySiteToSiteSubnets(
 }
 
 // ApplyRouteMangleRules applies per-route fwmark mangle rules and site-to-site subnets.
-func ApplyRouteMangleRules(
-	ctx context.Context,
-	cfg *config.AmnisConfig,
-	netMgr netstack.Manager,
-	localFn func(bridge string) []netip.Prefix,
-	l *logger.Logger,
-) {
+func ApplyRouteMangleRules(ctx context.Context, cfg *config.AmnisConfig, netMgr netstack.Manager, localFn func(bridge string) []netip.Prefix, l *logger.Logger) {
 	for _, pol := range config.ActiveRoutePolicies(cfg) {
 		if err := netMgr.Firewall().ApplyMangleRules(ctx, pol.Fwmark, pol.IPSetName); err != nil {
 			l.Warn("failed to apply mangle rules", slog.String(logger.KeySet, pol.IPSetName), slog.Any(logger.KeyError, err))

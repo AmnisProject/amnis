@@ -97,10 +97,7 @@ func (c *Coordinator) CIDRsByRoute() map[RouteID][]string {
 			if entry.RouteID == RouteBypass {
 				continue
 			}
-			rid := entry.RouteID
-			if rid < RouteDefault {
-				rid = RouteDefault
-			}
+			rid := max(entry.RouteID, RouteDefault)
 			res[rid] = append(res[rid], entry.Net.String())
 		}
 		return res

@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -144,8 +145,8 @@ func (m *Manager) Start(ctx context.Context) error {
 }
 
 func (m *Manager) rollbackStarted(ctx context.Context, started []Payload) {
-	for i := len(started) - 1; i >= 0; i-- {
-		_ = started[i].Stop(ctx)
+	for _, s := range slices.Backward(started) {
+		_ = s.Stop(ctx)
 	}
 }
 
@@ -168,8 +169,7 @@ func (m *Manager) Stop(ctx context.Context) error {
 		slog.String(logger.KeyOp, logger.OpStateChange))
 
 	payloads := m.registry.All()
-	for i := len(payloads) - 1; i >= 0; i-- {
-		p := payloads[i]
+	for _, p := range slices.Backward(payloads) {
 		if err := p.Stop(ctx); err != nil {
 			m.log.Error("service stop warning",
 				slog.String(logger.KeyService, p.ID()),

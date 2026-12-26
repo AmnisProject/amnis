@@ -16,7 +16,7 @@ func TestNativeProvisioner_MapToRCIConfig(t *testing.T) {
 		name   string
 		cfg    *parsers.TransportConfig
 		iface  string
-		verify func(*testing.T, interface{})
+		verify func(*testing.T, any)
 	}{
 		{
 			name:  "AWG Base Mapping",
@@ -30,7 +30,7 @@ func TestNativeProvisioner_MapToRCIConfig(t *testing.T) {
 				},
 				MTU: 1420,
 			},
-			verify: func(t *testing.T, res interface{}) {
+			verify: func(t *testing.T, res any) {
 				r := res.(*NativeProvisioner).mapToRCIConfig("Amnis_Proxy", &parsers.TransportConfig{
 					Protocol: parsers.ProtoAWG,
 					Endpoint: "198.51.100.1:51820",
@@ -56,12 +56,12 @@ func TestNativeProvisioner_MapToRCIConfig(t *testing.T) {
 			iface: "Amnis_AWG",
 			cfg: &parsers.TransportConfig{
 				Protocol: parsers.ProtoAWG,
-				Obfs: map[string]interface{}{
+				Obfs: map[string]any{
 					"Jc": "10",
 					"S1": "20",
 				},
 			},
-			verify: func(t *testing.T, res interface{}) {
+			verify: func(t *testing.T, res any) {
 				// Internal verification of obfuscation mapper
 			},
 		},
@@ -82,7 +82,7 @@ func TestNativeProvisioner_MapObfuscation(t *testing.T) {
 	p := &NativeProvisioner{}
 
 	cfg := &parsers.TransportConfig{
-		Obfs: map[string]interface{}{
+		Obfs: map[string]any{
 			"Jc": "123",
 			"H1": "1",
 			"H2": "2",

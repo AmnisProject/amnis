@@ -121,7 +121,7 @@ func TestANSI_BoldLightSafeAndBannerClamped80Cols(t *testing.T) {
 	t.Setenv("NO_COLOR", "1")
 	t.Setenv("FORCE_COLOR", "")
 	banner := Banner("AMNIS DOCTOR", "5-Stage Live Self-Test (Daemon · AWG 3.1+ · PBR · DNS · Egress · Extra Long Text)")
-	for _, line := range strings.Split(banner, "\n") {
+	for line := range strings.SplitSeq(banner, "\n") {
 		if n := len([]rune(line)); n > 80 {
 			t.Errorf("banner line exceeds 80 cols (%d): %q", n, line)
 		}
@@ -190,7 +190,7 @@ func TestANSI_LightSafeBoldAndBannerClamp(t *testing.T) {
 		t.Fatalf("Bold() must not hardcode white foreground (invisible on light terminals): %q", got)
 	}
 	b := Banner("AMNIS DOCTOR", "Very long subtitle that previously overflowed standard 80-column SSH terminals easily")
-	for _, ln := range strings.Split(b, "\n") {
+	for ln := range strings.SplitSeq(b, "\n") {
 		// Strip ANSI escapes before counting visible runes.
 		plain := stripANSIForTest(ln)
 		if len([]rune(plain)) > 78 {

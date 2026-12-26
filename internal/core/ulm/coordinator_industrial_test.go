@@ -45,7 +45,7 @@ func TestCoordinator_AtomicSwap_Industrial(t *testing.T) {
 	wg.Add(workers)
 
 	// Start readers
-	for i := 0; i < workers; i++ {
+	for range workers {
 		go func() {
 			defer wg.Done()
 			for {

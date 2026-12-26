@@ -34,7 +34,7 @@ func startMockUDPUpstream(t *testing.T, replyIP [4]byte) string {
 			q, _ := p.Question()
 
 			resp := dnsmessage.Message{
-				Header:    dnsmessage.Header{ID: h.ID, Response: true},
+				ID: h.ID, Response: true,
 				Questions: []dnsmessage.Question{q},
 				Answers: []dnsmessage.Resource{
 					{
@@ -71,7 +71,7 @@ func TestDNSBridge_HandlePacket_Industrial(t *testing.T) {
 		defer func() { _ = lc.Close() }()
 
 		query := dnsmessage.Message{
-			Header: dnsmessage.Header{ID: 1234, RecursionDesired: true},
+			ID: 1234, RecursionDesired: true,
 			Questions: []dnsmessage.Question{
 				{Name: dnsmessage.MustNewName("blocked.com."), Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET},
 			},
@@ -101,7 +101,7 @@ func TestDNSBridge_HandlePacket_Industrial(t *testing.T) {
 		defer func() { _ = lc.Close() }()
 
 		query := dnsmessage.Message{
-			Header: dnsmessage.Header{ID: 5555},
+			ID: 5555,
 			Questions: []dnsmessage.Question{
 				{Name: dnsmessage.MustNewName("direct.local."), Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET},
 			},
@@ -162,7 +162,7 @@ func TestDNSBridge_HandlePacket_Industrial(t *testing.T) {
 		defer func() { _ = clientConn.Close() }()
 
 		query := dnsmessage.Message{
-			Header: dnsmessage.Header{ID: 4321, RecursionDesired: true},
+			ID: 4321, RecursionDesired: true,
 			Questions: []dnsmessage.Question{
 				{Name: dnsmessage.MustNewName("blocked.com."), Type: dnsmessage.TypeAAAA, Class: dnsmessage.ClassINET},
 			},
@@ -233,7 +233,7 @@ func TestDNSBridge_TCPProxyAndInject(t *testing.T) {
 				h, _ := p.Start(req)
 				q, _ := p.Question()
 				resp := dnsmessage.Message{
-					Header:    dnsmessage.Header{ID: h.ID, Response: true},
+					ID: h.ID, Response: true,
 					Questions: []dnsmessage.Question{q},
 					Answers: []dnsmessage.Resource{
 						{
@@ -257,7 +257,7 @@ func TestDNSBridge_TCPProxyAndInject(t *testing.T) {
 	defer func() { _ = bridge.Stop(context.Background()) }()
 
 	query := dnsmessage.Message{
-		Header: dnsmessage.Header{ID: 7777, RecursionDesired: true},
+		ID: 7777, RecursionDesired: true,
 		Questions: []dnsmessage.Question{
 			{Name: dnsmessage.MustNewName("tcp-blocked.example."), Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET},
 		},

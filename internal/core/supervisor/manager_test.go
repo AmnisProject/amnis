@@ -56,8 +56,7 @@ func TestManager_Orchestration_Industrial(t *testing.T) {
 	l := logger.NewDiscard()
 	mgr := NewManager(l, func(context.Context) (bool, error) { return true, nil })
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 
 	p1 := &simpleMock{id: "payload-1", status: StatusInactive, critical: true}
 	mgr.Register(p1)
@@ -99,7 +98,7 @@ func TestManagerDriftRecovery_PrefersInPlacePBRReconcile(t *testing.T) {
 	l := logger.NewDiscard()
 	mgr := NewManager(l, nil)
 
-	vpnPayload := &recoverableMock{simpleMock: simpleMock{id: "vpn-tunnel-1", status: StatusRunning}}
+	vpnPayload := &recoverableMock{id: "vpn-tunnel-1", status: StatusRunning}
 	dnsPayload := &simpleMock{id: payloadDNSBridge, status: StatusRunning}
 	mgr.Register(vpnPayload)
 	mgr.Register(dnsPayload)
@@ -124,7 +123,7 @@ func TestReconciler_RecoversFromDegradedState(t *testing.T) {
 	l := logger.NewDiscard()
 	active := false
 	mgr := NewManager(l, func(context.Context) (bool, error) { return active, nil })
-	vpnPayload := &recoverableMock{simpleMock: simpleMock{id: "vpn-1", status: StatusRunning}}
+	vpnPayload := &recoverableMock{id: "vpn-1", status: StatusRunning}
 	mgr.Register(vpnPayload)
 	mgr.setStatus(StatusDegraded)
 

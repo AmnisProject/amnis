@@ -57,21 +57,21 @@ func TestHub_Concurrency(t *testing.T) {
 
 	ctx := context.Background()
 	done := make(chan bool, 100)
-	for i := 0; i < 50; i++ {
+	for range 50 {
 		go func() {
-			for j := 0; j < 100; j++ {
+			for range 100 {
 				hub.Refresh(ctx)
 			}
 			done <- true
 		}()
 		go func() {
-			for j := 0; j < 100; j++ {
+			for range 100 {
 				_ = hub.Latest()
 			}
 			done <- true
 		}()
 	}
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		<-done
 	}
 }
@@ -81,18 +81,29 @@ func TestHub_TickLoop_StopsOnContextCancel(t *testing.T) {
 	hub := NewHub(l)
 
 	var calls atomic.Int64
+	refreshed := make(chan struct{}, 8)
 	hub.Register(&mockProvider{id: "counter", fn: func(_ context.Context, s *Snapshot) {
 		s.Intelligence.IPSetCount = int(calls.Add(1))
+		select {
+		case refreshed <- struct{}{}:
+		default:
+		}
 	}})
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() {
 		hub.TickLoop(ctx, 10*time.Millisecond)
 		close(done)
 	}()
 
-	time.Sleep(50 * time.Millisecond)
+	for range 2 {
+		select {
+		case <-refreshed:
+		case <-time.After(500 * time.Millisecond):
+			t.Fatal("timed out waiting for TickLoop refreshes")
+		}
+	}
 	cancel()
 
 	select {
@@ -114,13 +125,34 @@ func TestHub_TickLoop_PrimeRefreshFiresImmediately(t *testing.T) {
 	hub := NewHub(l)
 
 	var calls atomic.Int64
-	hub.Register(&mockProvider{id: "primer", fn: func(_ context.Context, _ *Snapshot) { calls.Add(1) }})
+	primed := make(chan struct{}, 1)
+	hub.Register(&mockProvider{id: "primer", fn: func(_ context.Context, _ *Snapshot) {
+		calls.Add(1)
+		select {
+		case primed <- struct{}{}:
+		default:
+		}
+	}})
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() {
+		hub.TickLoop(ctx, 10*time.Second)
+		close(done)
+	}()
 
-	go hub.TickLoop(ctx, 10*time.Second)
-	time.Sleep(20 * time.Millisecond)
+	select {
+	case <-primed:
+	case <-time.After(500 * time.Millisecond):
+		t.Fatal("timed out waiting for prime refresh")
+	}
+	cancel()
+
+	select {
+	case <-done:
+	case <-time.After(500 * time.Millisecond):
+		t.Fatal("TickLoop did not exit after cancel")
+	}
 
 	if calls.Load() != 1 {
 		t.Errorf("prime refresh count = %d, want 1", calls.Load())

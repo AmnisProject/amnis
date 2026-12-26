@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 
@@ -148,10 +149,8 @@ func (m *iptablesManager) EnableMasquerade(ctx context.Context, outIface string)
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	for _, existing := range m.masqIfaces {
-		if existing == outIface {
-			return nil
-		}
+	if slices.Contains(m.masqIfaces, outIface) {
+		return nil
 	}
 	m.masqIfaces = append(m.masqIfaces, outIface)
 	return nil

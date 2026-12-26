@@ -95,7 +95,7 @@ func TestRadixEngine_RouteBypassPrecedence(t *testing.T) {
 
 func BenchmarkRadixEngine_Match(b *testing.B) {
 	engine := NewRadixEngine(nil)
-	for i := 0; i < 1000; i++ {
+	for i := range 1000 {
 		engine.Add(fmt.Sprintf("domain-%d.com", i), 1)
 	}
 	engine.Add("target.com", 1)

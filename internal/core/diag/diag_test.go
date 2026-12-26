@@ -55,7 +55,7 @@ func TestTraceDomain_WithMockLocalDNS(t *testing.T) {
 			}
 			q := req.Questions[0]
 			resp := dnsmessage.Message{
-				Header:    dnsmessage.Header{ID: req.Header.ID, Response: true},
+				ID: req.Header.ID, Response: true,
 				Questions: []dnsmessage.Question{q},
 			}
 			if q.Type == dnsmessage.TypeA {

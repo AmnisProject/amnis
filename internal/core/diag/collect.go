@@ -127,10 +127,7 @@ func addSanitizedFileToTar(tw *tar.Writer, path string, l *logger.Logger) {
 		return
 	}
 
-	limit := info.Size()
-	if limit > maxCollectFileBytes {
-		limit = maxCollectFileBytes
-	}
+	limit := min(info.Size(), maxCollectFileBytes)
 	data, err := io.ReadAll(io.LimitReader(file, limit))
 	if err != nil {
 		l.Warn("failed to read diagnostic file", slog.String(logger.KeyPath, path), slog.Any(logger.KeyError, err))

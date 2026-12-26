@@ -146,7 +146,7 @@ func handleAWGInterface(cfg *TransportConfig, key, val string) error {
 }
 
 func appendTrimmedCSV(dst []string, val string) []string {
-	for _, part := range strings.Split(val, ",") {
+	for part := range strings.SplitSeq(val, ",") {
 		if trimmed := strings.TrimSpace(part); trimmed != "" {
 			dst = append(dst, trimmed)
 		}

@@ -22,7 +22,7 @@ func (m mockFileInfo) Size() int64        { return 0 }
 func (m mockFileInfo) Mode() fs.FileMode  { return 0 }
 func (m mockFileInfo) ModTime() time.Time { return time.Time{} }
 func (m mockFileInfo) IsDir() bool        { return false }
-func (m mockFileInfo) Sys() interface{}   { return nil }
+func (m mockFileInfo) Sys() any           { return nil }
 
 // MockFS implements the FS interface for testing.
 type MockFS struct {

@@ -78,10 +78,11 @@ func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 		f.Flush()
 	}
 
+	restartParent := context.WithoutCancel(r.Context())
 	go func() {
 		defer s.deps.Updater.EndApply()
 		time.Sleep(450 * time.Millisecond)
-		rCtx, rCancel := context.WithTimeout(context.Background(), 30*time.Second)
+		rCtx, rCancel := context.WithTimeout(restartParent, 30*time.Second)
 		defer rCancel()
 		if rErr := s.deps.Updater.RestartWithRollback(rCtx, stage.Backup); rErr != nil {
 			s.log.Error("OTA service restart failed", slog.Any(logger.KeyError, rErr))

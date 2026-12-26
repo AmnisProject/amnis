@@ -149,8 +149,8 @@ func resolveSystemTunnelInterface(ctx context.Context, client rci.KeeneticClient
 			}
 		}
 	}
-	if strings.HasPrefix(profile, "Wireguard") {
-		return "nwg" + strings.TrimPrefix(profile, "Wireguard")
+	if after, ok := strings.CutPrefix(profile, "Wireguard"); ok {
+		return "nwg" + after
 	}
 	return ""
 }

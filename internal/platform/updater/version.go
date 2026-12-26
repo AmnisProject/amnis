@@ -99,8 +99,8 @@ func compareSemver(a, b string) (int, bool) {
 			return 1, true
 		}
 	}
-	aBase := strings.SplitN(a, "+", 2)[0]
-	bBase := strings.SplitN(b, "+", 2)[0]
+	aBase, _, _ := strings.Cut(a, "+")
+	bBase, _, _ := strings.Cut(b, "+")
 	_, aPreStr, aPre := strings.Cut(aBase, "-")
 	_, bPreStr, bPre := strings.Cut(bBase, "-")
 	switch {
@@ -148,7 +148,7 @@ func comparePrerelease(a, b string) int {
 }
 
 func parseSemverCore(v string) ([3]int, bool) {
-	core := strings.SplitN(strings.SplitN(v, "-", 2)[0], "+", 2)[0]
+	core, _, _ := strings.Cut(strings.SplitN(v, "-", 2)[0], "+")
 	parts := strings.Split(core, ".")
 	if len(parts) < 2 || len(parts) > 3 {
 		return [3]int{}, false

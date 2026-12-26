@@ -83,7 +83,7 @@ func Default() *Logger {
 // NewDiscard creates a silent logfmt logger for unit tests.
 func NewDiscard() *Logger {
 	return &Logger{
-		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Logger: slog.New(slog.DiscardHandler),
 	}
 }
 

@@ -95,18 +95,18 @@ func formatCompactDNSLine(raw string) string {
 
 func extractLogfmtField(line, key string) string {
 	prefix := key + "="
-	idx := strings.Index(line, prefix)
-	if idx < 0 {
+	_, after, ok := strings.Cut(line, prefix)
+	if !ok {
 		return ""
 	}
-	val := line[idx+len(prefix):]
+	val := after
 	if strings.HasPrefix(val, "\"") {
 		if end := strings.IndexByte(val[1:], '"'); end >= 0 {
 			return val[1 : end+1]
 		}
 	}
-	if sp := strings.IndexByte(val, ' '); sp >= 0 {
-		return val[:sp]
+	if before, _, ok := strings.Cut(val, " "); ok {
+		return before
 	}
 	return val
 }
@@ -114,10 +114,10 @@ func extractLogfmtField(line, key string) string {
 func countIPSetEntries(out string) string {
 	inMembers := false
 	members := 0
-	for _, raw := range strings.Split(out, "\n") {
+	for raw := range strings.SplitSeq(out, "\n") {
 		line := strings.TrimSpace(raw)
-		if strings.HasPrefix(line, "Number of entries:") {
-			return strings.TrimSpace(strings.TrimPrefix(line, "Number of entries:"))
+		if after, ok := strings.CutPrefix(line, "Number of entries:"); ok {
+			return strings.TrimSpace(after)
 		}
 		if line == "Members:" {
 			inMembers = true

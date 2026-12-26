@@ -32,7 +32,7 @@ func NormalizeSplitDNSZone(z SplitDNSZone) (SplitDNSZone, error) {
 	if strings.ContainsAny(domain, " \t\r\n/:") || strings.Contains(domain, "..") {
 		return SplitDNSZone{}, fmt.Errorf("split_dns: invalid domain %q", z.Domain)
 	}
-	for _, lbl := range strings.Split(domain, ".") {
+	for lbl := range strings.SplitSeq(domain, ".") {
 		if lbl == "" || len(lbl) > 63 {
 			return SplitDNSZone{}, fmt.Errorf("split_dns: invalid label in domain %q", z.Domain)
 		}

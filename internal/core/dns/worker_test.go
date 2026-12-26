@@ -41,7 +41,7 @@ func TestDNSBridge_Worker_Industrial(t *testing.T) {
 	_ = client.SetDeadline(time.Now().Add(2 * time.Second))
 
 	query := dnsmessage.Message{
-		Header: dnsmessage.Header{ID: 9999},
+		ID: 9999,
 		Questions: []dnsmessage.Question{
 			{Name: dnsmessage.MustNewName("test.worker."), Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET},
 		},

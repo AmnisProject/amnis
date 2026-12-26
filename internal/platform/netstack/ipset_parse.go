@@ -21,8 +21,8 @@ func parseIPSetEntry(raw string) (*netlink.IPSetEntry, error) {
 	if parsedIP, ipNet, err := net.ParseCIDR(raw); err == nil {
 		ip = parsedIP
 		ones, _ := ipNet.Mask.Size()
-		if ones == 0 {
-			return nil, fmt.Errorf("refusing /0 CIDR in ipset: %s", raw)
+		if ones <= 0 || ones > 32 {
+			return nil, fmt.Errorf("refusing invalid CIDR prefix in ipset: %s", raw)
 		}
 		cidr = uint8(ones)
 	} else {

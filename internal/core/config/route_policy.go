@@ -5,7 +5,7 @@ package config
 
 import (
 	"fmt"
-	"sort"
+	"slices"
 )
 
 // MaxRouteID bounds multi-profile policy routing within Linux Kernel 4.9 safe ranges:
@@ -78,7 +78,7 @@ func ActiveRoutePolicies(cfg *AmnisConfig) []RoutePolicy {
 	for id := range seen {
 		ids = append(ids, id)
 	}
-	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	slices.Sort(ids)
 
 	policies := make([]RoutePolicy, 0, len(ids))
 	for _, id := range ids {

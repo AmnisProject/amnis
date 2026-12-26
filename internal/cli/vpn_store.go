@@ -21,15 +21,7 @@ import (
 
 // RunVPNUserspace handles AWG 3.1+ profile management (list|inspect|add|set|apply|del|relay|failover)
 // for platforms using userspace amneziawg-go (OpenWrt).
-func RunVPNUserspace(
-	ctx context.Context,
-	args []string,
-	cfg *config.AmnisConfig,
-	mgr *config.Manager,
-	store *vpn.Store,
-	l *logger.Logger,
-	onReload func(),
-) error {
+func RunVPNUserspace(ctx context.Context, args []string, cfg *config.AmnisConfig, mgr *config.Manager, store *vpn.Store, l *logger.Logger, onReload func()) error {
 	if len(args) > 0 && IsHelpFlag(args[0]) {
 		RenderLines(
 			"Usage: amnis vpn <list|inspect|add|set|apply|del|relay|failover> [options]",

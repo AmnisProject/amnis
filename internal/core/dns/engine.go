@@ -112,13 +112,11 @@ func (b *AmnisDNSBridge) inspectQuery(data []byte, disableIPv6 bool) (queryInspe
 
 	if disableIPv6 && question.Type == dnsmessage.TypeAAAA {
 		resp := dnsmessage.Message{
-			Header: dnsmessage.Header{
-				ID:                 hdr.ID,
-				Response:           true,
-				RecursionDesired:   hdr.RecursionDesired,
-				RecursionAvailable: true,
-			},
-			Questions: []dnsmessage.Question{question},
+			ID:                 hdr.ID,
+			Response:           true,
+			RecursionDesired:   hdr.RecursionDesired,
+			RecursionAvailable: true,
+			Questions:          []dnsmessage.Question{question},
 		}
 		if packed, packErr := resp.Pack(); packErr == nil {
 			res.synthResp = packed
@@ -233,7 +231,7 @@ func exchangeUDP(conn net.Conn, data, respBuf []byte, expectedID uint16, timeout
 	if _, err := conn.Write(data); err != nil {
 		return 0, err
 	}
-	for attempt := 0; attempt < 4; attempt++ {
+	for range 4 {
 		n, err := conn.Read(respBuf)
 		if err != nil {
 			return 0, err

@@ -94,7 +94,7 @@ func BuildUAPIConfig(cfg *parsers.TransportConfig) (string, error) {
 	return b.String(), nil
 }
 
-func appendAWG31UAPI(b *strings.Builder, obfs map[string]interface{}) error {
+func appendAWG31UAPI(b *strings.Builder, obfs map[string]any) error {
 	hpk := strings.TrimSpace(ObfsString(obfs, "HeaderProtectionKey"))
 	if hpk == "" {
 		return errors.New("vpn-uapi: missing mandatory header_protection_key (AmneziaWG 3.1+ required)")
@@ -187,8 +187,8 @@ func hasBinaryMarker(path, needle string) bool {
 	}
 }
 
-func sendUAPI(ctx context.Context, sockPath, payload string) error {
-	conn, err := dialUAPISocket(ctx, sockPath, 20)
+func runUAPI(ctx context.Context, sockPath string, attempts int, payload string) error {
+	conn, err := dialUAPISocket(ctx, sockPath, attempts)
 	if err != nil {
 		return err
 	}
@@ -196,19 +196,18 @@ func sendUAPI(ctx context.Context, sockPath, payload string) error {
 	return exchangeUAPI(conn, payload)
 }
 
+func sendUAPI(ctx context.Context, sockPath, payload string) error {
+	return runUAPI(ctx, sockPath, 20, payload)
+}
+
 func probeUAPI(ctx context.Context, sockPath string) error {
-	conn, err := dialUAPISocket(ctx, sockPath, 1)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = conn.Close() }()
-	return exchangeUAPI(conn, "get=1\n\n")
+	return runUAPI(ctx, sockPath, 1, "get=1\n\n")
 }
 
 func dialUAPISocket(ctx context.Context, sockPath string, attempts int) (net.Conn, error) {
 	dialer := &net.Dialer{Timeout: 500 * time.Millisecond}
 	var lastErr error
-	for i := 0; i < attempts; i++ {
+	for i := range attempts {
 		conn, err := dialer.DialContext(ctx, "unix", sockPath)
 		if err == nil {
 			return conn, nil

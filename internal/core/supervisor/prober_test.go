@@ -80,11 +80,9 @@ func TestProber_SelfHealingThresholdAndCooldown(t *testing.T) {
 	mgr.setStatus(StatusRunning)
 
 	svc := &selfHealingMock{
-		proberMock: proberMock{
-			id:       "awg0",
-			status:   StatusRunning,
-			probeErr: errors.New("stale handshake"),
-		},
+		id:       "awg0",
+		status:   StatusRunning,
+		probeErr: errors.New("stale handshake"),
 	}
 	mgr.Register(svc)
 
@@ -129,11 +127,9 @@ func TestProber_TransientFailureResetsCounter(t *testing.T) {
 	mgr.setStatus(StatusRunning)
 
 	svc := &selfHealingMock{
-		proberMock: proberMock{
-			id:       "awg0",
-			status:   StatusRunning,
-			probeErr: errors.New("transient error"),
-		},
+		id:       "awg0",
+		status:   StatusRunning,
+		probeErr: errors.New("transient error"),
 	}
 	mgr.Register(svc)
 

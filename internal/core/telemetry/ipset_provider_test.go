@@ -86,17 +86,18 @@ func TestIPSetProvider_TTLCachingAndErrorRetention(t *testing.T) {
 
 	snap := &Snapshot{}
 	p.Provide(context.Background(), snap)
-	for i := 0; i < 4; i++ {
+	for range 4 {
 		p.Provide(context.Background(), snap)
 	}
 	if runner.calls.Load() != 1 || snap.Intelligence.IPSetCount != 5 {
 		t.Fatalf("expected 1 cached exec with count=5, got calls=%d count=%d", runner.calls.Load(), snap.Intelligence.IPSetCount)
 	}
 
-	p.ttl = 1 * time.Millisecond
 	runner.err = errors.New("ipset unavailable")
 	runner.out = nil
-	time.Sleep(3 * time.Millisecond)
+	p.mu.Lock()
+	p.lastUpdate = time.Now().Add(-2 * time.Hour)
+	p.mu.Unlock()
 
 	p.Provide(context.Background(), snap)
 	if snap.Intelligence.IPSetCount != 5 {

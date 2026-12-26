@@ -139,20 +139,94 @@ tasks:
     cmds:
       - golangci-lint run ./...
 
+  lint:scripts:
+    desc: Validate shell scripts with shellcheck
+    cmds:
+      - shellcheck scripts/*.sh
+
+  lint:granularity:
+    desc: Verify all non-test Go files stay within the 250-line ceiling
+    cmds:
+      - bash scripts/check-granularity.sh
+
   lists:lint:
     desc: Validate lists/catalog.yaml and all embedded curated unlock/bypass lists
     cmds:
       - go test -v -count=1 -run TestCatalogLint ./internal/core/ulm/catalog/...
+
+  fmt:
+    desc: Format all go files using gofumpt
+    cmds:
+      - gofumpt -l -w .
+
+  fmt:check:
+    desc: Verify Go formatting with gofumpt without modifying files
+    cmds:
+      - |
+        unformatted=$(gofumpt -l .)
+        if [ -n "$unformatted" ]; then
+          echo "Unformatted files:"
+          echo "$unformatted"
+          exit 1
+        fi
+
+  mod:check:
+    desc: Verify go.mod and go.sum integrity and tidiness
+    cmds:
+      - go mod verify
+      - go mod tidy -diff
+
+  vuln:
+    desc: Scan stdlib and dependencies for known CVEs with govulncheck
+    cmds:
+      - govulncheck ./...
 
   test:
     desc: Run tests with race detector
     cmds:
       - AMNIS_STRICT_KEYS=1 go test -v -race -cover ./...
 
-  fmt:
-    desc: Format all go files using gofumpt
+  build:cross:
+    desc: Verify static cross-compilation for all Keenetic, OpenWrt, and helper targets
     cmds:
-      - gofumpt -l -w .
+      - CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /dev/null ./cmd/amnis
+      - CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o /dev/null ./cmd/amnis
+      - CGO_ENABLED=0 GOOS=linux GOARCH=mipsle GOMIPS=softfloat go build -o /dev/null ./cmd/amnis
+      - CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /dev/null ./cmd/amnis-wrt
+      - CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o /dev/null ./cmd/amnis-wrt
+      - CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -o /dev/null ./cmd/amnis-wrt
+      - CGO_ENABLED=0 GOOS=linux GOARCH=mipsle GOMIPS=softfloat go build -o /dev/null ./cmd/amnis-wrt
+      - CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /dev/null ./cmd/amnis-feedgen
+      - CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /dev/null ./cmd/amnis-testbench
+
+  smoke:
+    desc: Run hermetic static binary smoke tests for amnis and amnis-wrt
+    cmds:
+      - bash scripts/smoke-binary.sh
+
+  release:check:
+    desc: Validate all GoReleaser v2 release configs
+    cmds:
+      - goreleaser check -f .goreleaser.amd64.yaml
+      - goreleaser check -f .goreleaser.arm64.yaml
+      - goreleaser check -f .goreleaser.mipsle.yaml
+      - goreleaser check -f .goreleaser.openwrt.yaml
+
+  ci:
+    desc: Run the full local quality gate (security, fmt, mod, lint, vuln, test, cross-build, smoke, release)
+    cmds:
+      - task: secrets:verify
+      - task: fmt:check
+      - task: mod:check
+      - task: lint
+      - task: lint:scripts
+      - task: lint:granularity
+      - task: lists:lint
+      - task: vuln
+      - task: test
+      - task: build:cross
+      - task: smoke
+      - task: release:check
 
   clean:
     desc: Clean build artifacts and temporary backups

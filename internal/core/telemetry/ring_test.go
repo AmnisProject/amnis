@@ -36,13 +36,16 @@ func TestHubHistoryAndDNSProvider(t *testing.T) {
 	}
 
 	var total uint64 = 10
-	hub.Register(NewDNSProvider(func() (uint64, uint64, uint64, uint64) {
+	dnsProv := NewDNSProvider(func() (uint64, uint64, uint64, uint64) {
 		return total, 4, 1, 2
-	}))
+	})
+	hub.Register(dnsProv)
 	hub.EnableHistory(4)
 	hub.Refresh(context.Background())
 
-	time.Sleep(120 * time.Millisecond)
+	dnsProv.mu.Lock()
+	dnsProv.prevAt = time.Now().Add(-1 * time.Second)
+	dnsProv.mu.Unlock()
 	total = 30
 	hub.Refresh(context.Background())
 

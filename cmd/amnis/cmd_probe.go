@@ -198,7 +198,7 @@ func probeModeFromEnv() string {
 	if err != nil {
 		return defaultProbeMode
 	}
-	for _, line := range strings.Split(string(data), "\n") {
+	for line := range strings.SplitSeq(string(data), "\n") {
 		if val, ok := strings.CutPrefix(line, "AMNIS_MODE="); ok {
 			return strings.TrimSpace(val)
 		}

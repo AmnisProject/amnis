@@ -26,7 +26,7 @@ func TestDNSBridge_ProcessResponse_Industrial(t *testing.T) {
 
 	t.Run("Extract A Records and Inject Synchronously", func(t *testing.T) {
 		msg := dnsmessage.Message{
-			Header: dnsmessage.Header{Response: true},
+			Response: true,
 			Answers: []dnsmessage.Resource{
 				{
 					Header: dnsmessage.ResourceHeader{
@@ -55,7 +55,7 @@ func TestDNSBridge_ProcessResponse_Industrial(t *testing.T) {
 
 		// Poisoned private/loopback A records must never be injected into VPN IPSet.
 		poison := dnsmessage.Message{
-			Header: dnsmessage.Header{Response: true},
+			Response: true,
 			Answers: []dnsmessage.Resource{
 				{Header: dnsmessage.ResourceHeader{Name: dnsmessage.MustNewName("evil.test."), Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET}, Body: &dnsmessage.AResource{A: [4]byte{127, 0, 0, 1}}},
 				{Header: dnsmessage.ResourceHeader{Name: dnsmessage.MustNewName("evil.test."), Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET}, Body: &dnsmessage.AResource{A: [4]byte{192, 168, 1, 1}}},

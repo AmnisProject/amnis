@@ -46,7 +46,7 @@ func RenderQR(text string) (string, error) {
 		if useColor {
 			b.WriteString(qrBlackOnW)
 		}
-		for x := 0; x < total; x++ {
+		for x := range total {
 			top := isBlack(x, y)
 			bot := y+1 < total && isBlack(x, y+1)
 			switch {

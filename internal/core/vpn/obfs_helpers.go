@@ -9,7 +9,7 @@ import (
 )
 
 // ObfsString extracts a string or range ("min-max") obfuscation parameter value from an Obfs map.
-func ObfsString(obfs map[string]interface{}, key string) string {
+func ObfsString(obfs map[string]any, key string) string {
 	v, ok := obfs[key]
 	if !ok || v == nil {
 		return ""
@@ -29,7 +29,7 @@ func ObfsString(obfs map[string]interface{}, key string) string {
 }
 
 // ObfsBool evaluates a boolean obfuscation parameter value from an Obfs map.
-func ObfsBool(obfs map[string]interface{}, key string) bool {
+func ObfsBool(obfs map[string]any, key string) bool {
 	s := strings.ToLower(strings.TrimSpace(ObfsString(obfs, key)))
 	return s == "true" || s == "1" || s == "yes" || s == "on"
 }

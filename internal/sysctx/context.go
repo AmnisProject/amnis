@@ -78,12 +78,12 @@ func Init(ctx context.Context, client rci.KeeneticClient, l *logger.Logger) erro
 	sc.Arch = ver.Arch
 	sc.Manufacturer = ver.Manufacturer
 
-	for _, f := range strings.Split(ver.NDW.Features, ",") {
+	for f := range strings.SplitSeq(ver.NDW.Features, ",") {
 		if trimmed := strings.TrimSpace(f); trimmed != "" {
 			sc.Features[trimmed] = true
 		}
 	}
-	for _, c := range strings.Split(ver.NDW.Components, ",") {
+	for c := range strings.SplitSeq(ver.NDW.Components, ",") {
 		if trimmed := strings.TrimSpace(c); trimmed != "" {
 			sc.Components[trimmed] = true
 		}

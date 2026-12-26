@@ -23,7 +23,7 @@ type vpnTableData struct {
 	client rci.KeeneticClient
 }
 
-func renderVPN(v interface{}) error {
+func renderVPN(v any) error {
 	switch t := v.(type) {
 	case vpnTableData:
 		return renderVPNTable(t.ctx, t.cfg, t.store, t.client)

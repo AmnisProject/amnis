@@ -178,7 +178,7 @@ func isSafeFeedRelPath(rel string) bool {
 	if rel == "" || strings.HasPrefix(rel, "/") || strings.ContainsAny(rel, "\\?# \t\r\n") {
 		return false
 	}
-	for _, seg := range strings.Split(rel, "/") {
+	for seg := range strings.SplitSeq(rel, "/") {
 		if seg == "" || seg == "." || seg == ".." {
 			return false
 		}
@@ -188,7 +188,7 @@ func isSafeFeedRelPath(rel string) bool {
 
 func countActiveListEntries(content string) int {
 	n := 0
-	for _, rawLine := range strings.Split(content, "\n") {
+	for rawLine := range strings.SplitSeq(content, "\n") {
 		line := strings.TrimSpace(rawLine)
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue

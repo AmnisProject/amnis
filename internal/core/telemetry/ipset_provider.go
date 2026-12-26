@@ -131,17 +131,17 @@ func parseIPSetCount(out []byte) int {
 
 func parseNFTSetCount(out []byte) int {
 	text := string(out)
-	start := strings.Index(text, "elements = {")
-	if start < 0 {
+	_, after, ok := strings.Cut(text, "elements = {")
+	if !ok {
 		return 0
 	}
-	rest := text[start+len("elements = {"):]
+	rest := after
 	end := strings.IndexByte(rest, '}')
 	if end >= 0 {
 		rest = rest[:end]
 	}
 	count := 0
-	for _, part := range strings.Split(rest, ",") {
+	for part := range strings.SplitSeq(rest, ",") {
 		if strings.TrimSpace(part) != "" {
 			count++
 		}

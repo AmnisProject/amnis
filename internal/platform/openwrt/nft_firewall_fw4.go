@@ -67,15 +67,15 @@ func (m *NFTFirewallManager) syncFW4ForwardRules(ctx context.Context, ifaces []s
 func extractCommentHandles(raw, comment string) []string {
 	marker := fmt.Sprintf("comment %q", comment)
 	var handles []string
-	for _, line := range strings.Split(raw, "\n") {
+	for line := range strings.SplitSeq(raw, "\n") {
 		if !strings.Contains(line, marker) {
 			continue
 		}
-		idx := strings.Index(line, "# handle ")
-		if idx < 0 {
+		_, after, ok := strings.Cut(line, "# handle ")
+		if !ok {
 			continue
 		}
-		h := strings.TrimSpace(line[idx+len("# handle "):])
+		h := strings.TrimSpace(after)
 		if h != "" {
 			handles = append(handles, h)
 		}

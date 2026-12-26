@@ -88,9 +88,9 @@ func readProcVmRSS(pid string) string {
 	if err != nil {
 		return ""
 	}
-	for _, ln := range strings.Split(string(b), "\n") {
-		if strings.HasPrefix(ln, "VmRSS:") {
-			return strings.TrimSpace(strings.TrimPrefix(ln, "VmRSS:"))
+	for ln := range strings.SplitSeq(string(b), "\n") {
+		if after, ok := strings.CutPrefix(ln, "VmRSS:"); ok {
+			return strings.TrimSpace(after)
 		}
 	}
 	return ""

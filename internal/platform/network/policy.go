@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -157,7 +158,7 @@ func (p *TrustPolicy) ValidatePath(path string) error {
 	}
 
 	// Reject explicit traversal segments.
-	for _, seg := range strings.Split(filepath.ToSlash(path), "/") {
+	for seg := range strings.SplitSeq(filepath.ToSlash(path), "/") {
 		if seg == ".." {
 			return ErrInvalidPath
 		}
@@ -187,8 +188,8 @@ func resolveWithExistingAncestor(absPath string) string {
 		if eval, err := filepath.EvalSymlinks(cur); err == nil {
 			parts := make([]string, 0, len(tail)+1)
 			parts = append(parts, eval)
-			for i := len(tail) - 1; i >= 0; i-- {
-				parts = append(parts, tail[i])
+			for _, seg := range slices.Backward(tail) {
+				parts = append(parts, seg)
 			}
 			return filepath.Clean(filepath.Join(parts...))
 		}

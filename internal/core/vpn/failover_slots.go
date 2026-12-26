@@ -33,7 +33,7 @@ type FailoverState struct {
 	SlotsCount          int       `json:"slots_count"`
 	SwitchCount         int       `json:"switch_count"`
 	ConsecutiveFailures int       `json:"consecutive_failures"`
-	LastSwitchAt        time.Time `json:"last_switch_at,omitempty"`
+	LastSwitchAt        time.Time `json:"last_switch_at,omitzero"`
 	LastReason          string    `json:"last_reason,omitempty"`
 }
 

@@ -148,7 +148,7 @@ func auditFirewall(ctx context.Context, report *AuditReport, l *logger.Logger) e
 		return err
 	}
 
-	for _, line := range strings.Split(stdout.String(), "\n") {
+	for line := range strings.SplitSeq(stdout.String(), "\n") {
 		if strings.Contains(line, "KVAS") {
 			report.Iptables.HasKvasInstalled = true
 			report.Iptables.HasKvasConflict = true

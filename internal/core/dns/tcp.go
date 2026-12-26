@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"math"
 	"net"
 	"strings"
 	"time"
@@ -178,11 +179,12 @@ func readTCPDNSFrame(r io.Reader) ([]byte, error) {
 }
 
 func writeTCPDNSFrame(w io.Writer, msg []byte) error {
-	if len(msg) > maxTCPDNSMessage {
+	n := len(msg)
+	if n < 0 || n > maxTCPDNSMessage || n > math.MaxUint16 {
 		return errors.New("dns: tcp response exceeds max length")
 	}
-	frame := make([]byte, 2+len(msg))
-	binary.BigEndian.PutUint16(frame[:2], uint16(len(msg)))
+	frame := make([]byte, 2+n)
+	binary.BigEndian.PutUint16(frame[:2], uint16(n))
 	copy(frame[2:], msg)
 	_, err := w.Write(frame)
 	return err

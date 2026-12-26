@@ -145,9 +145,15 @@ func runVPNApply(args []string, mgr *config.Manager) error {
 			}
 		}
 		id := strings.TrimSuffix(profile, filepath.Ext(profile))
+		nextRoute := uint32(1)
+		if n := len(c.Connections) + 1; n > 1 && n <= int(config.MaxRouteID) {
+			nextRoute = uint32(n)
+		} else if len(c.Connections) >= int(config.MaxRouteID) {
+			nextRoute = config.MaxRouteID
+		}
 		c.Connections = append(c.Connections, config.ActiveConnection{
 			ID: id, Profile: profile, Interface: keeneticvpn.AmnisPrefix + id, Backend: backend,
-			Enabled: true, RouteID: uint32(len(c.Connections) + 1),
+			Enabled: true, RouteID: nextRoute,
 		})
 		return nil
 	}); err != nil {

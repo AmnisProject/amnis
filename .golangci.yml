@@ -18,14 +18,18 @@ linters:
     - bidichk
     - bodyclose
     - copyloopvar
+    - depguard
     - durationcheck
     - errname
     - errorlint
+    - fatcontext
     - gocritic
     - goconst
     - gocyclo
+    - gosec
     - importas
     - makezero
+    - modernize
     - nilnil
     - noctx
     - perfsprint
@@ -33,6 +37,7 @@ linters:
     - predeclared
     - reassign
     - revive
+    - sloglint
     - sqlclosecheck
     - tparallel
     - unconvert
@@ -40,6 +45,47 @@ linters:
     - usestdlibvars
     - whitespace
   settings:
+    depguard:
+      rules:
+        core-no-platform:
+          files:
+            - "**/internal/core/**"
+            - "!**/*_test.go"
+          deny:
+            - pkg: github.com/AmnisProject/amnis/internal/platform/tui
+              desc: "Clean Architecture DIP: internal/core must not import internal/platform/tui"
+            - pkg: github.com/AmnisProject/amnis/internal/platform/deploy
+              desc: "Clean Architecture DIP: internal/core must not import internal/platform/deploy"
+            - pkg: github.com/AmnisProject/amnis/internal/platform/keenetic
+              desc: "Clean Architecture DIP: internal/core must not import internal/platform/keenetic"
+            - pkg: github.com/AmnisProject/amnis/internal/platform/openwrt
+              desc: "Clean Architecture DIP: internal/core must not import internal/platform/openwrt"
+            - pkg: github.com/AmnisProject/amnis/internal/platform/rci
+              desc: "Clean Architecture DIP: internal/core must not import internal/platform/rci"
+            - pkg: github.com/AmnisProject/amnis/internal/platform/api
+              desc: "Clean Architecture DIP: internal/core must not import internal/platform/api"
+            - pkg: github.com/AmnisProject/amnis/internal/platform/webui
+              desc: "Clean Architecture DIP: internal/core must not import internal/platform/webui"
+            - pkg: github.com/AmnisProject/amnis/cmd
+              desc: "Clean Architecture DIP: internal/core must not import cmd/*"
+        core-pure-no-netstack:
+          files:
+            - "**/internal/core/**"
+            - "!**/internal/core/vpn/**"
+            - "!**/*_test.go"
+          deny:
+            - pkg: github.com/AmnisProject/amnis/internal/platform/netstack
+              desc: "Clean Architecture DIP: pure domain packages outside internal/core/vpn must not import netstack"
+    gosec:
+      # Router system daemon legitimately invokes kernel/router binaries (iptables/nft/ipset/opkg/uci)
+      # and manages dynamic PlatformPaths config/list directories (0755/0644).
+      excludes:
+        - G204
+        - G301
+        - G304
+        - G306
+    sloglint:
+      no-mixed-args: true
     govet:
       enable:
         - shadow
@@ -75,6 +121,7 @@ linters:
     rules:
       - path: _test\.go
         linters:
+          - gosec
           - noctx
           - prealloc
           - perfsprint

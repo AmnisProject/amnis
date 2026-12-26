@@ -74,7 +74,7 @@ func runRouteAdd(
 
 	var rawCIDR string
 	flagArgs := make([]string, 0, len(args))
-	for i := 0; i < len(args); i++ {
+	for i := range args {
 		if !strings.HasPrefix(args[i], "-") && rawCIDR == "" {
 			rawCIDR = args[i]
 			continue

@@ -5,6 +5,7 @@ package ulm
 
 import (
 	"log/slog"
+	"math"
 	"strings"
 	"sync"
 )
@@ -47,11 +48,15 @@ func (e *radixEngine) internSourceLocked(source string) uint16 {
 	if idx, ok := e.sourceMap[source]; ok {
 		return idx
 	}
-	if len(e.sources) >= 65534 {
+	if len(e.sources) >= math.MaxUint16-1 {
 		return 0
 	}
 	e.sources = append(e.sources, source)
-	idx := uint16(len(e.sources))
+	n := len(e.sources)
+	if n < 0 || n > math.MaxUint16 {
+		return 0
+	}
+	idx := uint16(n)
 	e.sourceMap[source] = idx
 	return idx
 }

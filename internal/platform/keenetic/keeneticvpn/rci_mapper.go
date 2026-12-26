@@ -108,7 +108,7 @@ func (p *NativeProvisioner) mapObfuscation(cfg *parsers.TransportConfig) *rci.WG
 	return asc
 }
 
-func obfsFlexString(obfs map[string]interface{}, key string) flex.String {
+func obfsFlexString(obfs map[string]any, key string) flex.String {
 	v, ok := obfs[key]
 	if !ok || v == nil {
 		return ""
@@ -127,12 +127,12 @@ func obfsFlexString(obfs map[string]interface{}, key string) flex.String {
 	return flex.String(fmt.Sprintf("%v", v))
 }
 
-func obfsBool(obfs map[string]interface{}, key string) bool {
+func obfsBool(obfs map[string]any, key string) bool {
 	s := strings.ToLower(strings.TrimSpace(string(obfsFlexString(obfs, key))))
 	return s == "true" || s == "1" || s == "yes" || s == "on"
 }
 
-func obfsIntRange(obfs map[string]interface{}, key string) (minVal, maxVal *int) {
+func obfsIntRange(obfs map[string]any, key string) (minVal, maxVal *int) {
 	v, ok := obfs[key]
 	if !ok || v == nil {
 		return nil, nil

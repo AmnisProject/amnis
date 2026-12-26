@@ -36,14 +36,14 @@ func TestRegistry_Industrial(t *testing.T) {
 	t.Run("Thread Safety", func(t *testing.T) {
 		const workers = 10
 		done := make(chan bool, workers)
-		for i := 0; i < workers; i++ {
+		for i := range workers {
 			go func(id int) {
 				reg.Register(&mockPayload{id: string(rune('a' + id))})
 				_ = reg.All()
 				done <- true
 			}(i)
 		}
-		for i := 0; i < workers; i++ {
+		for range workers {
 			<-done
 		}
 	})

@@ -7,6 +7,7 @@ import (
 	"bufio"
 	"context"
 	"io"
+	"maps"
 	"os"
 	"strconv"
 	"strings"
@@ -118,9 +119,7 @@ func (c *ConntrackAccountant) ReadDeviceAccounting(_ context.Context) (map[strin
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	out := make(map[string]TrafficStats, len(c.totals))
-	for k, v := range c.totals {
-		out[k] = v
-	}
+	maps.Copy(out, c.totals)
 	return out, nil
 }
 

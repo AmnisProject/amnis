@@ -118,12 +118,15 @@ func runDevicesSet(
 	if !ok {
 		return fmt.Errorf("devices: invalid mode %q (expected split|full|direct)", positional[1])
 	}
+	if routeID < 1 || routeID > uint(config.MaxRouteID) {
+		return fmt.Errorf("devices: route must be 1..%d", config.MaxRouteID)
+	}
 	if err := mgr.Update(func(c *config.AmnisConfig) error {
 		kept := filterDevicesWithoutMAC(c.Devices, normMAC)
 		if mode != config.DeviceModeSplit {
 			pol := config.DevicePolicy{MAC: normMAC, Name: strings.TrimSpace(customName), Mode: mode}
 			if mode == config.DeviceModeFullVPN {
-				pol.RouteID = uint32(routeID)
+				pol.RouteID = uint32(routeID) //nolint:gosec // G115: routeID validated in 1..MaxRouteID above
 			}
 			kept = append(kept, pol)
 		}

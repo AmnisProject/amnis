@@ -1,17 +1,15 @@
-# Lefthook: The Iron Shield of Amnis Code Quality
-# Fast, parallel, and rigorous. Compliance with ADP Tier 1.
+# Lefthook: 3-Stage Quality Shield for Amnis
+# Stage 1 (pre-commit): fast offline security, lint, formatting, granularity, short tests
+# Stage 2 (commit-msg): Conventional Commits enforcement
+# Stage 3 (pre-push):   mod hygiene, govulncheck, full race test suite, cross-compile sanity
 
 pre-commit:
   parallel: false
   commands:
-    # --- SECTION 1: SECURITY ---
-    
-    # Prevent secret leakage (Staged files only)
     gitleaks:
       tags: security
       run: gitleaks protect --staged --config .gitleaks.toml --verbose
 
-    # Enforce SOPS encryption on any staged *.sops.* secret files (excluding root .sops.yaml config)
     sops-check:
       tags: security
       glob: "*.sops.*"
@@ -25,36 +23,31 @@ pre-commit:
           fi
         done
 
-    # Scan for known vulnerabilities in dependencies and Go runtime
-    vulncheck:
-      tags: security
-      run: govulncheck ./...
-
-    # --- SECTION 2: QUALITY & TESTING ---
-
-    # Full local linting (matches CI golangci-lint ruleset)
-    lint:
-      tags: quality
-      glob: "*.go"
-      run: golangci-lint run --fix ./...
-
-    # Run unit tests with race detector to match CI quality gate
-    test:
-      tags: quality
-      glob: "*.go"
-      run: AMNIS_STRICT_KEYS=1 go test -race -timeout 60s ./...
-
-    # --- SECTION 3: STYLE & FORMATTING ---
-
-    # Ensure strict Go style (forced formatting)
     gofumpt:
       tags: style
       glob: "*.go"
       run: gofumpt -l -w {staged_files} && git add {staged_files}
 
-    # --- SECTION 4: CONFIGURATION ---
+    lint:
+      tags: quality
+      glob: "*.go"
+      run: golangci-lint run ./...
 
-    # Validate ALL GoReleaser configurations (Triple-Track support)
+    shellcheck:
+      tags: quality
+      glob: "*.sh"
+      run: shellcheck {staged_files}
+
+    granularity:
+      tags: quality
+      glob: "*.go"
+      run: bash scripts/check-granularity.sh
+
+    test-short:
+      tags: quality
+      glob: "*.go"
+      run: AMNIS_STRICT_KEYS=1 go test -short -timeout 45s ./...
+
     goreleaser-check:
       tags: config
       glob: ".goreleaser.*.yaml"
@@ -63,13 +56,41 @@ pre-commit:
           goreleaser check -f "$f"
         done
 
-    # --- SECTION 5: DEPENDENCIES ---
-
-    # Keep go.mod and go.sum synchronized
-    go-mod:
-      tags: deps
-      glob: "go.mod"
+commit-msg:
+  commands:
+    conventional-commits:
       run: |
-        go mod tidy
-        git add go.mod
-        if [ -f go.sum ]; then git add go.sum; fi
+        msg=$(head -n 1 {1})
+        if ! printf '%s\n' "$msg" | grep -qE '^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-zA-Z0-9,/_-]+\))?!?: .+'; then
+          echo "ERROR: Commit message must follow Conventional Commits (e.g. 'feat(dns): add split zone')."
+          echo "Got: $msg"
+          exit 1
+        fi
+
+pre-push:
+  parallel: false
+  commands:
+    mod-check:
+      tags: deps
+      run: go mod verify && go mod tidy -diff
+
+    vulncheck:
+      tags: security
+      run: govulncheck ./...
+
+    test-race:
+      tags: quality
+      run: AMNIS_STRICT_KEYS=1 go test -race -timeout 90s ./...
+
+    build-cross:
+      tags: build
+      run: |
+        CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /dev/null ./cmd/amnis
+        CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o /dev/null ./cmd/amnis
+        CGO_ENABLED=0 GOOS=linux GOARCH=mipsle GOMIPS=softfloat go build -o /dev/null ./cmd/amnis
+        CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /dev/null ./cmd/amnis-wrt
+        CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o /dev/null ./cmd/amnis-wrt
+        CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -o /dev/null ./cmd/amnis-wrt
+        CGO_ENABLED=0 GOOS=linux GOARCH=mipsle GOMIPS=softfloat go build -o /dev/null ./cmd/amnis-wrt
+        CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /dev/null ./cmd/amnis-feedgen
+        CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /dev/null ./cmd/amnis-testbench

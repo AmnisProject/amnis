@@ -57,7 +57,7 @@ func (m *iptablesManager) ReadDeviceAccounting(ctx context.Context) (map[string]
 // Target-less accounting rules omit the target column (8 fields instead of 9).
 func parseAccountingOutput(raw string) map[string]DeviceTraffic {
 	stats := make(map[string]DeviceTraffic)
-	for _, line := range strings.Split(raw, "\n") {
+	for line := range strings.SplitSeq(raw, "\n") {
 		fields := strings.Fields(line)
 		if len(fields) < 8 {
 			continue

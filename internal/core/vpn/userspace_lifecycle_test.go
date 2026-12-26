@@ -5,6 +5,7 @@ package vpn
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -33,13 +34,7 @@ func TestUserspaceProvisioner_ConfigureTunnelDataPlane(t *testing.T) {
 		t.Errorf("expected ConfiguredIface[awg0]=10.8.1.2/32@1324, got %s", got)
 	}
 
-	foundMasq := false
-	for _, r := range stack.FirewallMock.AppliedRules {
-		if r == "masq:awg0" {
-			foundMasq = true
-			break
-		}
-	}
+	foundMasq := slices.Contains(stack.FirewallMock.AppliedRules, "masq:awg0")
 	if !foundMasq {
 		t.Errorf("expected masq:awg0 in FirewallMock.AppliedRules, got %v", stack.FirewallMock.AppliedRules)
 	}
@@ -56,7 +51,7 @@ func TestBuildUAPIConfig_RangeFormatting(t *testing.T) {
 			"PrivateKey": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
 			"PublicKey":  "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=",
 		},
-		Obfs: map[string]interface{}{
+		Obfs: map[string]any{
 			"Jc":                     "5",
 			"H1":                     []string{"1081077383", "1505901623"},
 			"I1":                     "<b 0xc700000001>",
@@ -95,7 +90,7 @@ func TestBuildUAPIConfig_AWG31(t *testing.T) {
 			"PrivateKey": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
 			"PublicKey":  "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=",
 		},
-		Obfs: map[string]interface{}{
+		Obfs: map[string]any{
 			"Jc":                  "4",
 			"H1":                  "100-200",
 			"I1":                  "<b 0xc000>",
@@ -113,14 +108,14 @@ func TestBuildUAPIConfig_AWG31(t *testing.T) {
 
 	// Reject missing HeaderProtectionKey (AWG < 3.1 defense-in-depth).
 	legacyCfg := *cfg
-	legacyCfg.Obfs = map[string]interface{}{"Jc": "4"}
+	legacyCfg.Obfs = map[string]any{"Jc": "4"}
 	if _, err := BuildUAPIConfig(&legacyCfg); err == nil {
 		t.Fatal("expected BuildUAPIConfig to reject config without HeaderProtectionKey")
 	}
 
 	// Reject UAPI newline injection via I1.
 	injCfg := *cfg
-	injCfg.Obfs = map[string]interface{}{
+	injCfg.Obfs = map[string]any{
 		"HeaderProtectionKey": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC=",
 		"I1":                  "<b 0x01>\nreplace_peers=true\n",
 	}

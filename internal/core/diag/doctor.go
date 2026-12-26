@@ -207,8 +207,8 @@ func DetectTunnelIface(cfg *config.AmnisConfig) string {
 			if strings.HasPrefix(c.Profile, "nwg") || strings.HasPrefix(c.Profile, "awg") {
 				return c.Profile
 			}
-			if strings.HasPrefix(c.Profile, "Wireguard") {
-				return "nwg" + strings.TrimPrefix(c.Profile, "Wireguard")
+			if after, ok := strings.CutPrefix(c.Profile, "Wireguard"); ok {
+				return "nwg" + after
 			}
 		}
 	}

@@ -63,7 +63,7 @@ func serveAsset(w http.ResponseWriter, r *http.Request, fsys fs.FS, name string)
 			setAssetHeaders(w, name, true)
 			w.WriteHeader(http.StatusOK)
 			if r.Method != http.MethodHead {
-				_, _ = w.Write(gzData)
+				_, _ = w.Write(gzData) //nolint:gosec // G705: serves static compile-time embed.FS asset
 			}
 			return true
 		}
@@ -75,7 +75,7 @@ func serveAsset(w http.ResponseWriter, r *http.Request, fsys fs.FS, name string)
 	setAssetHeaders(w, name, false)
 	w.WriteHeader(http.StatusOK)
 	if r.Method != http.MethodHead {
-		_, _ = w.Write(data)
+		_, _ = w.Write(data) //nolint:gosec // G705: serves static compile-time embed.FS asset
 	}
 	return true
 }

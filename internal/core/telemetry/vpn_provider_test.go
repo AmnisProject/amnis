@@ -61,7 +61,7 @@ func TestVPNProvider_Provide_ProbeError_RetainsPrevious(t *testing.T) {
 
 	p := NewVPNProvider(probe)
 	p.localProbe = func() (VPNTunnelState, bool) { return VPNTunnelState{}, false }
-	p.ttl = 1 * time.Millisecond
+	p.ttl = 1 * time.Hour
 
 	snap := &Snapshot{}
 	p.Provide(context.Background(), snap)
@@ -70,7 +70,9 @@ func TestVPNProvider_Provide_ProbeError_RetainsPrevious(t *testing.T) {
 	}
 
 	fail.Store(true)
-	time.Sleep(3 * time.Millisecond)
+	p.mu.Lock()
+	p.lastUpdate = time.Now().Add(-2 * time.Hour)
+	p.mu.Unlock()
 	p.Provide(context.Background(), snap)
 
 	if !snap.Network.VPNActive {

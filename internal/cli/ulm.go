@@ -194,7 +194,7 @@ func addCustomDomain(entry, customPath string, mgr *config.Manager) error {
 	}
 	existing, _ := os.ReadFile(customPath)
 	var lines []string
-	for _, line := range strings.Split(string(existing), "\n") {
+	for line := range strings.SplitSeq(string(existing), "\n") {
 		trimmed := strings.TrimSpace(line)
 		if trimmed == "" {
 			continue
@@ -235,7 +235,7 @@ func removeCustomDomain(domain, customPath string) error {
 		return err
 	}
 	var kept []string
-	for _, line := range strings.Split(string(existing), "\n") {
+	for line := range strings.SplitSeq(string(existing), "\n") {
 		trimmed := strings.TrimSpace(line)
 		if trimmed != "" && !strings.EqualFold(trimmed, d) {
 			kept = append(kept, trimmed)

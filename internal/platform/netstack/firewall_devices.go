@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/AmnisProject/amnis/internal/platform/logger"
@@ -147,7 +147,7 @@ func (m *iptablesManager) applyDeviceRulesIPSet(ctx context.Context, ipset IPSet
 	for mk := range fullByMark {
 		marks = append(marks, mk)
 	}
-	sort.Slice(marks, func(i, j int) bool { return marks[i] < marks[j] })
+	slices.Sort(marks)
 
 	for _, mk := range marks {
 		setName := devFullIPSetBase

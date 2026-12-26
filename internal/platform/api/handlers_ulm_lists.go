@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
@@ -38,11 +39,10 @@ func (s *Server) writeUserListContent(id, raw string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	body := strings.TrimSpace(raw)
-	if body != "" {
-		body += "\n"
+	if body := strings.TrimSpace(raw); body != "" {
+		return listPath, atomicfs.WriteFile(listPath, []byte(body+"\n"), 0o644)
 	}
-	return listPath, atomicfs.WriteFile(listPath, []byte(body), 0o644)
+	return listPath, atomicfs.WriteFile(listPath, nil, 0o644)
 }
 
 func (s *Server) handleULMListCreate(w http.ResponseWriter, r *http.Request) {
@@ -224,21 +224,17 @@ func (s *Server) handleULMListDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	var removePath string
 	if strings.HasPrefix(id, "user-") {
-		var pathErr error
-		if removePath, pathErr = s.safeUserListPath(id); pathErr != nil {
+		p, pathErr := s.safeUserListPath(id)
+		if pathErr != nil {
 			writeError(w, http.StatusBadRequest, pathErr.Error())
 			return
 		}
+		removePath = p
 	}
 	if err := s.deps.ConfigMgr.Update(func(c *config.AmnisConfig) error {
-		kept := make([]config.ProviderConfig, 0, len(c.ULM.Providers))
-		for _, p := range c.ULM.Providers {
-			if p.ID == id {
-				continue
-			}
-			kept = append(kept, p)
-		}
-		c.ULM.Providers = kept
+		c.ULM.Providers = slices.DeleteFunc(c.ULM.Providers, func(p config.ProviderConfig) bool {
+			return p.ID == id
+		})
 		return nil
 	}); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net"
 	"syscall"
 	"time"
@@ -56,7 +57,7 @@ func buildNetlinkRule(cfg RuleConfig) *netlink.Rule {
 	}
 	rule.Table = cfg.Table
 	rule.Priority = cfg.Priority
-	if cfg.Type != 0 {
+	if cfg.Type > 0 && cfg.Type <= math.MaxUint8 {
 		rule.Type = uint8(cfg.Type)
 	}
 	return rule

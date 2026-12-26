@@ -81,7 +81,7 @@ func (m *NFTFirewallManager) ReadDeviceAccounting(ctx context.Context) (map[stri
 
 func parseNFTAccountingOutput(raw string) map[string]netstack.DeviceTraffic {
 	stats := make(map[string]netstack.DeviceTraffic)
-	for _, line := range strings.Split(raw, "\n") {
+	for line := range strings.SplitSeq(raw, "\n") {
 		idx := strings.Index(line, "counter packets ")
 		if idx < 0 {
 			continue
@@ -95,11 +95,11 @@ func parseNFTAccountingOutput(raw string) map[string]netstack.DeviceTraffic {
 		if err != nil {
 			continue
 		}
-		cIdx := strings.Index(line, `comment "`)
-		if cIdx < 0 {
+		_, after, ok := strings.Cut(line, `comment "`)
+		if !ok {
 			continue
 		}
-		rest := line[cIdx+len(`comment "`):]
+		rest := after
 		end := strings.IndexByte(rest, '"')
 		if end <= 0 {
 			continue

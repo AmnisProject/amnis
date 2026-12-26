@@ -83,7 +83,7 @@ func TestBuildUAPIConfig_ValidationAndKeepalive(t *testing.T) {
 				"PrivateKey": "dGVzdC1wcml2YXRlLWtleS1hd2czMS0wMDAwMDAwMDA=",
 				"PublicKey":  "dGVzdC1wdWJsaWMta2V5LWF3ZzMxLTAwMDAwMDAwMDA=",
 			},
-			Obfs: map[string]interface{}{
+			Obfs: map[string]any{
 				"HeaderProtectionKey": "dGVzdC1ocGsta2V5LWF3ZzMxLW1vZGVhLTAwMDAwMDA=",
 			},
 			Endpoint:            "198.51.100.10:51820",

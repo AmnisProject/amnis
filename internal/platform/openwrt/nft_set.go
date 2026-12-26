@@ -196,11 +196,11 @@ func (m *NFTSetManager) Exists(ctx context.Context, name string) (bool, error) {
 }
 
 func parseNFTSetElements(raw string) []string {
-	start := strings.Index(raw, "elements = {")
-	if start < 0 {
+	_, after, ok := strings.Cut(raw, "elements = {")
+	if !ok {
 		return nil
 	}
-	rest := raw[start+len("elements = {"):]
+	rest := after
 	if end := strings.IndexByte(rest, '}'); end >= 0 {
 		rest = rest[:end]
 	}

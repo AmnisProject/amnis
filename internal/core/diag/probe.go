@@ -119,7 +119,7 @@ func sendDNSQuery(addr, domain string, qtype dnsmessage.Type) ([]string, error) 
 		return nil, err
 	}
 	q := dnsmessage.Message{
-		Header: dnsmessage.Header{ID: 0x4242, RecursionDesired: true},
+		ID: 0x4242, RecursionDesired: true,
 		Questions: []dnsmessage.Question{
 			{Name: name, Type: qtype, Class: dnsmessage.ClassINET},
 		},
@@ -202,7 +202,7 @@ func ProbeTunnelTrace(ctx context.Context, ifaceName string) (string, error) {
 	}
 
 	var ipStr, locStr, coloStr string
-	for _, line := range strings.Split(string(out), "\n") {
+	for line := range strings.SplitSeq(string(out), "\n") {
 		switch {
 		case strings.HasPrefix(line, "ip="):
 			ipStr = strings.TrimPrefix(line, "ip=")

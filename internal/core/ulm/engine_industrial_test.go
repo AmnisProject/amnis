@@ -46,7 +46,7 @@ func TestRadixEngine_Scale(t *testing.T) {
 	const count = 10000
 
 	// Massive insertion
-	for i := 0; i < count; i++ {
+	for i := range count {
 		e.Add(fmt.Sprintf("domain-%d.com", i), RouteID(i%255))
 	}
 

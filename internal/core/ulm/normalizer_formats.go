@@ -74,11 +74,11 @@ func (n *streamNormalizer) parseRulePrefixLine(line string) (string, ContentType
 
 func parseJSONHostnameLine(line string) (string, bool) {
 	for _, key := range []string{`"hostname"`, `"domain"`, `"ip"`} {
-		idx := strings.Index(line, key)
-		if idx < 0 {
+		_, after, ok := strings.Cut(line, key)
+		if !ok {
 			continue
 		}
-		rest := line[idx+len(key):]
+		rest := after
 		colon := strings.IndexByte(rest, ':')
 		if colon < 0 {
 			continue

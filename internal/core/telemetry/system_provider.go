@@ -6,6 +6,7 @@ package telemetry
 import (
 	"bufio"
 	"context"
+	"math"
 	"os"
 	"runtime"
 	"strconv"
@@ -50,10 +51,17 @@ func (p *SystemProvider) Provide(_ context.Context, s *Snapshot) {
 	s.System.ProcRSSKB = readProcRSS()
 	var ms runtime.MemStats
 	runtime.ReadMemStats(&ms)
-	s.System.GoHeapKB = int(ms.Alloc / 1024)
-	s.System.GoSysKB = int(ms.Sys / 1024)
+	s.System.GoHeapKB = uint64ToInt(ms.Alloc / 1024)
+	s.System.GoSysKB = uint64ToInt(ms.Sys / 1024)
 	s.System.Goroutines = runtime.NumGoroutine()
 	s.System.Uptime = time.Since(p.bootTime)
+}
+
+func uint64ToInt(v uint64) int {
+	if v > math.MaxInt {
+		return math.MaxInt
+	}
+	return int(v)
 }
 
 func readProcRSS() int {
@@ -125,7 +133,7 @@ func (p *SystemProvider) readLoadAvg() ([]float64, bool) {
 		return nil, false
 	}
 	out := make([]float64, 3)
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		v, err := strconv.ParseFloat(fields[i], 64)
 		if err != nil {
 			return nil, false

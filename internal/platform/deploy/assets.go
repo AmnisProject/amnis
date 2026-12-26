@@ -90,12 +90,12 @@ func writeEmbeddedList(ctx context.Context, op, label, dst string, data []byte) 
 
 	dir := filepath.Dir(dst)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		l.Error("Failed to create parent directory for built-in domains list", slog.String("list", label), logger.KeyError, err)
+		l.Error("Failed to create parent directory for built-in domains list", slog.String("list", label), slog.Any(logger.KeyError, err))
 		return fmt.Errorf("deploy: failed to create directory %s: %w", dir, err)
 	}
 
 	if err := atomicfs.WriteFile(dst, data, 0o644); err != nil {
-		l.Error("Failed to write built-in domains list", slog.String("list", label), logger.KeyError, err)
+		l.Error("Failed to write built-in domains list", slog.String("list", label), slog.Any(logger.KeyError, err))
 		return fmt.Errorf("deploy: failed to write %s domains list to %s: %w", label, dst, err)
 	}
 
