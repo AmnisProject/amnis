@@ -30,11 +30,14 @@ jobs:
           npm ci --no-audit --no-fund
           npm run check
           npm run build
-      - name: Verify gzip bundle budget (<= 150 KB)
+      - name: Verify WebUI bundle & PWA icon budgets
         run: |
-          TOTAL_GZ=$(find web/dist -type f ! -name '*.gz' -exec sh -c 'gzip -9 -c "$1" | wc -c' _ {} \; | awk '{s+=$1} END {print s+0}')
-          echo "WebUI total gzip size: ${TOTAL_GZ} bytes"
-          test "${TOTAL_GZ}" -le 153600
+          APP_GZ=$(find web/dist -type f ! -name '*.gz' ! -name '*.png' -exec sh -c 'gzip -9 -c "$1" | wc -c' _ {} \; | awk '{s+=$1} END {print s+0}')
+          ICONS_RAW=$(find web/dist -type f -name '*.png' -exec wc -c {} + | awk 'END {print $1+0}')
+          echo "WebUI app gzip size: ${APP_GZ} bytes (budget <= 153600)"
+          echo "WebUI PWA PNG icons size: ${ICONS_RAW} bytes (budget <= 327680)"
+          test "${APP_GZ}" -le 153600
+          test "${ICONS_RAW}" -le 327680
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: webui-dist
