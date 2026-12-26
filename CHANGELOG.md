@@ -4,6 +4,13 @@ All notable changes to **Amnis** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.6] - 2026-12-27
+
+### Changed
+- **WebUI Brand Icon Alignment (`web/src/components/LogoMark.svelte`, `web/src/App.svelte`, `web/src/pages/Login.svelte`)**: Updated the in-app `LogoMark` across the WebUI header, loading splash, login card (`56px`), and setup wizard (`74px`) to render the unified Amnis app icon (`/icon-192.png`) matching the PWA icon and browser favicon (`77.3 KB gzip` SPA bundle).
+
+---
+
 ## [1.2.5] - 2026-12-27
 
 Installable WebUI PWA and native OpenWrt LuCI Launcher (`Services -> Amnis`) release.
