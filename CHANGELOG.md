@@ -4,6 +4,16 @@ All notable changes to **Amnis** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.7] - 2026-12-27
+
+### Changed
+- **WebUI Crisp 2D Vector Favicon & Header Mark + Hero Login Icon (`web/`)**:
+  - Replaced `web/public/favicon.svg` and `< 48px` `LogoMark.svelte` renders (topbar `30px`) with a crisp 2D hexagonal-valve 3-pipe vector mark for razor-sharp 1080p/16px browser-tab legibility, while retaining the detailed `A3+` raster icon (`/icon-192.png`) at `>= 48px`.
+  - Moved the login brand mark (`Login.svelte`) into a centered `112px` hero block above the authentication card and bumped the loading splash mark (`App.svelte`) to `72px` (`77.6 KB gzip` SPA bundle).
+  - Bumped Service Worker cache to `amnis-shell-v2` (`web/public/sw.js`) and added `?v=2` query busting to `<link rel="icon">` tags (`web/index.html`) so browsers immediately refresh the cached tab favicon.
+
+---
+
 ## [1.2.6] - 2026-12-27
 
 ### Changed
