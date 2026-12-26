@@ -1,0 +1,13 @@
+{
+  "admin/services/amnis": {
+    "title": "Amnis",
+    "order": 45,
+    "action": {
+      "type": "view",
+      "path": "amnis/index"
+    },
+    "depends": {
+      "acl": [ "luci-app-amnis" ]
+    }
+  }
+}

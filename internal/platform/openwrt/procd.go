@@ -51,13 +51,14 @@ func (s *ProcdService) IsInstalled() bool {
 }
 
 // Install atomically writes the embedded procd init script with 0755 permissions.
-func (s *ProcdService) Install(_ context.Context) error {
+func (s *ProcdService) Install(ctx context.Context) error {
 	if err := os.MkdirAll(filepath.Dir(s.initPath), 0o755); err != nil {
 		return fmt.Errorf("procd: mkdir %s: %w", filepath.Dir(s.initPath), err)
 	}
 	if err := atomicfs.WriteFile(s.initPath, procdInitScript, 0o755); err != nil {
 		return fmt.Errorf("procd: write %s: %w", s.initPath, err)
 	}
+	_ = s.InstallLuCI(ctx)
 	s.log.Info("deployed OpenWrt procd init script",
 		slog.String(logger.KeyOp, "deploy-init-script"),
 		slog.String(logger.KeyPath, s.initPath))
@@ -79,11 +80,12 @@ func (s *ProcdService) SyncIfExists(ctx context.Context) error {
 	return s.Install(ctx)
 }
 
-// Remove disables and deletes the procd init script.
+// Remove disables and deletes the procd init script and optional LuCI launcher assets.
 func (s *ProcdService) Remove(ctx context.Context) error {
 	if s.IsInstalled() {
 		_, _ = s.exec.Run(ctx, s.initPath, "disable")
 	}
+	s.RemoveLuCI()
 	if err := os.Remove(s.initPath); err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("procd: remove %s: %w", s.initPath, err)
 	}

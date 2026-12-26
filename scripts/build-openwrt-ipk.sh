@@ -36,6 +36,7 @@ fi
 
 REPO_ROOT="$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"
 INIT_SRC="${REPO_ROOT}/internal/platform/openwrt/amnis.init"
+LUCI_DIR="${REPO_ROOT}/internal/platform/openwrt/luci"
 
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
@@ -45,6 +46,8 @@ CTRL_DIR="${WORK_DIR}/control"
 PKG_DIR="${WORK_DIR}/pkg"
 mkdir -p "${DATA_DIR}/usr/sbin" "${DATA_DIR}/usr/bin" "${DATA_DIR}/etc/init.d" \
          "${DATA_DIR}/etc/amnis/vpn" "${DATA_DIR}/var/lib/amnis" "${DATA_DIR}/var/cache/amnis" \
+         "${DATA_DIR}/usr/share/luci/menu.d" "${DATA_DIR}/usr/share/rpcd/acl.d" \
+         "${DATA_DIR}/www/luci-static/resources/view/amnis" \
          "${CTRL_DIR}" "${PKG_DIR}"
 
 cp "$BIN_PATH" "${DATA_DIR}/usr/sbin/amnis"
@@ -58,6 +61,14 @@ fi
 
 cp "$INIT_SRC" "${DATA_DIR}/etc/init.d/amnis"
 chmod 0755 "${DATA_DIR}/etc/init.d/amnis"
+
+cp "${LUCI_DIR}/luci-app-amnis.json" "${DATA_DIR}/usr/share/luci/menu.d/luci-app-amnis.json"
+cp "${LUCI_DIR}/luci-app-amnis.acl.json" "${DATA_DIR}/usr/share/rpcd/acl.d/luci-app-amnis.json"
+cp "${LUCI_DIR}/amnis.view.js" "${DATA_DIR}/www/luci-static/resources/view/amnis/index.js"
+chmod 0644 \
+    "${DATA_DIR}/usr/share/luci/menu.d/luci-app-amnis.json" \
+    "${DATA_DIR}/usr/share/rpcd/acl.d/luci-app-amnis.json" \
+    "${DATA_DIR}/www/luci-static/resources/view/amnis/index.js"
 
 INSTALLED_SIZE="$(du -sk "${DATA_DIR}" | awk '{print $1}')"
 
@@ -80,6 +91,8 @@ touch /etc/amnis/custom_domains.list
 chmod 0755 /usr/sbin/amnis /etc/init.d/amnis
 [ -f /usr/bin/amneziawg-go ] && chmod 0755 /usr/bin/amneziawg-go
 /etc/init.d/amnis enable >/dev/null 2>&1 || true
+rm -f /tmp/luci-indexcache* >/dev/null 2>&1 || true
+[ -x /etc/init.d/rpcd ] && /etc/init.d/rpcd reload >/dev/null 2>&1 || true
 if [ -f /etc/amnis/amnis.json ]; then
     /etc/init.d/amnis restart || true
 else
@@ -96,14 +109,14 @@ if [ -x /etc/init.d/amnis ]; then
     /etc/init.d/amnis disable >/dev/null 2>&1 || true
 fi
 nft delete table inet amnis >/dev/null 2>&1 || true
-rm -f /usr/share/nftables.d/chain-pre/forward/100-amnis-vpn.nft
+rm -f /usr/share/nftables.d/chain-pre/forward/100-amnis-vpn.nft /tmp/luci-indexcache* /var/run/amnis-webui.port
 exit 0
 EOF
 chmod 0755 "${CTRL_DIR}/prerm"
 
 printf '2.0\n' > "${PKG_DIR}/debian-binary"
 (cd "${CTRL_DIR}" && tar --numeric-owner --owner=0 --group=0 -czf "${PKG_DIR}/control.tar.gz" ./control ./postinst ./prerm)
-(cd "${DATA_DIR}" && tar --numeric-owner --owner=0 --group=0 -czf "${PKG_DIR}/data.tar.gz" ./usr ./etc ./var)
+(cd "${DATA_DIR}" && tar --numeric-owner --owner=0 --group=0 -czf "${PKG_DIR}/data.tar.gz" ./usr ./etc ./var ./www)
 
 mkdir -p "$(dirname "$OUT_PATH")"
 OUT_ABS="$(CDPATH='' cd -- "$(dirname "$OUT_PATH")" && pwd)/$(basename "$OUT_PATH")"

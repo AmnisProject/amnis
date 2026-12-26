@@ -98,6 +98,9 @@ func runDaemon(ctx context.Context, app *App) error {
 	if err := procd.SyncIfExists(runCtx); err != nil {
 		l.Warn("failed to sync procd init script", slog.Any(logger.KeyError, err))
 	}
+	if err := procd.InstallLuCI(runCtx); err != nil {
+		l.Warn("failed to sync OpenWrt LuCI launcher", slog.Any(logger.KeyError, err))
+	}
 	cli.SyncBuiltInLists(runCtx, cfg, l)
 
 	ulmCoord := cli.NewULMCoordinator(cfg, app.astGuard(), l)
@@ -136,6 +139,12 @@ func runDaemon(ctx context.Context, app *App) error {
 	hub.Register(cli.NewDNSTelemetryProvider(dnsBridge))
 
 	apiSrv := attachOpenWrtControlAPI(app, cfg, cfgMgr, hub, ulmCoord, devTracker, dnsBridge, anchorBridge, orchestrator)
+	if apiSrv != nil {
+		_ = atomicfs.WriteFile(openwrt.LuCIWebUIPortFile, []byte(strconv.Itoa(cfg.WebUI.EffectivePort())+"\n"), 0o644)
+		defer func() { _ = os.Remove(openwrt.LuCIWebUIPortFile) }()
+	} else {
+		_ = os.Remove(openwrt.LuCIWebUIPortFile)
+	}
 	vpnIface := registerOpenWrtVPNPayloads(cfg, app.astGuard(), netMgr, orchestrator, l)
 	cli.AttachDeviceAccountant(runCtx, devTracker, netMgr, vpnIface)
 

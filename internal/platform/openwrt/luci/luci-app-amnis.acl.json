@@ -1,0 +1,19 @@
+{
+  "luci-app-amnis": {
+    "description": "Grant LuCI access to inspect Amnis daemon status, control procd service, and open Amnis WebUI",
+    "read": {
+      "ubus": {
+        "service": [ "list" ],
+        "rc": [ "list" ]
+      },
+      "file": {
+        "/var/run/amnis-webui.port": [ "read" ]
+      }
+    },
+    "write": {
+      "ubus": {
+        "rc": [ "init" ]
+      }
+    }
+  }
+}

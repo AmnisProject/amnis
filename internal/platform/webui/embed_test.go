@@ -52,3 +52,29 @@ func TestHandler_ServesIndexAndSPAFallback(t *testing.T) {
 		t.Fatalf("expected 405 for POST /, got %d", rec.Code)
 	}
 }
+
+func TestSetAssetHeaders_PWAMimeAndCache(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name      string
+		wantType  string
+		wantCache string
+	}{
+		{"manifest.webmanifest", "application/manifest+json", "no-cache"},
+		{"sw.js", "javascript", "no-cache"},
+		{"icon-192.png", "image/png", "max-age=86400"},
+		{"favicon.svg", "image/svg+xml", "max-age=86400"},
+		{"assets/app.js", "javascript", "immutable"},
+	}
+	for _, tc := range cases {
+		rec := httptest.NewRecorder()
+		setAssetHeaders(rec, tc.name, false)
+		if got := rec.Header().Get("Content-Type"); !strings.Contains(got, tc.wantType) {
+			t.Errorf("%s Content-Type = %q, want substring %q", tc.name, got, tc.wantType)
+		}
+		if got := rec.Header().Get("Cache-Control"); !strings.Contains(got, tc.wantCache) {
+			t.Errorf("%s Cache-Control = %q, want substring %q", tc.name, got, tc.wantCache)
+		}
+	}
+}

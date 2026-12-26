@@ -81,18 +81,31 @@ func serveAsset(w http.ResponseWriter, r *http.Request, fsys fs.FS, name string)
 }
 
 func setAssetHeaders(w http.ResponseWriter, name string, gzipped bool) {
-	if ctype := mime.TypeByExtension(path.Ext(name)); ctype != "" {
-		w.Header().Set("Content-Type", ctype)
-	} else {
-		w.Header().Set("Content-Type", "application/octet-stream")
+	ext := strings.ToLower(path.Ext(name))
+	switch ext {
+	case ".webmanifest":
+		w.Header().Set("Content-Type", "application/manifest+json; charset=utf-8")
+	case ".png":
+		w.Header().Set("Content-Type", "image/png")
+	case ".svg":
+		w.Header().Set("Content-Type", "image/svg+xml")
+	default:
+		if ctype := mime.TypeByExtension(ext); ctype != "" {
+			w.Header().Set("Content-Type", ctype)
+		} else {
+			w.Header().Set("Content-Type", "application/octet-stream")
+		}
 	}
 	if gzipped {
 		w.Header().Set("Content-Encoding", "gzip")
 		w.Header().Add("Vary", "Accept-Encoding")
 	}
-	if strings.HasPrefix(name, "assets/") {
+	switch {
+	case strings.HasPrefix(name, "assets/"):
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-	} else {
+	case ext == ".png" || ext == ".svg":
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+	default:
 		w.Header().Set("Cache-Control", "no-cache")
 	}
 }

@@ -24,7 +24,7 @@ function precompressAndBudget() {
             walk(full);
             continue;
           }
-          if (!/\.(html|js|css|svg)$/.test(entry)) continue;
+          if (!/\.(html|js|css|svg|webmanifest)$/.test(entry)) continue;
           const gz = gzipSync(readFileSync(full), { level: 9 });
           writeFileSync(`${full}.gz`, gz);
           totalGzip += gz.length;
