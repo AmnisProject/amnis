@@ -4,6 +4,29 @@ All notable changes to **Amnis** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.4] - 2026-12-27
+
+Bugfix, ULM conflict-priority, VPN latency diagnostics, and engineering standards alignment release.
+
+### Added
+- **AmneziaWG 3.1+ `PersistentKeepalive` Ranges (`pkg/parsers/`, `internal/core/vpn/`, `internal/platform/api/`, `web/`)**: Added full support for randomized keepalive ranges (e.g. `PersistentKeepalive = 25-35`) and inline `#`/`;` comments in AWG 3.1+ `.conf` profiles. Forwards full `min-max` ranges to `amneziawg-go` UAPI (`persistent_keepalive_interval=25-35`), maps the safe lower bound (`min`) to KeeneticOS 5.2 RCI `keepalive-interval`, handles range responses in UAPI handshake probing, and displays `keepalive_range` in the WebUI VPN inspector.
+- **Active VPN Tunnel Latency Test (`internal/core/diag/latency.go`, `POST /api/v1/vpn/ping`, `web/src/pages/Vpn.svelte`)**: Added a **Test Ping (VPN)** button to the active tunnel card in WebUI measuring parallel TCP RTT via `SO_BINDTODEVICE` strictly over the active VPN interface (`awg0`/`nwg0`) to fixed popular targets (`Cloudflare 1.1.1.1:443`, `Google 8.8.8.8:443`, `YouTube youtube.com:443`) alongside Cloudflare trace exit IP/geo metadata (`loc`, `colo`).
+
+### Fixed
+- **Live DNS Inspector "Direct" Bypass & Instant IPSet Sync (`internal/platform/api/handlers_ulm*.go`, `web/src/pages/DnsInspector.svelte`)**:
+  - Added both root (`.root`) and exact-subdomain bypass actions for `HIT` rows in Live DNS Inspector with immediate visual row status updates.
+  - Automatically removes conflicting entries from the opposite custom list (`custom-local` ↔ `custom-bypass`) when toggling via `POST /api/v1/ulm/custom`.
+  - Immediately deletes resolved IPs from active `amnis_unlock*` IPSet/nftables sets on bypass (and injects them on unlock) so traffic switches without waiting for client DNS TTL expiry.
+- **ULM Conflict Resolution, Sanity Check & Fast Local Reload (`internal/core/ulm/`, `internal/core/dns/`)**:
+  - Introduced two-tier Radix matching (`PriorityCustom > PriorityNormal`) so user custom rules (`custom-bypass` / `custom-local`) override deeper subdomains in built-in/external lists while preserving narrower custom-to-custom overrides, and ancestor normal bypass lists protect their subdomains from normal unlock lists.
+  - Restricted the list-shrink sanity check to remote `http(s)://` providers so local custom/user lists can be reduced or emptied cleanly without reverting to shadow cache.
+  - Added fast cache-backed `Coordinator.ReloadLocal` (used by WebUI list/custom actions instead of blocking 10s remote `RefreshAll`), shadow-cache cleanup on `user-*` list deletion, L3 bypass IP guard in DNS `processResponse`, and ancestor/subdomain conflict checks in `catalog.ValidateCatalog`.
+
+### Changed
+- **Engineering & Supply-Chain Hardening**: Upgraded `.golangci.yml` with `depguard`, `gosec`, `sloglint`, `fatcontext`, and `modernize` (`0 issues`); upgraded `lefthook.yml` to 3 stages (`pre-commit`, `commit-msg`, `pre-push`); expanded `Taskfile.yml` with `ci`, `fmt:check`, `mod:check`, `lint:scripts`, `lint:granularity`, `vuln`, `build:cross`, `smoke`, and `release:check`; added `.editorconfig`, `scripts/check-granularity.sh`, and `scripts/smoke-binary.sh`; pinned all GitHub Actions across `.github/workflows/*.yml` to 40-char commit SHAs; trimmed all non-test Go files to `<= 250` lines; replaced `time.Sleep` waits in telemetry tests with deterministic synchronization; aligned repository support/issue routing links.
+
+---
+
 ## [1.2.3] - 2026-12-20
 
 Security maintenance release upgrading Go & Tailscale Go to `1.27.5`, patching stdlib and `golang.org/x/net` CVEs, hardening Dependabot configuration, and refreshing Svelte 5 WebUI dependencies.
