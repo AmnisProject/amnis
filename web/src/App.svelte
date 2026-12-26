@@ -190,7 +190,7 @@
 {#if !auth}
   <main class="loading muted">
     <div class="stack" style="align-items: center; gap: 10px;">
-      <LogoMark size={44} />
+      <LogoMark size={56} />
       <span>{t('loading')}</span>
     </div>
   </main>
@@ -219,7 +219,7 @@
     <header class="topbar">
       <div class="topbar-inner">
         <a class="brand-link" href="#dashboard" onclick={(e) => { e.preventDefault(); navigate('dashboard'); }}>
-          <LogoMark size={28} />
+          <LogoMark size={30} />
           <span class="brand-text">
             <strong>AMNIS</strong>
             {#if auth.version}<span class="ver mono">{auth.version}</span>{/if}

@@ -47,7 +47,7 @@
 
   <section class="card login-card stack">
     <div class="brand-head">
-      <LogoMark size={44} />
+      <LogoMark size={56} />
       <div>
         <div class="row" style="gap: 8px;">
           <h1>{t('loginTitle')}</h1>
