@@ -161,6 +161,9 @@ func sendDNSQuery(addr, domain string, qtype dnsmessage.Type) ([]string, error) 
 // ProbeTunnelTrace runs a Cloudflare trace over the given tunnel interface using a
 // native SO_BINDTODEVICE socket (no external curl binary required on minimal OpenWrt/Entware).
 func ProbeTunnelTrace(ctx context.Context, ifaceName string) (string, error) {
+	if strings.TrimSpace(ifaceName) == "" {
+		return "", errors.New("tunnel interface name is empty")
+	}
 	cctx, cancel := context.WithTimeout(ctx, 6*time.Second)
 	defer cancel()
 

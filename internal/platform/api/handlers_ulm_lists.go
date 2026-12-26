@@ -8,28 +8,14 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
-	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/platform/atomicfs"
 )
 
 const maxLocalListBytes = 512 * 1024
-
-func (s *Server) userListsDir() string {
-	base := filepath.Dir(s.deps.CustomListPath)
-	if base == "" || base == "." {
-		base = platform.DefaultPaths().ConfigDir
-	}
-	return filepath.Join(base, "lists")
-}
-
-func isUserOrExternalProvider(id string) bool {
-	return strings.HasPrefix(id, "user-") || strings.HasPrefix(id, "ext-")
-}
 
 func (s *Server) writeUserListContent(id, raw string) (string, error) {
 	if len(raw) > maxLocalListBytes {
@@ -113,7 +99,7 @@ func (s *Server) handleULMListCreate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	s.hotReloadULM(r.Context())
+	s.hotReloadULMLocal(r.Context())
 	writeJSON(w, http.StatusCreated, map[string]any{jsonKeyStatus: jsonStatusOK, "provider": prov})
 }
 
@@ -212,7 +198,7 @@ func (s *Server) handleULMListUpdate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	s.hotReloadULM(r.Context())
+	s.hotReloadULMLocal(r.Context())
 	writeJSON(w, http.StatusOK, map[string]any{jsonKeyStatus: jsonStatusOK, "provider": updated})
 }
 
@@ -243,6 +229,9 @@ func (s *Server) handleULMListDelete(w http.ResponseWriter, r *http.Request) {
 	if removePath != "" {
 		_ = os.Remove(removePath)
 	}
-	s.hotReloadULM(r.Context())
+	if s.deps.ULMCoord != nil {
+		s.deps.ULMCoord.RemoveProviderCache(id)
+	}
+	s.hotReloadULMLocal(r.Context())
 	writeJSON(w, http.StatusOK, map[string]string{jsonKeyStatus: jsonStatusOK})
 }

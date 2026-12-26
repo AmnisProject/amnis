@@ -93,6 +93,38 @@ func TestRadixEngine_RouteBypassPrecedence(t *testing.T) {
 	}
 }
 
+func TestRadixEngine_PriorityAndSubdomainConflictResolution(t *testing.T) {
+	t.Parallel()
+	eng := NewRadixEngine(nil).(*radixEngine)
+
+	// 1. Ancestor normal bypass protects subdomains against normal unlock lists.
+	eng.AddWithPriority("sberbank.ru", RouteBypass, "amnis-ru-bypass", PriorityNormal)
+	eng.AddWithPriority("online.sberbank.ru", RouteDefault, "community-unlock", PriorityNormal)
+	if id, src, ok := eng.MatchWithSource("online.sberbank.ru"); !ok || id != RouteBypass || src != "amnis-ru-bypass" {
+		t.Fatalf("ancestor normal bypass must protect subdomain: got id=%d src=%q ok=%v", id, src, ok)
+	}
+
+	// 2. Custom bypass on root overrides normal unlock on a deeper subdomain.
+	eng.AddWithPriority("idx.google.com", RouteDefault, "amnis-ai-dev", PriorityNormal)
+	eng.AddWithPriority("google.com", RouteBypass, "Custom Direct Bypass", PriorityCustom)
+	if id, src, ok := eng.MatchWithSource("idx.google.com"); !ok || id != RouteBypass || src != "Custom Direct Bypass" {
+		t.Fatalf("custom bypass root must override normal unlock subdomain: got id=%d src=%q ok=%v", id, src, ok)
+	}
+
+	// 3. Explicit custom unlock subdomain still overrides custom bypass parent.
+	eng.AddWithPriority("special.google.com", RouteDefault, "Custom Local Domains", PriorityCustom)
+	if id, src, ok := eng.MatchWithSource("special.google.com"); !ok || id != RouteDefault || src != "Custom Local Domains" {
+		t.Fatalf("narrower custom unlock must override broader custom bypass: got id=%d src=%q ok=%v", id, src, ok)
+	}
+
+	// 4. Custom unlock on exact domain overrides normal bypass.
+	eng.AddWithPriority("gosuslugi.ru", RouteBypass, "amnis-ru-bypass", PriorityNormal)
+	eng.AddWithPriority("gosuslugi.ru", RouteDefault, "Custom Local Domains", PriorityCustom)
+	if id, src, ok := eng.MatchWithSource("gosuslugi.ru"); !ok || id != RouteDefault || src != "Custom Local Domains" {
+		t.Fatalf("custom unlock must override normal bypass: got id=%d src=%q ok=%v", id, src, ok)
+	}
+}
+
 func BenchmarkRadixEngine_Match(b *testing.B) {
 	engine := NewRadixEngine(nil)
 	for i := range 1000 {

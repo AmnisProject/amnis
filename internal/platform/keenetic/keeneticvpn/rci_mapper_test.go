@@ -119,4 +119,12 @@ func TestNativeProvisioner_MapToRCIConfig_Keepalive(t *testing.T) {
 	if gotCustom.Wireguard.Peer[0].KeepaliveInterval == nil || gotCustom.Wireguard.Peer[0].KeepaliveInterval.Interval != 15 {
 		t.Fatalf("expected custom keepalive 15, got %+v", gotCustom.Wireguard.Peer[0].KeepaliveInterval)
 	}
+
+	ranged := *base
+	ranged.PersistentKeepalive = 25
+	ranged.PersistentKeepaliveMax = 35
+	gotRange := p.mapToRCIConfig("Amnis_Range", &ranged)
+	if gotRange.Wireguard.Peer[0].KeepaliveInterval == nil || gotRange.Wireguard.Peer[0].KeepaliveInterval.Interval != 25 {
+		t.Fatalf("expected range lower-bound keepalive 25 for RCI, got %+v", gotRange.Wireguard.Peer[0].KeepaliveInterval)
+	}
 }

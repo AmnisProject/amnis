@@ -4,14 +4,11 @@
 package api
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
-	"github.com/AmnisProject/amnis/internal/core/ulm"
 	"github.com/AmnisProject/amnis/internal/core/ulm/catalog"
 )
 
@@ -118,7 +115,7 @@ func (s *Server) handleULMProvidersPut(w http.ResponseWriter, r *http.Request) {
 	}
 
 	cat.SyncConfigured(r.Context(), finalProviders, s.log)
-	s.hotReloadULM(r.Context())
+	s.hotReloadULMLocal(r.Context())
 	writeJSON(w, http.StatusOK, map[string]any{jsonKeyStatus: jsonStatusOK, "count": len(finalProviders)})
 }
 
@@ -128,9 +125,10 @@ func (s *Server) handleULMCustomAdd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Entry   string `json:"entry"`
-		Action  string `json:"action"` // "unlock" | "bypass"
-		RouteID uint32 `json:"route_id"`
+		Entry   string   `json:"entry"`
+		Action  string   `json:"action"` // "unlock" | "bypass"
+		RouteID uint32   `json:"route_id"`
+		IPs     []string `json:"ips,omitempty"`
 	}
 	if err := decodeJSON(w, r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -142,15 +140,12 @@ func (s *Server) handleULMCustomAdd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	targetPath := s.deps.CustomListPath
-	provID := "custom-local"
-	provName := "Custom Local Domains"
-	routeID := req.RouteID
-	if strings.EqualFold(strings.TrimSpace(req.Action), "bypass") {
-		targetPath = s.deps.CustomBypassPath
-		provID = "custom-bypass"
-		provName = "Custom Direct Bypass"
-		routeID = 0
+	isBypass := strings.EqualFold(strings.TrimSpace(req.Action), "bypass")
+	targetPath, oppositePath := s.deps.CustomListPath, s.deps.CustomBypassPath
+	provID, provName, routeID := "custom-local", "Custom Local Domains", req.RouteID
+	if isBypass {
+		targetPath, oppositePath = s.deps.CustomBypassPath, s.deps.CustomListPath
+		provID, provName, routeID = "custom-bypass", "Custom Direct Bypass", 0
 	} else if routeID == 0 {
 		routeID = 1
 	}
@@ -158,6 +153,10 @@ func (s *Server) handleULMCustomAdd(w http.ResponseWriter, r *http.Request) {
 	if err := appendCustomLine(targetPath, entry); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
+	}
+	// Automatically remove conflicting opposite custom rule so switching unlock <-> bypass always works.
+	if oppositePath != "" {
+		_ = removeCustomLine(oppositePath, entry)
 	}
 	if err := s.deps.ConfigMgr.Update(func(c *config.AmnisConfig) error {
 		for _, p := range c.ULM.Providers {
@@ -171,7 +170,8 @@ func (s *Server) handleULMCustomAdd(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	s.hotReloadULM(r.Context())
+	s.hotReloadULMLocal(r.Context())
+	s.syncCustomIPSet(r.Context(), req.IPs, isBypass, routeID)
 	writeJSON(w, http.StatusOK, map[string]any{jsonKeyStatus: jsonStatusOK, "entry": entry, "provider": provID})
 }
 
@@ -192,29 +192,11 @@ func (s *Server) handleULMCustomDelete(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	s.hotReloadULM(r.Context())
+	s.hotReloadULMLocal(r.Context())
 	writeJSON(w, http.StatusOK, map[string]string{jsonKeyStatus: jsonStatusOK})
 }
 
 func (s *Server) handleULMUpdate(w http.ResponseWriter, r *http.Request) {
 	s.hotReloadULM(r.Context())
 	writeJSON(w, http.StatusOK, map[string]string{jsonKeyStatus: jsonStatusOK})
-}
-
-func (s *Server) hotReloadULM(parent context.Context) {
-	if s.deps.ULMCoord == nil || s.deps.ConfigMgr == nil {
-		return
-	}
-	cfg := s.deps.ConfigMgr.Get()
-	if cfg == nil {
-		return
-	}
-	provs := make([]*ulm.Provider, 0, len(cfg.ULM.Providers))
-	for _, pc := range cfg.ULM.Providers {
-		provs = append(provs, &ulm.Provider{ID: pc.ID, Name: pc.Name, URL: pc.URL, RouteID: ulm.RouteID(pc.RouteID), Tags: pc.Tags})
-	}
-	s.deps.ULMCoord.ReplaceProviders(provs)
-	ctx, cancel := context.WithTimeout(parent, 10*time.Second)
-	defer cancel()
-	_ = s.deps.ULMCoord.RefreshAll(ctx, func() ulm.Engine { return ulm.NewRadixEngine(s.log.Logger) })
 }

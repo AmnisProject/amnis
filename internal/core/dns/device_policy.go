@@ -74,6 +74,9 @@ func (b *AmnisDNSBridge) processResponse(ctxBase context.Context, data []byte, d
 	}
 
 	const maxInjectIPs = 32
+	ipMatcher, _ := b.ulm.(interface {
+		MatchIP(net.IP) (ulm.RouteID, string, bool)
+	})
 	var ips []string
 	for {
 		answer, err := parser.Answer()
@@ -84,6 +87,11 @@ func (b *AmnisDNSBridge) processResponse(ctxBase context.Context, data []byte, d
 			if a, ok := answer.Body.(*dnsmessage.AResource); ok {
 				ip := net.IP(a.A[:])
 				if isSafePublicIPv4(ip) {
+					if ipMatcher != nil {
+						if l3Route, _, matched := ipMatcher.MatchIP(ip); matched && l3Route == ulm.RouteBypass {
+							continue
+						}
+					}
 					ips = append(ips, ip.String())
 					if len(ips) >= maxInjectIPs {
 						break

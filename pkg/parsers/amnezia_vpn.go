@@ -190,6 +190,7 @@ func mergeEmbeddedINI(dst, src *TransportConfig) {
 	}
 	if dst.PersistentKeepalive == 0 {
 		dst.PersistentKeepalive = src.PersistentKeepalive
+		dst.PersistentKeepaliveMax = src.PersistentKeepaliveMax
 	}
 	if dst.Endpoint == "" {
 		dst.Endpoint = src.Endpoint

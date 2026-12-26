@@ -287,3 +287,64 @@ func TestParse_AWG31ModeA_CascadeRelay(t *testing.T) {
 		t.Fatal("expected error for out-of-range cascade_port")
 	}
 }
+
+func TestParse_AWG31_PersistentKeepaliveRange(t *testing.T) {
+	t.Parallel()
+
+	makeINI := func(keepalive string) string {
+		return strings.Join([]string{
+			"[Interface]",
+			"Address = 10.8.1.14/32",
+			"DNS = 1.1.1.1, 1.0.0.1",
+			"PrivateKey = " + testPrivKey,
+			"Jc = 5",
+			"Jmin = 10",
+			"Jmax = 50",
+			"S1 = 12",
+			"S2 = 12",
+			"S3 = 12",
+			"S4 = 12",
+			"H1 = 1",
+			"H2 = 2",
+			"H3 = 3",
+			"H4 = 4",
+			"HeaderProtectionKey = " + testHPK,
+			"RekeyAfterTime = 100-120",
+			"RekeyTimeout = 3-7",
+			"RejectAfterTime = 150-180",
+			"KeepaliveTimeout = 5-15",
+			"MaxHandshakeAttempts = 15-20",
+			"RandomTrailers = on",
+			"DisableCookies = on",
+			"[Peer]",
+			"PublicKey = " + testPubKey,
+			"AllowedIPs = 0.0.0.0/0, ::/0",
+			"Endpoint = 198.51.100.99:32843",
+			"PersistentKeepalive = " + keepalive,
+		}, "\n")
+	}
+
+	cfg, err := Parse(makeINI("25-35"), nil)
+	if err != nil {
+		t.Fatalf("Parse range keepalive failed: %v", err)
+	}
+	if cfg.PersistentKeepalive != 25 || cfg.PersistentKeepaliveMax != 35 || cfg.KeepaliveString() != "25-35" {
+		t.Fatalf("got keepalive %d-%d (%q), want 25-35", cfg.PersistentKeepalive, cfg.PersistentKeepaliveMax, cfg.KeepaliveString())
+	}
+
+	cfgComment, err := Parse(makeINI("25-35 # randomized"), nil)
+	if err != nil || cfgComment.KeepaliveString() != "25-35" {
+		t.Fatalf("Parse keepalive with inline comment failed: cfg=%+v err=%v", cfgComment, err)
+	}
+
+	cfgEq, err := Parse(makeINI("25-25"), nil)
+	if err != nil || cfgEq.PersistentKeepalive != 25 || cfgEq.PersistentKeepaliveMax != 0 || cfgEq.KeepaliveString() != "25" {
+		t.Fatalf("equal range should collapse: got %d-%d (%q) err=%v", cfgEq.PersistentKeepalive, cfgEq.PersistentKeepaliveMax, cfgEq.KeepaliveString(), err)
+	}
+
+	for _, bad := range []string{"35-25", "25-70000", "abc-35", "25-"} {
+		if _, err := Parse(makeINI(bad), nil); err == nil {
+			t.Errorf("expected error for invalid PersistentKeepalive %q", bad)
+		}
+	}
+}

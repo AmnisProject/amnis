@@ -252,6 +252,7 @@ export interface VPNProfileDetails {
   address?: string;
   mtu?: number;
   keepalive?: number;
+  keepalive_range?: string;
   public_key_short?: string;
   connected?: boolean;
   handshake_age_sec?: number;
@@ -282,6 +283,23 @@ export interface VPNProfilesResponse {
   profiles: VPNProfileView[];
   connections: ActiveConnection[];
   capabilities?: VPNCapabilities;
+}
+
+export interface LatencyTargetResult {
+  latency_ms: number;
+  name: string;
+  host: string;
+  ok: boolean;
+  error?: string;
+}
+
+export interface TunnelLatencyReport {
+  iface: string;
+  exit_ip?: string;
+  location?: string;
+  colo?: string;
+  checked_at: string;
+  targets: LatencyTargetResult[];
 }
 
 export interface SystemInfoResponse {

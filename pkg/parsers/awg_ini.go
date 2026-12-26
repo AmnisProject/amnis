@@ -71,6 +71,9 @@ func parseAWGINIRaw(input string) (*TransportConfig, error) {
 
 		key := strings.ToLower(strings.TrimSpace(parts[0]))
 		val := strings.TrimSpace(parts[1])
+		if !isCPSKey(key) {
+			val = stripInlineComment(val)
+		}
 
 		switch currentSection {
 		case "interface":
@@ -168,15 +171,47 @@ func handleAWGPeer(cfg *TransportConfig, key, val string) error {
 	case "allowedips":
 		cfg.AllowedIPs = appendTrimmedCSV(cfg.AllowedIPs, val)
 	case "persistentkeepalive":
-		if strings.EqualFold(val, "off") {
-			cfg.PersistentKeepalive = 0
-			return nil
-		}
-		v, err := strconv.Atoi(val)
-		if err != nil || v < 0 || v > 65535 {
+		return parsePersistentKeepalive(cfg, val)
+	}
+	return nil
+}
+
+func isCPSKey(key string) bool {
+	return key == "i1" || key == "i2" || key == "i3" || key == "i4" || key == "i5"
+}
+
+func stripInlineComment(val string) string {
+	if idx := strings.IndexAny(val, "#;"); idx >= 0 {
+		return strings.TrimSpace(val[:idx])
+	}
+	return val
+}
+
+func parsePersistentKeepalive(cfg *TransportConfig, val string) error {
+	if strings.EqualFold(val, "off") {
+		cfg.PersistentKeepalive = 0
+		cfg.PersistentKeepaliveMax = 0
+		return nil
+	}
+	if loStr, hiStr, isRange := strings.Cut(val, "-"); isRange {
+		lo, err1 := strconv.Atoi(strings.TrimSpace(loStr))
+		hi, err2 := strconv.Atoi(strings.TrimSpace(hiStr))
+		if err1 != nil || err2 != nil || lo < 0 || hi < 0 || lo > 65535 || hi > 65535 || lo > hi {
 			return fmt.Errorf("invalid PersistentKeepalive %q", val)
 		}
-		cfg.PersistentKeepalive = v
+		cfg.PersistentKeepalive = lo
+		if hi > lo {
+			cfg.PersistentKeepaliveMax = hi
+		} else {
+			cfg.PersistentKeepaliveMax = 0
+		}
+		return nil
 	}
+	v, err := strconv.Atoi(val)
+	if err != nil || v < 0 || v > 65535 {
+		return fmt.Errorf("invalid PersistentKeepalive %q", val)
+	}
+	cfg.PersistentKeepalive = v
+	cfg.PersistentKeepaliveMax = 0
 	return nil
 }

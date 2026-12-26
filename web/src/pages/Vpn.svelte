@@ -7,7 +7,7 @@
   import Icon from '../components/Icon.svelte';
   import SiteToSiteCard from '../components/SiteToSiteCard.svelte';
   import VpnFailoverCard from '../components/VpnFailoverCard.svelte';
-  import type { VPNCapabilities, VPNProfilesResponse, VPNProfileView } from '../lib/types';
+  import type { TunnelLatencyReport, VPNCapabilities, VPNProfilesResponse, VPNProfileView } from '../lib/types';
 
   let profiles = $state<VPNProfileView[]>([]);
   let caps = $state<VPNCapabilities | null>(null);
@@ -21,6 +21,8 @@
   let loading = $state(true);
   let busy = $state(false);
   let importing = $state(false);
+  let pinging = $state(false);
+  let pingReport = $state<TunnelLatencyReport | null>(null);
   let fileInput: HTMLInputElement | undefined = $state();
 
   async function load() {
@@ -140,6 +142,25 @@
     input.value = '';
   }
 
+  async function runVpnPing() {
+    pinging = true;
+    try {
+      pingReport = await api.post<TunnelLatencyReport>('/api/v1/vpn/ping', {});
+    } catch (err) {
+      pingReport = null;
+      toast.err(err instanceof APIError ? err.message : 'VPN ping failed');
+    } finally {
+      pinging = false;
+    }
+  }
+
+  function pingBadgeClass(ok: boolean, ms: number): string {
+    if (!ok) return 'danger';
+    if (ms <= 100) return 'ok';
+    if (ms <= 250) return 'warn';
+    return 'danger';
+  }
+
   onMount(() => {
     void load();
   });
@@ -211,17 +232,44 @@
         <div class="panel stack" style="gap: 10px;">
           <div class="between">
             <h3 style="margin: 0;">{t('vpnInspectorTitle')}: <span class="mono">{selectedObj.name}</span></h3>
-            <div class="row" style="gap: 6px;">
+            <div class="row" style="gap: 6px; flex-wrap: wrap;">
               {#if d.iface}<span class="badge stream mono">{d.iface}</span>{/if}
               {#if d.table_id}<span class="badge mono">Table {d.table_id} · {d.fwmark}</span>{/if}
+              {#if selectedObj.active && d.connected !== false}
+                <button type="button" class="sm primary" disabled={pinging} onclick={() => void runVpnPing()}>
+                  <Icon name="diag" size={13} /> {pinging ? t('vpnPinging') : t('vpnPingBtn')}
+                </button>
+              {/if}
             </div>
           </div>
+
+          {#if selectedObj.active && pingReport}
+            <div class="stack" style="gap: 6px; padding-top: 6px; border-top: 1px solid var(--border-subtle);">
+              <div class="between" style="flex-wrap: wrap; gap: 6px;">
+                <span class="muted" style="font-size: 11.5px; font-weight: 600;">
+                  {t('vpnPingTitle')} ({pingReport.iface})
+                </span>
+                {#if pingReport.exit_ip}
+                  <span class="mono muted" style="font-size: 11.5px;">
+                    {t('vpnPingExit')}: <strong>{pingReport.exit_ip}</strong>{#if pingReport.location} · {pingReport.location}{/if}{#if pingReport.colo} ({pingReport.colo}){/if}
+                  </span>
+                {/if}
+              </div>
+              <div class="row" style="gap: 6px; flex-wrap: wrap;">
+                {#each pingReport.targets as tgt (tgt.name)}
+                  <span class="badge {pingBadgeClass(tgt.ok, tgt.latency_ms)} mono" title={tgt.error || tgt.host}>
+                    {tgt.name}: {tgt.ok ? `${tgt.latency_ms} ms` : (tgt.error || 'err')}
+                  </span>
+                {/each}
+              </div>
+            </div>
+          {/if}
 
           <div class="spec-grid mono">
             <div><span class="muted">Endpoint:</span> <strong>{selectedObj.endpoint || '—'}</strong></div>
             <div><span class="muted">Address:</span> <strong>{d.address || '—'}</strong></div>
             <div><span class="muted">MTU:</span> <strong>{d.mtu || 1340}</strong></div>
-            {#if d.keepalive}<div><span class="muted">Keepalive:</span> <strong>{d.keepalive}s</strong></div>{/if}
+            {#if d.keepalive_range || d.keepalive}<div><span class="muted">Keepalive:</span> <strong>{d.keepalive_range || d.keepalive}s</strong></div>{/if}
             {#if d.public_key_short}<div><span class="muted">PublicKey:</span> <strong>{d.public_key_short}</strong></div>{/if}
             {#if d.handshake_age_sec}<div><span class="muted">Handshake:</span> <strong>{formatDurationSec(d.handshake_age_sec)}</strong></div>{/if}
             {#if d.rx_bytes || d.tx_bytes}

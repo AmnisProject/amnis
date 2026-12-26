@@ -78,6 +78,19 @@ func ValidateCatalog(c *Catalog) []string {
 			issues = append(issues, fmt.Sprintf("domain %q conflicts between unlock list %q and bypass list %q", domain, unlockList, bypassList))
 		}
 	}
+	for unlockDomain, unlockList := range unlockDomains {
+		for rest := unlockDomain; strings.Contains(rest, "."); {
+			_, after, ok := strings.Cut(rest, ".")
+			if !ok {
+				break
+			}
+			if bypassList, conflict := bypassDomains[after]; conflict {
+				issues = append(issues, fmt.Sprintf("unlock subdomain %q (%s) conflicts with bypass parent %q (%s)", unlockDomain, unlockList, after, bypassList))
+				break
+			}
+			rest = after
+		}
+	}
 	if totalCIDRs > maxTotalCIDRBudget {
 		issues = append(issues, fmt.Sprintf("total built-in CIDR count %d exceeds budget %d", totalCIDRs, maxTotalCIDRBudget))
 	}

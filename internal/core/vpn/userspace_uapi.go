@@ -85,12 +85,12 @@ func BuildUAPIConfig(cfg *parsers.TransportConfig) (string, error) {
 		b.WriteString("endpoint=" + resolved + "\n")
 	}
 
-	keepalive := cfg.PersistentKeepalive
-	if keepalive <= 0 {
-		keepalive = defaultKeepaliveSec
+	keepaliveStr := cfg.KeepaliveString()
+	if keepaliveStr == "" {
+		keepaliveStr = strconv.Itoa(defaultKeepaliveSec)
 	}
 	b.WriteString("allowed_ip=0.0.0.0/0\n")
-	b.WriteString("persistent_keepalive_interval=" + strconv.Itoa(keepalive) + "\n\n")
+	b.WriteString("persistent_keepalive_interval=" + keepaliveStr + "\n\n")
 	return b.String(), nil
 }
 

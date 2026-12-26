@@ -231,14 +231,18 @@ func TestAPI_OperationalEndpointsAndDNSInspector(t *testing.T) {
 		t.Fatalf("unexpected dns recent response: %d %s", recentRec.Code, recentRec.Body.String())
 	}
 
-	// 1-Click Domain Fixer (unlock + bypass).
-	fixRec := doAPIReq(h, http.MethodPost, "/api/v1/ulm/custom", `{"entry":"claude.ai","action":"unlock","route_id":1}`, sid, true)
+	// 1-Click Domain Fixer (unlock + bypass + mutual conflict removal).
+	fixRec := doAPIReq(h, http.MethodPost, "/api/v1/ulm/custom", `{"entry":"claude.ai","action":"unlock","route_id":1,"ips":["198.51.100.7"]}`, sid, true)
 	if fixRec.Code != http.StatusOK {
 		t.Fatalf("1-click unlock failed: %d %s", fixRec.Code, fixRec.Body.String())
 	}
-	bypassRec := doAPIReq(h, http.MethodPost, "/api/v1/ulm/custom", `{"entry":"gosuslugi.ru","action":"bypass"}`, sid, true)
+	bypassRec := doAPIReq(h, http.MethodPost, "/api/v1/ulm/custom", `{"entry":"claude.ai","action":"bypass","ips":["198.51.100.7"]}`, sid, true)
 	if bypassRec.Code != http.StatusOK {
 		t.Fatalf("1-click bypass failed: %d %s", bypassRec.Code, bypassRec.Body.String())
+	}
+	catRec := doAPIReq(h, http.MethodGet, "/api/v1/ulm/catalog", "", sid, false)
+	if catRec.Code != http.StatusOK || !bytes.Contains(catRec.Body.Bytes(), []byte(`"custom_bypass":["claude.ai"]`)) || bytes.Contains(catRec.Body.Bytes(), []byte(`"custom_unlock":["claude.ai"]`)) {
+		t.Fatalf("expected claude.ai moved cleanly from custom_unlock to custom_bypass, got: %s", catRec.Body.String())
 	}
 
 	// Set per-device policy.

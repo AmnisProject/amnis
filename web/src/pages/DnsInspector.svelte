@@ -118,10 +118,34 @@
     });
   });
 
-  async function quickFix(domain: string, action: 'unlock' | 'bypass') {
+  function matchesTargetDomain(fqdn: string, target: string): boolean {
+    const d = fqdn.toLowerCase().replace(/\.$/, '');
+    const tDom = target.toLowerCase().replace(/\.$/, '');
+    return d === tDom || d.endsWith(`.${tDom}`);
+  }
+
+  async function quickFix(ev: QueryEvent, domain: string, action: 'unlock' | 'bypass') {
     busyDomain = `${domain}:${action}`;
     try {
-      await api.post('/api/v1/ulm/custom', { entry: domain, action, route_id: action === 'unlock' ? 1 : 0 });
+      await api.post('/api/v1/ulm/custom', {
+        entry: domain,
+        action,
+        route_id: action === 'unlock' ? 1 : 0,
+        ips: ev.ips ?? [],
+      });
+      const applyUpdate = (list: QueryEvent[]) =>
+        list.map((row) => {
+          if (!matchesTargetDomain(row.domain, domain)) return row;
+          if (row.status === 'DIRECT_DEV' || row.status === 'FULL_VPN') return row;
+          return {
+            ...row,
+            status: action === 'unlock' ? 'HIT' : 'BYPASS',
+            route_id: action === 'unlock' ? 1 : 0,
+            list_name: action === 'unlock' ? 'Custom Local Domains' : 'Custom Direct Bypass',
+          };
+        });
+      events = applyUpdate(events);
+      pending = applyUpdate(pending);
       toast.ok(`${domain} → ${action === 'unlock' ? t('statusHit') : t('statusBypass')}`);
     } catch (err) {
       toast.err(err instanceof APIError ? err.message : 'Update failed');
@@ -316,7 +340,7 @@
                           class="sm"
                           title={isSub ? `${t('unlockRoot')}: ${root}` : ev.domain}
                           disabled={busyDomain !== ''}
-                          onclick={() => quickFix(root, 'unlock')}
+                          onclick={() => quickFix(ev, root, 'unlock')}
                         >
                           + {t('unlockRoot')}{#if isSub} <span class="mono muted">.{root}</span>{/if}
                         </button>
@@ -325,7 +349,7 @@
                             class="sm"
                             title={ev.domain}
                             disabled={busyDomain !== ''}
-                            onclick={() => quickFix(ev.domain, 'unlock')}
+                            onclick={() => quickFix(ev, ev.domain, 'unlock')}
                           >
                             {t('unlockExact')}
                           </button>
@@ -335,10 +359,20 @@
                           class="sm"
                           title={`${t('bypassBtn')}: ${root}`}
                           disabled={busyDomain !== ''}
-                          onclick={() => quickFix(root, 'bypass')}
+                          onclick={() => quickFix(ev, root, 'bypass')}
                         >
                           {t('bypassBtn')}{#if isSub} <span class="mono muted">.{root}</span>{/if}
                         </button>
+                        {#if isSub}
+                          <button
+                            class="sm"
+                            title={`${t('bypassBtn')}: ${ev.domain}`}
+                            disabled={busyDomain !== ''}
+                            onclick={() => quickFix(ev, ev.domain, 'bypass')}
+                          >
+                            {t('unlockExact')}
+                          </button>
+                        {/if}
                       {:else}
                         <span class="muted" style="font-size: 12px;">{t('managedByDevice')}</span>
                       {/if}

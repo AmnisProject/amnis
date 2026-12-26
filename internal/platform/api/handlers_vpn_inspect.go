@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
+	"github.com/AmnisProject/amnis/internal/core/diag"
 	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/pkg/parsers"
 )
@@ -32,6 +33,7 @@ type vpnProfileDetails struct {
 	Address          string            `json:"address,omitempty"`
 	MTU              int               `json:"mtu,omitempty"`
 	Keepalive        int               `json:"keepalive,omitempty"`
+	KeepaliveRange   string            `json:"keepalive_range,omitempty"`
 	PublicKeyShort   string            `json:"public_key_short,omitempty"`
 	Connected        *bool             `json:"connected,omitempty"`
 	HandshakeAgeSec  int               `json:"handshake_age_sec,omitempty"`
@@ -81,6 +83,7 @@ func inspectStoreProfile(raw []byte, routeID uint32) *vpnProfileDetails {
 		Address:        strings.Join(tCfg.Address, ", "),
 		MTU:            tCfg.MTU,
 		Keepalive:      tCfg.PersistentKeepalive,
+		KeepaliveRange: tCfg.KeepaliveString(),
 		PublicKeyShort: shortKeyFingerprint(tCfg.Auth["PublicKey"]),
 		ObfsParams:     make(map[string]string),
 		TableID:        pol.TableID,
@@ -200,4 +203,21 @@ func (s *Server) handleVPNProfileDelete(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{jsonKeyStatus: jsonStatusOK, "deleted": name})
+}
+
+func (s *Server) handleVPNPing(w http.ResponseWriter, r *http.Request) {
+	var cfg *config.AmnisConfig
+	if s.deps.ConfigMgr != nil {
+		cfg = s.deps.ConfigMgr.Get()
+	}
+	iface := diag.DetectTunnelIface(cfg)
+	ctx, cancel := context.WithTimeout(r.Context(), 7*time.Second)
+	defer cancel()
+
+	report, err := diag.ProbeTunnelLatency(ctx, iface)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, report)
 }

@@ -62,6 +62,17 @@ func (m *CacheManager) OpenCache(p *Provider) (io.ReadCloser, error) {
 	return os.Open(m.GetCachePath(p))
 }
 
+// RemoveCache deletes the cached file for a provider if present.
+func (m *CacheManager) RemoveCache(p *Provider) error {
+	if p == nil || p.ID == "" {
+		return nil
+	}
+	if err := os.Remove(m.GetCachePath(p)); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
+}
+
 // SaveWithTee wraps r to stream bytes into a temporary cache file.
 // Call commit() after successful consumption to atomically rename the cache file into place.
 func (m *CacheManager) SaveWithTee(_ context.Context, p *Provider, r io.ReadCloser) (reader io.ReadCloser, commit func() error) {

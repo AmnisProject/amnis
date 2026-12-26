@@ -10,12 +10,19 @@ import (
 	"sync"
 )
 
+// Domain matching priority tiers.
+const (
+	PriorityNormal uint8 = 0
+	PriorityCustom uint8 = 1
+)
+
 // node represents a reversed-label trie node.
 // children is allocated lazily (nil for leaves) to cut heap usage by 5-10x on 128 MB MIPS routers.
-// sourceIdx fits in the alignment padding after isLeaf (0 bytes extra per node).
+// priority + isLeaf + sourceIdx fit cleanly into 4 bytes with zero extra padding on MIPS32.
 type node struct {
 	routeID   RouteID
 	isLeaf    bool
+	priority  uint8
 	sourceIdx uint16
 	children  map[string]*node
 }
@@ -73,8 +80,13 @@ func (e *radixEngine) Add(domain string, id RouteID) {
 	e.AddWithSource(domain, id, "")
 }
 
-// AddWithSource inserts a domain and interns the originating list label for diagnostics and DNS Inspector.
+// AddWithSource inserts a domain at normal priority with its originating list label.
 func (e *radixEngine) AddWithSource(domain string, id RouteID, source string) {
+	e.AddWithPriority(domain, id, source, PriorityNormal)
+}
+
+// AddWithPriority inserts a domain with explicit priority (PriorityCustom overrides PriorityNormal).
+func (e *radixEngine) AddWithPriority(domain string, id RouteID, source string, prio uint8) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
@@ -111,12 +123,18 @@ func (e *radixEngine) AddWithSource(domain string, id RouteID, source string) {
 		}
 	}
 	if segCount >= 2 {
-		// RouteBypass (0) always takes precedence over unlock routes on the exact same domain.
-		if curr.isLeaf && curr.routeID == RouteBypass && id != RouteBypass {
-			return
+		if curr.isLeaf {
+			if curr.priority > prio {
+				return
+			}
+			// RouteBypass (0) always takes precedence over unlock routes at equal priority.
+			if curr.priority == prio && curr.routeID == RouteBypass && id != RouteBypass {
+				return
+			}
 		}
 		curr.routeID = id
 		curr.isLeaf = true
+		curr.priority = prio
 		if srcIdx := e.internSourceLocked(source); srcIdx > 0 {
 			curr.sourceIdx = srcIdx
 		}
@@ -144,6 +162,7 @@ func (e *radixEngine) MatchWithSource(domain string) (RouteID, string, bool) {
 	curr := e.root
 	var lastFoundID RouteID
 	var lastSourceIdx uint16
+	var lastPrio uint8
 	var found bool
 
 	end := len(domain)
@@ -159,9 +178,10 @@ func (e *radixEngine) MatchWithSource(domain string) (RouteID, string, bool) {
 					break
 				}
 				curr = next
-				if curr.isLeaf {
+				if curr.isLeaf && shouldOverrideMatch(found, lastPrio, lastFoundID, curr.priority, curr.routeID) {
 					lastFoundID = curr.routeID
 					lastSourceIdx = curr.sourceIdx
+					lastPrio = curr.priority
 					found = true
 				}
 			}
@@ -173,6 +193,21 @@ func (e *radixEngine) MatchWithSource(domain string) (RouteID, string, bool) {
 		return RouteBypass, "", false
 	}
 	return lastFoundID, e.lookupSourceLocked(lastSourceIdx), true
+}
+
+func shouldOverrideMatch(found bool, prevPrio uint8, prevID RouteID, nextPrio uint8, nextID RouteID) bool {
+	if !found || nextPrio > prevPrio {
+		return true
+	}
+	if nextPrio < prevPrio {
+		return false
+	}
+	// At normal priority, an ancestor bypass protects all subdomains from normal unlock lists.
+	// Explicit PriorityCustom rules always allow narrower subdomain overrides.
+	if nextPrio == PriorityNormal && prevID == RouteBypass && nextID != RouteBypass {
+		return false
+	}
+	return true
 }
 
 // Clear resets the trie index.

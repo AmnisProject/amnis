@@ -74,7 +74,7 @@ func (c *Coordinator) refreshProvider(ctx context.Context, p *Provider, engine E
 	}
 
 	count := uint64(len(staged))
-	if prevEntries > 0 && count < prevEntries/2 && count < 10 {
+	if isRemoteProviderURL(p.URL) && prevEntries > 0 && count < prevEntries/2 && count < 10 {
 		if d, ok := tr.(interface{ Discard() }); ok {
 			d.Discard()
 		}
@@ -89,8 +89,9 @@ func (c *Coordinator) refreshProvider(ctx context.Context, p *Provider, engine E
 		return err
 	}
 
+	prio := providerPriority(p)
 	for _, item := range staged {
-		addNormalizedEntry(engine, l3, item.content, item.ctype, routeID, srcLabel)
+		addNormalizedEntry(engine, l3, item.content, item.ctype, routeID, srcLabel, prio)
 	}
 
 	c.mu.Lock()
@@ -119,9 +120,10 @@ func (c *Coordinator) loadFromCacheToEngine(ctx context.Context, p *Provider, en
 	c.mu.RUnlock()
 
 	srcLabel := providerSourceLabel(p)
+	prio := providerPriority(p)
 	var count uint64
 	err = c.normalizer.Normalize(ctx, r, func(content string, ctype ContentType) {
-		addNormalizedEntry(engine, l3, content, ctype, routeID, srcLabel)
+		addNormalizedEntry(engine, l3, content, ctype, routeID, srcLabel, prio)
 		count++
 	})
 	if err != nil {
@@ -134,6 +136,10 @@ func (c *Coordinator) loadFromCacheToEngine(ctx context.Context, p *Provider, en
 	p.LastSuccess = time.Now().Unix()
 	c.mu.Unlock()
 	return nil
+}
+
+type priorityAwareEngine interface {
+	AddWithPriority(domain string, id RouteID, source string, prio uint8)
 }
 
 type sourceAwareEngine interface {
@@ -154,7 +160,7 @@ func providerSourceLabel(p *Provider) string {
 	return p.ID
 }
 
-func addNormalizedEntry(engine Engine, l3 EngineL3, content string, ctype ContentType, routeID RouteID, source string) {
+func addNormalizedEntry(engine Engine, l3 EngineL3, content string, ctype ContentType, routeID RouteID, source string, prio uint8) {
 	if ctype == TypeCIDR {
 		if l3 != nil {
 			if sa, ok := l3.(sourceAwareL3Engine); ok {
@@ -163,6 +169,10 @@ func addNormalizedEntry(engine Engine, l3 EngineL3, content string, ctype Conten
 				_ = l3.Add(content, routeID)
 			}
 		}
+		return
+	}
+	if pa, ok := engine.(priorityAwareEngine); ok {
+		pa.AddWithPriority(content, routeID, source, prio)
 		return
 	}
 	if sa, ok := engine.(sourceAwareEngine); ok {

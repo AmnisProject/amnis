@@ -99,6 +99,17 @@ func TestBuildUAPIConfig_ValidationAndKeepalive(t *testing.T) {
 		t.Errorf("expected custom keepalive 15, got:\n%s", out)
 	}
 
+	rangeCfg := baseCfg()
+	rangeCfg.PersistentKeepalive = 25
+	rangeCfg.PersistentKeepaliveMax = 35
+	outRange, err := BuildUAPIConfig(rangeCfg)
+	if err != nil {
+		t.Fatalf("BuildUAPIConfig range keepalive failed: %v", err)
+	}
+	if !strings.Contains(outRange, "persistent_keepalive_interval=25-35\n") {
+		t.Errorf("expected range keepalive 25-35, got:\n%s", outRange)
+	}
+
 	badPSK := baseCfg()
 	badPSK.Auth["PresharedKey"] = "not-base64!"
 	if _, err := BuildUAPIConfig(badPSK); err == nil {

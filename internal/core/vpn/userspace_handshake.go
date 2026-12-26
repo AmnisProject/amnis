@@ -73,7 +73,8 @@ func queryUAPIStatus(ctx context.Context, sockPath string) (uapiPeerStatus, erro
 				st.TxBytes += parsed
 			}
 		case "persistent_keepalive_interval":
-			if parsed, perr := strconv.Atoi(val); perr == nil {
+			loStr, _, _ := strings.Cut(val, "-")
+			if parsed, perr := strconv.Atoi(strings.TrimSpace(loStr)); perr == nil {
 				st.KeepaliveSec = parsed
 			}
 		case "endpoint":

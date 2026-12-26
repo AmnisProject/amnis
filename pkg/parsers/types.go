@@ -3,6 +3,11 @@
 
 package parsers
 
+import (
+	"fmt"
+	"strconv"
+)
+
 // Protocol defines the VPN transport protocol.
 type Protocol string
 
@@ -26,11 +31,24 @@ type TransportConfig struct {
 	Obfs map[string]any
 
 	// Routing & interface settings.
-	Address             []string
-	AllowedIPs          []string
-	MTU                 int
-	PersistentKeepalive int
-	Raw                 []byte
+	Address                []string
+	AllowedIPs             []string
+	MTU                    int
+	PersistentKeepalive    int
+	PersistentKeepaliveMax int
+	Raw                    []byte
+}
+
+// KeepaliveString formats PersistentKeepalive as "N" or "min-max" (AWG 3.1+),
+// returning "" when keepalive is disabled.
+func (c *TransportConfig) KeepaliveString() string {
+	if c == nil || c.PersistentKeepalive <= 0 {
+		return ""
+	}
+	if c.PersistentKeepaliveMax > c.PersistentKeepalive {
+		return fmt.Sprintf("%d-%d", c.PersistentKeepalive, c.PersistentKeepaliveMax)
+	}
+	return strconv.Itoa(c.PersistentKeepalive)
 }
 
 // NewTransportConfig initializes a TransportConfig with non-nil maps.
