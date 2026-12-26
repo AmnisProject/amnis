@@ -189,8 +189,8 @@
 
 {#if !auth}
   <main class="loading muted">
-    <div class="stack" style="align-items: center; gap: 10px;">
-      <LogoMark size={56} />
+    <div class="stack" style="align-items: center; gap: 12px;">
+      <LogoMark size={72} />
       <span>{t('loading')}</span>
     </div>
   </main>

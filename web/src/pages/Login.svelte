@@ -45,21 +45,20 @@
     </button>
   </div>
 
-  <section class="card login-card stack">
-    <div class="brand-head">
-      <LogoMark size={56} />
-      <div>
-        <div class="row" style="gap: 8px;">
-          <h1>{t('loginTitle')}</h1>
-          {#if version}<span class="badge accent mono">{version}</span>{/if}
-        </div>
-        <p class="muted" style="margin: 2px 0 0; font-size: 13px;">{t('loginSub')}</p>
+  <div class="login-stack">
+    <header class="login-hero">
+      <LogoMark size={112} />
+      <div class="row" style="gap: 8px; justify-content: center;">
+        <h1>{t('loginTitle')}</h1>
+        {#if version}<span class="badge accent mono">{version}</span>{/if}
       </div>
-    </div>
+      <p class="muted login-sub">{t('loginSub')}</p>
+    </header>
 
-    {#if errorMsg}
-      <div class="alert err" role="alert">{errorMsg}</div>
-    {/if}
+    <section class="card login-card stack">
+      {#if errorMsg}
+        <div class="alert err" role="alert">{errorMsg}</div>
+      {/if}
 
     <form onsubmit={submit} class="stack" style="gap: 14px;">
       <label class="field">
@@ -94,11 +93,12 @@
     <div class="muted mono" style="font-size: 11.5px; text-align: center;">
       {t('loginResetHint')}
     </div>
-    <div class="muted mono" style="font-size: 11px; text-align: center; opacity: 0.85;">
-      GNU AGPL-3.0-only ·
-      <a href="https://github.com/AmnisProject/amnis" target="_blank" rel="noopener noreferrer" style="color: inherit; text-decoration: underline;">Source Code</a>
-    </div>
-  </section>
+      <div class="muted mono" style="font-size: 11px; text-align: center; opacity: 0.85;">
+        GNU AGPL-3.0-only ·
+        <a href="https://github.com/AmnisProject/amnis" target="_blank" rel="noopener noreferrer" style="color: inherit; text-decoration: underline;">Source Code</a>
+      </div>
+    </section>
+  </div>
 </main>
 
 <style>
@@ -106,12 +106,28 @@
     min-height: 100vh;
     display: grid;
     place-items: center;
-    padding: 16px;
+    padding: 24px 16px;
     position: relative;
   }
   .top-actions { position: absolute; top: 14px; right: 16px; }
-  .login-card { width: 100%; max-width: 400px; box-shadow: var(--shadow); }
-  .brand-head { display: flex; align-items: center; gap: 12px; }
+  .login-stack {
+    width: 100%;
+    max-width: 400px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+  }
+  .login-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+  }
+  .login-hero h1 { margin: 0; font-size: 22px; letter-spacing: -0.01em; }
+  .login-sub { margin: -4px 0 0; font-size: 13px; }
+  .login-card { width: 100%; box-shadow: var(--shadow); }
   .pwd-box { position: relative; display: flex; align-items: center; }
   .pwd-box input { padding-right: 42px; }
   .pwd-toggle { position: absolute; right: 4px; min-height: 30px; padding: 4px 8px; }
