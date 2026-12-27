@@ -124,7 +124,7 @@ export default withMermaid({
     ['meta', { name: 'theme-color', content: '#f6f5f2', media: '(prefers-color-scheme: light)' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:title', content: 'Amnis — Policy-Based AmneziaWG 3.1+ Engine for Keenetic & OpenWrt' }],
-    ['meta', { property: 'og:description', content: 'Single-binary Go daemon (~15–19 MB VmRSS) with DNS micro-proxy, IPSet/nftables PBR, per-device MAC policies, and an opt-in 75.8 KB Svelte 5 WebUI for Keenetic & OpenWrt.' }],
+    ['meta', { property: 'og:description', content: 'Single-binary Go daemon (~15–19 MB VmRSS) with DNS micro-proxy, IPSet/nftables PBR, per-device MAC policies, and an opt-in 78.9 KB Svelte 5 PWA WebUI for Keenetic & OpenWrt.' }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
   ],
 

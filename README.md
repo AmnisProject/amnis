@@ -89,7 +89,7 @@ sha256sum -c checksums-openwrt.txt --ignore-missing
 
 <img src="assets/cli-preview.svg" alt="Amnis CLI status, doctor and probe preview" width="100%">
 
-### Unified Opt-In Embedded Svelte 5 WebUI (`77.5 KB` gzip · Installable PWA · Dark/Light/Auto · EN + RU · Disabled by Default)
+### Unified Opt-In Embedded Svelte 5 WebUI (`78.9 KB` gzip · Installable PWA · Mobile Bottom Bar · Dark/Light/Auto · EN + RU · Disabled by Default)
 
 <img src="assets/webui-preview.svg" alt="Amnis Embedded Svelte 5 WebUI Dashboard and Live DNS Inspector preview" width="100%">
 
@@ -102,7 +102,7 @@ sha256sum -c checksums-openwrt.txt --ignore-missing
 - **Embedded-First Footprint (No USB Required)** — Single static Go `1.27.5` binary (`Tailscale Go 1.27.5` on MIPSle softfloat for Kernel 4.9). Consumes `~12–19 MB VmRSS` and `<2 MB` Go heap while preserving MediaTek PPE/HWNAT offload on Keenetic and `fw4` `flow_offloading=1` on OpenWrt.
 - **ULM 2.0, Built-in RFC 8484 Go DoH & Synchronous DNS Micro-Proxy (`:9753`)** — Intercepts UDP+TCP `:53` (NDM hook on Keenetic / anti-blackhole `table inet amnis` on OpenWrt), resolves via Built-in Go DoH + corporate Split-DNS zones, matches in a lazy Radix Tree (`MatchWithSource`), and synchronously injects `A` records + L3 IPv4 CIDRs into kernel sets. Includes **13 curated lists** (with `amnis-ru-bypass`), external lists (`v2fly`/`dnsmasq`/Clash/GitHub `blob→raw`), and a SHA-256 OTA list feed.
 - **Multi-Profile PBR (`1..16`), Site-to-Site, Per-Device Policies & `BlockQUIC`** — Up to 16 routing tables (`100..115`, 8-bit `CONNMARK 0x64..0x73/0xff` preserving upper 24 bits for `mwan3`/`SQM`), Site-to-Site RFC1918 routes, RCI / `ubus`+DHCP host discovery, per-MAC `Split`/`Full VPN`/`Direct` policies (`xt_mac` or native `nftables` `ether saddr`), FastNAT-safe `nf_conntrack` VPN accounting, VPN-scoped `BlockQUIC` (`UDP/443`), and optional Keenetic **Split Wi-Fi (`br2`)**.
-- **Unified Opt-In Embedded WebUI (PWA), OpenWrt LuCI Launcher & Zero-Drift Rollback** — Platform-aware `77.5 KB` gzip Svelte 5 PWA (`br0:9780` / `br-lan:9780`, installable home-screen icon + Zero-Trust App Shell Service Worker, `bcrypt` + CSRF, Live SSE DNS Inspector with 1-click root/exact unlock & bypass + instant IPSet sync, active VPN tunnel latency test, 1-click OTA updates, QR setup wizard; **off by default**). On LuCI-equipped OpenWrt routers, automatically registers a lightweight zero-Lua **`Services → Amnis`** launcher. Fail-closed SHA-256 OTA with `.bak` rollback and clean `amnis uninstall --full`.
+- **Unified Opt-In Embedded WebUI (PWA), OpenWrt LuCI Launcher & Zero-Drift Rollback** — Platform-aware `78.9 KB` gzip Svelte 5 PWA (`br0:9780` / `br-lan:9780`, installable home-screen icon + native mobile Bottom Tab Bar & Bottom Sheet confirm + Zero-Trust App Shell Service Worker, `bcrypt` + CSRF, Live SSE DNS Inspector with 1-click root/exact unlock & bypass + instant IPSet sync, active VPN tunnel latency test, 1-click OTA updates, QR setup wizard; **off by default**). On LuCI-equipped OpenWrt routers, automatically registers a lightweight zero-Lua **`Services → Amnis`** launcher. Fail-closed SHA-256 OTA with `.bak` rollback and clean `amnis uninstall --full`.
 
 ---
 
@@ -117,7 +117,7 @@ flowchart TB
     subgraph DAEMON["Shared Amnis Core (cmd/amnis · cmd/amnis-wrt · 88% shared Go)"]
         DNS["DNS Micro-Proxy (:9753)\nBuilt-in RFC 8484 DoH + Split-DNS + AAAA Filter + ULM 2.0 Radix Tree"]
         ULM["ULM 2.0 Engine\n13 Curated Lists + Custom/External + Bypass (route 0) + L3 CIDRs"]
-        WEB["Unified Control API & Svelte 5 PWA\nLAN :9780 (OFF by default · 77.5 KB gzip)"]
+        WEB["Unified Control API & Svelte 5 PWA\nLAN :9780 (OFF by default · 78.9 KB gzip)"]
         WD["Watchdog, HA Failover & Conntrack Accounting\nSelf-Heal Reconcile + 5s nf_conntrack + awg0 UAPI Check"]
     end
 
