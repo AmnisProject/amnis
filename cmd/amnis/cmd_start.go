@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
-	"github.com/AmnisProject/amnis/internal/core/devices"
 	"github.com/AmnisProject/amnis/internal/core/dns"
 	"github.com/AmnisProject/amnis/internal/core/supervisor"
 	"github.com/AmnisProject/amnis/internal/core/telemetry"
@@ -52,6 +51,9 @@ func runStart(ctx context.Context, client rci.KeeneticClient, l *logger.Logger, 
 
 	runCtx, stopSignals := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stopSignals()
+	reconcileCh := make(chan os.Signal, 1)
+	signal.Notify(reconcileCh, syscall.SIGUSR1)
+	defer signal.Stop(reconcileCh)
 
 	// 1. Pre-start kernel cleanup & hash:net IPSets (supports DNS /32 IPs, L3 CIDRs, and multi-profile routes).
 	l.Info("executing pre-start reconciler", slog.String(logger.KeyOp, logger.OpReconcile))
@@ -144,7 +146,7 @@ func runStart(ctx context.Context, client rci.KeeneticClient, l *logger.Logger, 
 		vpnIface = resolveActiveVPNIface(orchestrator, vpnIface)
 		attachDeviceAccountant(runCtx, devTracker, netMgr, vpnIface)
 		_ = keenetic.InstallNDMHook(runCtx, keenetic.HookConfig{Bridge: bridgeIface, Port: listenPort, Mode: config.DefaultDNSMode, VPNIface: vpnIface})
-		go runPeriodicMaintenance(runCtx, cfgMgr, netMgr, ulmCoord, devTracker, l)
+		go runPeriodicMaintenance(runCtx, reconcileCh, cfgMgr, netMgr, ulmCoord, devTracker, l)
 	}
 
 	// Start telemetry tick loop after orchestrator + providers are fully active so the initial snapshot is live.
@@ -215,32 +217,4 @@ func isServicePaused() bool {
 		return false
 	}
 	return strings.Contains(string(data), "AMNIS_STATE=paused")
-}
-
-// runPeriodicMaintenance heals mangle/ipset after NDM firewall reloads and refreshes ULM every 6h.
-// PBR table drift is owned exclusively by supervisor.Reconciler to avoid duplicate loops.
-func runPeriodicMaintenance(ctx context.Context, cfgMgr *config.Manager, netMgr netstack.Manager, ulmCoord *ulm.Coordinator, devTracker *devices.Tracker, l *logger.Logger) {
-	ruleTicker := time.NewTicker(60 * time.Second)
-	ulmTicker := time.NewTicker(6 * time.Hour)
-	defer ruleTicker.Stop()
-	defer ulmTicker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ruleTicker.C:
-			cfgMgr.ReloadIfModified()
-			curCfg := cfgMgr.Get()
-			ensureRouteIPSets(ctx, curCfg, netMgr, ulmCoord, l)
-			applyRouteMangleRules(ctx, curCfg, netMgr, l)
-			if devTracker != nil {
-				_ = devTracker.SyncKernel(ctx, curCfg.Devices)
-			}
-		case <-ulmTicker.C:
-			if err := ulmCoord.RefreshAll(ctx, func() ulm.Engine { return ulm.NewRadixEngine(l.Logger) }); err != nil {
-				l.Warn("periodic ULM refresh warning", logger.KeyError, err)
-			}
-		}
-	}
 }

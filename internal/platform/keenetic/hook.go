@@ -75,6 +75,15 @@ amnis_is_running() {
     return 1
 }
 
+amnis_signal_reconcile() {
+    if [ -f /var/run/amnis.pid ]; then
+        _pid="$(cat /var/run/amnis.pid 2>/dev/null || true)"
+        if [ -n "${_pid}" ]; then
+            kill -USR1 "${_pid}" 2>/dev/null || true
+        fi
+    fi
+}
+
 if [ "${table}" = "nat" ]; then
     for proto in udp tcp; do
         while /opt/sbin/iptables -w -t nat -D PREROUTING \
@@ -108,6 +117,7 @@ if [ "${table}" = "mangle" ] && [ "${AMNIS_MODE}" != "paused" ] && amnis_is_runn
         /opt/sbin/iptables -w -t mangle -C FORWARD -i "${AMNIS_VPN_IFACE}" -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null || \
             /opt/sbin/iptables -w -t mangle -I FORWARD 1 -i "${AMNIS_VPN_IFACE}" -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null || true
     fi
+    amnis_signal_reconcile
 fi
 
 if [ "${table}" = "filter" ] && [ "${AMNIS_MODE}" != "paused" ] && amnis_is_running; then
@@ -128,6 +138,7 @@ if [ "${table}" = "filter" ] && [ "${AMNIS_MODE}" != "paused" ] && amnis_is_runn
             /opt/sbin/iptables -w -t filter -C AMNIS_FORWARD -i "${AMNIS_VPN_IFACE}" -m state --state RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || \
             /opt/sbin/iptables -w -t filter -A AMNIS_FORWARD -i "${AMNIS_VPN_IFACE}" -m state --state RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || true
     fi
+    amnis_signal_reconcile
 fi
 `
 

@@ -15,6 +15,12 @@ func (m *iptablesManager) SetBlockQUIC(ctx context.Context, enabled bool) error 
 		m.cleanupQUIC(ctx)
 		return nil
 	}
+	return m.retryOnChainFlush(ctx, "firewall-quic", func() error {
+		return m.enableBlockQUICOnce(ctx)
+	})
+}
+
+func (m *iptablesManager) enableBlockQUICOnce(ctx context.Context) error {
 	_ = m.run(ctx, "-t", tableFilter, "-N", quicChain)
 	_ = m.run(ctx, "-t", tableFilter, "-F", quicChain)
 	if err := m.run(ctx, "-t", tableFilter, "-A", quicChain,

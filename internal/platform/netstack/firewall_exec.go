@@ -131,7 +131,32 @@ func (m *iptablesManager) retryOnChainFlush(ctx context.Context, op string, fn f
 // ApplyMangleRules idempotently installs AMNIS_MANGLE and retries if KeeneticOS NDM
 // asynchronously flushes the mangle table mid-apply while provisioning Wireguard<N>.
 func (m *iptablesManager) ApplyMangleRules(ctx context.Context, mark uint32, ipsetName string) error {
+	attempt := 0
 	return m.retryOnChainFlush(ctx, "firewall-apply", func() error {
-		return m.applyMangleRulesOnce(ctx, mark, ipsetName)
+		flushBefore := attempt > 0
+		attempt++
+		return m.applyMangleRulesOnce(ctx, mark, ipsetName, flushBefore)
 	})
+}
+
+func (m *iptablesManager) trackMark(mark uint32) int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.appliedMarks == nil {
+		m.appliedMarks = make(map[uint32]struct{})
+	}
+	m.appliedMarks[mark] = struct{}{}
+	return len(m.appliedMarks)
+}
+
+func (m *iptablesManager) wasSaveRuleApplied() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.saveRuleApplied
+}
+
+func (m *iptablesManager) markSaveRuleApplied() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.saveRuleApplied = true
 }

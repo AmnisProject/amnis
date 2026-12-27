@@ -27,15 +27,16 @@ const (
 )
 
 type iptablesManager struct {
-	mu            sync.Mutex
-	log           *logger.Logger
-	exec          Commander
-	anchorBridge  string
-	masqIfaces    []string
-	acctIface     string
-	appliedMarks  map[uint32]struct{}
-	macMatchProbe func(context.Context) bool
-	retryDelay    time.Duration
+	mu              sync.Mutex
+	log             *logger.Logger
+	exec            Commander
+	anchorBridge    string
+	masqIfaces      []string
+	acctIface       string
+	appliedMarks    map[uint32]struct{}
+	saveRuleApplied bool
+	macMatchProbe   func(context.Context) bool
+	retryDelay      time.Duration
 }
 
 // NewFirewallManager initializes a thread-safe iptables-based firewall orchestrator.
@@ -52,12 +53,15 @@ func (m *iptablesManager) SetAnchorBridge(bridge string) {
 	m.mu.Unlock()
 }
 
-func (m *iptablesManager) applyMangleRulesOnce(ctx context.Context, mark uint32, ipsetName string) error {
+func (m *iptablesManager) applyMangleRulesOnce(ctx context.Context, mark uint32, ipsetName string, flushBefore bool) error {
 	m.mu.Lock()
 	anchor := m.anchorBridge
 	m.mu.Unlock()
 
 	_ = m.run(ctx, "-t", tableMangle, "-N", amnisChain)
+	if flushBefore {
+		_ = m.run(ctx, "-t", tableMangle, "-F", amnisChain)
+	}
 	_ = m.run(ctx, "-t", tableMangle, "-N", devicesChain)
 
 	// Use 8-bit mark mask (0xff) so Amnis fwmark (0x64..0x73) never clobbers KeeneticOS upper policy bits.
@@ -89,14 +93,15 @@ func (m *iptablesManager) applyMangleRulesOnce(ctx context.Context, mark uint32,
 		return fmt.Errorf("firewall: apply rule %v: %w", markRule, err)
 	}
 	addedAny = addedAny || markAdded
-	if markAdded && m.trackMark(mark) > 1 {
-		// Keep CONNMARK --save-mark at the tail of AMNIS_MANGLE when adding additional route marks.
+	if markAdded && (m.trackMark(mark) > 1 || m.wasSaveRuleApplied()) {
+		// Keep CONNMARK --save-mark at the tail of AMNIS_MANGLE after all MARK rules.
 		_ = m.run(ctx, "-t", tableMangle, "-D", amnisChain, "-j", "CONNMARK", "--save-mark", "--nfmask", markMaskHex, "--ctmask", markMaskHex)
 	}
 	saveAdded, err := m.ensureRule(ctx, saveRule)
 	if err != nil {
 		return fmt.Errorf("firewall: apply rule %v: %w", saveRule, err)
 	}
+	m.markSaveRuleApplied()
 	addedAny = addedAny || saveAdded
 
 	var linkArgs []string
@@ -168,6 +173,7 @@ func (m *iptablesManager) Cleanup(ctx context.Context) error {
 	m.masqIfaces = nil
 	m.acctIface = ""
 	m.appliedMarks = nil
+	m.saveRuleApplied = false
 	m.mu.Unlock()
 
 	// Remove all PREROUTING references to AMNIS_MANGLE across anchorBridge and br0..br9
@@ -225,14 +231,4 @@ func (m *iptablesManager) Cleanup(ctx context.Context) error {
 	m.cleanupQUIC(ctx)
 
 	return nil
-}
-
-func (m *iptablesManager) trackMark(mark uint32) int {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.appliedMarks == nil {
-		m.appliedMarks = make(map[uint32]struct{})
-	}
-	m.appliedMarks[mark] = struct{}{}
-	return len(m.appliedMarks)
 }

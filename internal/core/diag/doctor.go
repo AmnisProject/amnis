@@ -17,7 +17,6 @@ import (
 	"syscall"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
-	"github.com/AmnisProject/amnis/internal/core/platform"
 )
 
 // CheckStatus enumerates health states for structured diagnostics.
@@ -115,7 +114,7 @@ func RunDoctorStream(
 
 	// Stage 3: PBR Table 100 & Netfilter Data Plane (iptables AMNIS_MANGLE or nftables inet amnis).
 	routeOut, routeErr := exec.CommandContext(ctx, "ip", "route", "show", "table", strconv.Itoa(config.DefaultTableID)).Output()
-	fwLabel, fwErr := checkFirewallTable(ctx)
+	fwLabel, fwErr := checkFirewallTable(ctx, cfg)
 	if routeErr == nil && strings.Contains(string(routeOut), "default") && fwErr == nil {
 		firstLine := strings.TrimSpace(strings.Split(string(routeOut), "\n")[0])
 		emit(CheckResult{
@@ -125,11 +124,15 @@ func RunDoctorStream(
 			Summary: fmt.Sprintf("%s + Table %d (%s)", fwLabel, config.DefaultTableID, firstLine),
 		})
 	} else {
+		summary := fmt.Sprintf("Missing %s or Table %d route", fwLabel, config.DefaultTableID)
+		if routeErr == nil && strings.Contains(string(routeOut), "default") && fwErr != nil {
+			summary = fwErr.Error()
+		}
 		emit(CheckResult{
 			ID:      "pbr",
 			Name:    "PBR & Netfilter",
 			Status:  StatusError,
-			Summary: fmt.Sprintf("Missing %s or Table %d route", fwLabel, config.DefaultTableID),
+			Summary: summary,
 		})
 	}
 
@@ -205,11 +208,4 @@ func IsProcessAlive(pidFile string) (int, bool) {
 	}
 	err = syscall.Kill(pid, 0)
 	return pid, err == nil || errors.Is(err, syscall.EPERM)
-}
-
-func checkFirewallTable(ctx context.Context) (string, error) {
-	if platform.DefaultPaths().Platform == "openwrt" {
-		return "nft inet amnis", exec.CommandContext(ctx, "nft", "list", "table", "inet", "amnis").Run()
-	}
-	return "AMNIS_MANGLE", exec.CommandContext(ctx, "iptables", "-w", "-t", "mangle", "-L", "AMNIS_MANGLE", "-n").Run()
 }

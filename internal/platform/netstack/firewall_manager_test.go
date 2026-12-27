@@ -257,3 +257,38 @@ func TestFirewallManager_ApplyMangleRules_RetriesOnCouldntLoadTarget_BUG08(t *te
 		t.Fatalf("expected retry recreating AMNIS_DEVICES twice, got flushed=%v creates=%d", fc.flushedOnce, fc.devCreates)
 	}
 }
+
+func TestFirewallManager_ApplyMangleRules_RetryFlushesChainAndKeepsSaveMarkLast_BUG09(t *testing.T) {
+	t.Parallel()
+	fc := &flakyFlushCommander{}
+	mgr := &iptablesManager{
+		log:        logger.NewDiscard(),
+		exec:       fc,
+		retryDelay: -1,
+	}
+
+	if err := mgr.ApplyMangleRules(context.Background(), 0x64, "amnis_unlock"); err != nil {
+		t.Fatalf("ApplyMangleRules failed: %v", err)
+	}
+
+	flushIdx := -1
+	lastMarkIdx := -1
+	lastSaveIdx := -1
+	for i, call := range fc.calls {
+		s := strings.Join(call, " ")
+		switch {
+		case s == "-t mangle -F AMNIS_MANGLE":
+			flushIdx = i
+		case strings.Contains(s, "-A AMNIS_MANGLE") && strings.Contains(s, "-j MARK --set-xmark 0x64/0xff"):
+			lastMarkIdx = i
+		case s == "-t mangle -A AMNIS_MANGLE -j CONNMARK --save-mark --nfmask 0xff --ctmask 0xff":
+			lastSaveIdx = i
+		}
+	}
+	if flushIdx < 0 {
+		t.Fatal("expected -F AMNIS_MANGLE before retry rebuild")
+	}
+	if lastMarkIdx < flushIdx || lastSaveIdx <= lastMarkIdx {
+		t.Fatalf("expected deterministic order flush(%d) < mark(%d) < save-mark(%d)", flushIdx, lastMarkIdx, lastSaveIdx)
+	}
+}
