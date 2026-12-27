@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/AmnisProject/amnis/internal/platform/logger"
 )
@@ -34,6 +35,7 @@ type iptablesManager struct {
 	acctIface     string
 	appliedMarks  map[uint32]struct{}
 	macMatchProbe func(context.Context) bool
+	retryDelay    time.Duration
 }
 
 // NewFirewallManager initializes a thread-safe iptables-based firewall orchestrator.
@@ -50,7 +52,7 @@ func (m *iptablesManager) SetAnchorBridge(bridge string) {
 	m.mu.Unlock()
 }
 
-func (m *iptablesManager) ApplyMangleRules(ctx context.Context, mark uint32, ipsetName string) error {
+func (m *iptablesManager) applyMangleRulesOnce(ctx context.Context, mark uint32, ipsetName string) error {
 	m.mu.Lock()
 	anchor := m.anchorBridge
 	m.mu.Unlock()
@@ -196,13 +198,7 @@ func (m *iptablesManager) Cleanup(ctx context.Context) error {
 	_ = m.run(ctx, "-t", tableMangle, "-X", amnisChain)
 
 	// Always include awg0 in cleanup in addition to tracked masquerade interfaces.
-	hasAWG0 := false
-	for _, iface := range ifaces {
-		if iface == "awg0" {
-			hasAWG0 = true
-		}
-	}
-	if !hasAWG0 {
+	if !slices.Contains(ifaces, "awg0") {
 		ifaces = append(ifaces, "awg0")
 	}
 

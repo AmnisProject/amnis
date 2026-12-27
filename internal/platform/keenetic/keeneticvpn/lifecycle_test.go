@@ -150,3 +150,62 @@ func TestNativeProvisioner_EmptyINIProfileAllocatesFreeWireguardAndPreservesUser
 		t.Fatalf("expected only Wireguard1 deleted (preserving Wireguard0), got %v", deleted)
 	}
 }
+
+func TestCleanupOrphanedNativeInterfaces_BUG05(t *testing.T) {
+	t.Parallel()
+	l := logger.NewDiscard()
+	client := rcitest.NewMockClient()
+	var deleted []string
+	saved := 0
+
+	client.GetInterfacesFunc = func(_ context.Context) ([]rci.InterfaceStatus, error) {
+		return []rci.InterfaceStatus{
+			{ID: "Wireguard0", Type: TypeWireguard, Index: 0, Description: "Personal-WG"},
+			{ID: "Wireguard1", Type: TypeWireguard, Index: 1, Description: AmnisVPNDescription + ":default"},
+			{ID: "Wireguard2", Type: TypeWireguard, Index: 2, Description: AmnisVPNDescription + ":vpn-route-2"},
+		}, nil
+	}
+	client.DeleteInterfaceFunc = func(_ context.Context, name string) error {
+		deleted = append(deleted, name)
+		return nil
+	}
+	client.SaveFunc = func(_ context.Context) error {
+		saved++
+		return nil
+	}
+
+	// Switching default -> userspace while vpn-route-2 remains native: remove Wireguard1 only.
+	n := CleanupOrphanedNativeInterfaces(context.Background(), client, map[string]struct{}{"vpn-route-2": {}}, l)
+	if n != 1 || len(deleted) != 1 || deleted[0] != "Wireguard1" || saved != 1 {
+		t.Fatalf("expected only Wireguard1 deleted (saved=1), got n=%d deleted=%v saved=%d", n, deleted, saved)
+	}
+
+	// Switching all connections to userspace (nil/empty activeNativeIDs): delete Wireguard1 & Wireguard2, preserve Wireguard0.
+	deleted = nil
+	n = CleanupOrphanedNativeInterfaces(context.Background(), client, nil, l)
+	if n != 2 || len(deleted) != 2 || deleted[0] != "Wireguard1" || deleted[1] != "Wireguard2" {
+		t.Fatalf("expected Wireguard1 and Wireguard2 deleted while preserving Wireguard0, got n=%d deleted=%v", n, deleted)
+	}
+}
+
+func TestResolveOwnedKernelInterface_BUG06(t *testing.T) {
+	t.Parallel()
+	client := rcitest.NewMockClient()
+	client.GetInterfacesFunc = func(_ context.Context) ([]rci.InterfaceStatus, error) {
+		return []rci.InterfaceStatus{
+			{ID: "Wireguard0", Type: TypeWireguard, Index: 0, Description: "Personal-WG"},
+			{ID: "Wireguard1", Type: TypeWireguard, Index: 1, Description: AmnisVPNDescription + ":default"},
+		}, nil
+	}
+
+	got, auth := ResolveOwnedKernelInterface(context.Background(), client, "default")
+	if !auth || got != "nwg1" {
+		t.Fatalf("expected (nwg1, true), got (%q, %v)", got, auth)
+	}
+
+	// Non-existent Amnis connID returns authoritative empty so caller never falls back to foreign nwg0.
+	got, auth = ResolveOwnedKernelInterface(context.Background(), client, "other")
+	if !auth || got != "" {
+		t.Fatalf("expected (\"\", true), got (%q, %v)", got, auth)
+	}
+}

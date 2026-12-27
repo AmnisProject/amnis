@@ -14,9 +14,14 @@ import (
 	"github.com/AmnisProject/amnis/internal/cli"
 	"github.com/AmnisProject/amnis/internal/core/config"
 	"github.com/AmnisProject/amnis/internal/core/diag"
+	"github.com/AmnisProject/amnis/internal/core/supervisor"
 	"github.com/AmnisProject/amnis/internal/core/vpn"
+	"github.com/AmnisProject/amnis/internal/platform/keenetic/keeneticvpn"
 	"github.com/AmnisProject/amnis/internal/platform/logger"
 	"github.com/AmnisProject/amnis/internal/platform/network"
+	"github.com/AmnisProject/amnis/internal/platform/rci"
+	"github.com/AmnisProject/amnis/internal/testutil/netstacktest"
+	"github.com/AmnisProject/amnis/internal/testutil/rcitest"
 )
 
 const testValidAWG31INI = "[Interface]\nPrivateKey = dGVzdC1wcml2YXRlLWtleS1hd2czMS0wMDAwMDAwMDA=\nAddress = 10.8.1.2/32\nHeaderProtectionKey = dGVzdC1ocGsta2V5LWF3ZzMxLW1vZGVhLTAwMDAwMDA=\n[Peer]\nPublicKey = dGVzdC1wdWJsaWMta2V5LWF3ZzMxLTAwMDAwMDAwMDA=\nEndpoint = 198.51.100.10:51820\nAllowedIPs = 0.0.0.0/0\n"
@@ -134,5 +139,44 @@ func TestDetectTunnelIface_NormalizesWireguardAndIgnoresBogusAmnis_BUG06(t *test
 	}
 	if got := diag.DetectTunnelIface(cfg); got != "nwg0" {
 		t.Fatalf("expected bogus Amnis_legacy skipped and Wireguard0 mapped to nwg0, got %q", got)
+	}
+}
+
+func TestRegisterVPNPayloads_SweepsOrphanedNativeOnUserspaceSwitch_BUG05(t *testing.T) {
+	tmp := t.TempDir()
+	l := logger.NewDiscard()
+	guard := network.NewAstGuard(l, network.NewDefaultPolicy())
+	profilesDir := filepath.Join(tmp, "vpn")
+	store := vpn.NewStore(profilesDir, guard, l)
+	if _, err := store.Add("imported", []byte(testValidAWG31INI)); err != nil {
+		t.Fatalf("seed profile: %v", err)
+	}
+
+	var deleted []string
+	client := rcitest.NewMockClient()
+	client.GetInterfacesFunc = func(_ context.Context) ([]rci.InterfaceStatus, error) {
+		return []rci.InterfaceStatus{
+			{ID: "Wireguard0", Type: keeneticvpn.TypeWireguard, Index: 0, Description: "User-WG"},
+			{ID: "Wireguard1", Type: keeneticvpn.TypeWireguard, Index: 1, Description: keeneticvpn.AmnisVPNDescription + ":default"},
+		}, nil
+	}
+	client.DeleteInterfaceFunc = func(_ context.Context, name string) error {
+		deleted = append(deleted, name)
+		return nil
+	}
+
+	cfg := config.Default()
+	cfg.Payload.VPNProfilesDir = profilesDir
+	cfg.Connections = []config.ActiveConnection{
+		{ID: "default", Profile: "imported.conf", Backend: "userspace", RouteID: 1, Enabled: true},
+	}
+
+	orch := supervisor.NewManager(l, nil)
+	iface := registerVPNPayloads(context.Background(), cfg, guard, l, client, netstacktest.NewMockManager(), orch)
+	if iface != "awg0" {
+		t.Fatalf("expected primary userspace iface awg0, got %q", iface)
+	}
+	if len(deleted) != 1 || deleted[0] != "Wireguard1" {
+		t.Fatalf("expected orphaned Wireguard1 swept (preserving Wireguard0), got %v", deleted)
 	}
 }

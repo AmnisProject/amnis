@@ -177,14 +177,19 @@ func dispatchCommand(ctx context.Context, cmdArgs []string, app *App) error {
 	case "collect":
 		return runCollect(ctx, app.log, cmdArgs[1:]...)
 	case "start":
+		app.registerNativeTunnelResolver()
 		return runStartCommand(ctx, cmdArgs[1:], app)
 	case "status":
 		if !hasFlag(cmdArgs[1:], "-h", "--help") {
 			app.ensureSysCtx(ctx)
+			app.registerNativeTunnelResolver()
 		}
 		cfg, _ := app.config()
 		return runStatusCmd(ctx, cfg, cmdArgs[1:])
 	case "doctor":
+		if !hasFlag(cmdArgs[1:], "-h", "--help") {
+			app.registerNativeTunnelResolver()
+		}
 		cfg, _ := app.config()
 		return runDoctor(ctx, cfg, cmdArgs[1:], os.Stdout)
 	case "update":

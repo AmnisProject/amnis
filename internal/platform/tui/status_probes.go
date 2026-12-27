@@ -14,15 +14,6 @@ import (
 	"time"
 )
 
-func detectActiveTunnelIface() string {
-	for _, cand := range []string{"awg0", "nwg0", "nwg1", "wg0"} {
-		if _, err := net.InterfaceByName(cand); err == nil {
-			return cand
-		}
-	}
-	return "awg0"
-}
-
 func readInterfaceIPv4(iface *net.Interface) string {
 	addrs, err := iface.Addrs()
 	if err != nil {

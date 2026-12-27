@@ -90,7 +90,14 @@ func RunDoctorStream(
 
 	// Stage 2: Tunnel interface link state.
 	tunIface := DetectTunnelIface(cfg)
-	if iface, err := net.InterfaceByName(tunIface); err == nil && (iface.Flags&net.FlagUp) != 0 {
+	if tunIface == "" {
+		emit(CheckResult{
+			ID:      "tunnel",
+			Name:    "AmneziaWG 3.1+ Link",
+			Status:  StatusError,
+			Summary: "DOWN (no active Amnis tunnel provisioned)",
+		})
+	} else if iface, err := net.InterfaceByName(tunIface); err == nil && (iface.Flags&net.FlagUp) != 0 {
 		emit(CheckResult{
 			ID:      "tunnel",
 			Name:    "AmneziaWG 3.1+ Link",
@@ -148,8 +155,14 @@ func RunDoctorStream(
 	}
 
 	// Stage 5: E2E Egress Trace over Tunnel Interface.
-	traceInfo, traceErr := ProbeTunnelTrace(ctx, tunIface)
-	if traceErr == nil {
+	if tunIface == "" {
+		emit(CheckResult{
+			ID:      "egress",
+			Name:    "Tunnel Egress Trace",
+			Status:  StatusWarn,
+			Summary: "Skipped / unreachable (no active tunnel interface)",
+		})
+	} else if traceInfo, traceErr := ProbeTunnelTrace(ctx, tunIface); traceErr == nil {
 		emit(CheckResult{
 			ID:      "egress",
 			Name:    "Tunnel Egress Trace",

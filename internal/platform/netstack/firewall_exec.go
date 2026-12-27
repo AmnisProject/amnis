@@ -6,8 +6,17 @@ package netstack
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os/exec"
 	"strings"
+	"time"
+
+	"github.com/AmnisProject/amnis/internal/platform/logger"
+)
+
+const (
+	defaultMangleRetryDelay = 150 * time.Millisecond
+	maxMangleFlushRetries   = 3
 )
 
 // Commander defines the abstraction for executing system commands.
@@ -61,4 +70,56 @@ func (m *iptablesManager) run(ctx context.Context, args ...string) error {
 		return fmt.Errorf("command %s %v failed: %s (%w)", name, args, string(out), err)
 	}
 	return nil
+}
+
+// isMissingChainError detects KeeneticOS NDM asynchronous mangle table flushes
+// that wipe AMNIS_MANGLE mid-apply and cause iptables to fail with "No chain/target/match".
+func isMissingChainError(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "No chain/target/match")
+}
+
+func (m *iptablesManager) mangleRetryDelay() time.Duration {
+	if m.retryDelay < 0 {
+		return 0
+	}
+	if m.retryDelay > 0 {
+		return m.retryDelay
+	}
+	return defaultMangleRetryDelay
+}
+
+func waitMangleRetry(ctx context.Context, d time.Duration) error {
+	if d <= 0 {
+		return ctx.Err()
+	}
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
+
+// ApplyMangleRules idempotently installs AMNIS_MANGLE and retries if KeeneticOS NDM
+// asynchronously flushes the mangle table mid-apply while provisioning Wireguard<N>.
+func (m *iptablesManager) ApplyMangleRules(ctx context.Context, mark uint32, ipsetName string) error {
+	var lastErr error
+	for attempt := 0; attempt <= maxMangleFlushRetries; attempt++ {
+		if attempt > 0 {
+			if err := waitMangleRetry(ctx, m.mangleRetryDelay()*time.Duration(attempt)); err != nil {
+				return fmt.Errorf("firewall: retry cancelled after mangle flush: %w", err)
+			}
+			m.log.Warn("retrying mangle apply after concurrent NDM chain flush",
+				slog.String(logger.KeyOp, "firewall-apply"),
+				slog.Int(logger.KeyRetry, attempt))
+		}
+		err := m.applyMangleRulesOnce(ctx, mark, ipsetName)
+		if err == nil || !isMissingChainError(err) {
+			return err
+		}
+		lastErr = err
+	}
+	return lastErr
 }

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
+	"github.com/AmnisProject/amnis/internal/core/diag"
 	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/platform/keenetic"
 	"github.com/AmnisProject/amnis/internal/sysctx"
@@ -117,21 +118,26 @@ func renderTunnelSection(w io.Writer, cfg *config.AmnisConfig) {
 
 	for idx, active := range activeConns {
 		pol := config.ResolveRoutePolicy(active.RouteID)
-		ifaceName := active.Interface
-		if ifaceName == "" {
-			ifaceName = detectActiveTunnelIface()
+		ifaceName := diag.DetectTunnelIfaceForConnection(active)
+		displayIface := ifaceName
+		if displayIface == "" {
+			displayIface = "none"
 		}
 		label := "Active Profile"
 		if idx > 0 {
 			label = fmt.Sprintf("Profile #%d", idx+1)
 		}
-		writeln(w, KV(label, fmt.Sprintf("%s %s", Bold(active.Profile), Gray(fmt.Sprintf("(iface: %s, table %d)", ifaceName, pol.TableID)))))
+		writeln(w, KV(label, fmt.Sprintf("%s %s", Bold(active.Profile), Gray(fmt.Sprintf("(iface: %s, table %d)", displayIface, pol.TableID)))))
 		if active.Relay != nil && active.Relay.Endpoint() != "" {
 			if active.Relay.Enabled {
 				writeln(w, KV("Cascade Relay", BadgeOK(active.Relay.Endpoint())))
 			} else {
 				writeln(w, KV("Cascade Relay", Gray(active.Relay.Endpoint()+" (disabled)")))
 			}
+		}
+		if ifaceName == "" {
+			writeln(w, KV("Tunnel Interface", BadgeWarn("DOWN / Pending (not provisioned)")))
+			continue
 		}
 		if iface, err := net.InterfaceByName(ifaceName); err == nil && (iface.Flags&net.FlagUp) != 0 {
 			writeln(w, KV("Tunnel Interface", BadgeOK(fmt.Sprintf("UP (%s · %s)", ifaceName, readInterfaceIPv4(iface)))))

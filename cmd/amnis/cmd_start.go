@@ -128,18 +128,19 @@ func runStart(ctx context.Context, client rci.KeeneticClient, l *logger.Logger, 
 		}
 	} else {
 		ensureRouteIPSets(runCtx, cfg, netMgr, nil, l)
-		applyRouteMangleRules(runCtx, cfg, netMgr, l)
-		_ = netMgr.Firewall().SetBlockQUIC(runCtx, cfg.Network.BlockQUIC)
-		_ = devTracker.SyncKernel(runCtx, cfg.Devices)
 		if err := orchestrator.Start(runCtx); err != nil {
 			l.Error("orchestrator failed to start; rolling back kernel/RCI state", logger.KeyError, err)
 			stopSignals()
+			_ = orchestrator.Stop(context.Background())
 			_ = netMgr.Firewall().Cleanup(context.Background())
 			keenetic.DeprovisionServiceWithOptions(context.Background(), client, report.SelectedBridge, dnsSnapshot, keenetic.DeprovisionOptions{
 				ClearDoH: len(doHURLs) > 0,
 			})
 			return fmt.Errorf("start: orchestrator failed: %w", err)
 		}
+		applyRouteMangleRules(runCtx, cfg, netMgr, l)
+		_ = netMgr.Firewall().SetBlockQUIC(runCtx, cfg.Network.BlockQUIC)
+		_ = devTracker.SyncKernel(runCtx, cfg.Devices)
 		vpnIface = resolveActiveVPNIface(orchestrator, vpnIface)
 		attachDeviceAccountant(runCtx, devTracker, netMgr, vpnIface)
 		_ = keenetic.InstallNDMHook(runCtx, keenetic.HookConfig{Bridge: bridgeIface, Port: listenPort, Mode: config.DefaultDNSMode, VPNIface: vpnIface})

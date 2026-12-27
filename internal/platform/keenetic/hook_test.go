@@ -43,6 +43,8 @@ func TestInstallNDMHook_GeneratesExecutableScript(t *testing.T) {
 		`AMNIS_DNS_PORT="9753"`,
 		`AMNIS_MODE="standalone"`,
 		`AMNIS_VPN_IFACE="Amnis_vpn0"`,
+		`-N AMNIS_MANGLE`,
+		`-N AMNIS_DEVICES`,
 		`amnis_is_running()`,
 		`[ "${AMNIS_MODE}" != "paused" ] && amnis_is_running`,
 		`TCPMSS --clamp-mss-to-pmtu`,

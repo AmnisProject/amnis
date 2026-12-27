@@ -6,6 +6,7 @@ package netstack
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -171,5 +172,49 @@ func TestFirewallManager_MultiRouteKeepsSaveMarkAtTail(t *testing.T) {
 	}
 	if !foundRoute2Mark || !foundSaveMarkReposition {
 		t.Fatalf("expected route 2 MARK rule (%v) and CONNMARK save-mark reposition (%v)", foundRoute2Mark, foundSaveMarkReposition)
+	}
+}
+
+type flakyFlushCommander struct {
+	calls        [][]string
+	flushedOnce  bool
+	createCounts int
+}
+
+func (c *flakyFlushCommander) Run(_ context.Context, _ string, args ...string) ([]byte, error) {
+	c.calls = append(c.calls, args)
+	joined := strings.Join(args, " ")
+	if joined == "-t mangle -N AMNIS_MANGLE" {
+		c.createCounts++
+		return nil, nil
+	}
+	if slices.Contains(args, "-C") {
+		return []byte("iptables: No chain/target/match by that name."), errors.New("exit status 1")
+	}
+	// Simulate KeeneticOS NDM wiping AMNIS_MANGLE right before the ipset MARK rule on attempt 1.
+	if !c.flushedOnce && strings.Contains(joined, "--match-set amnis_unlock dst") && strings.Contains(joined, "-A AMNIS_MANGLE") {
+		c.flushedOnce = true
+		return []byte("iptables: No chain/target/match by that name."), errors.New("exit status 1")
+	}
+	return nil, nil
+}
+
+func TestFirewallManager_ApplyMangleRules_RetriesAfterNDMFlush_BUG04(t *testing.T) {
+	t.Parallel()
+	fc := &flakyFlushCommander{}
+	mgr := &iptablesManager{
+		log:        logger.NewDiscard(),
+		exec:       fc,
+		retryDelay: -1, // instant retry in unit test
+	}
+
+	if err := mgr.ApplyMangleRules(context.Background(), 0x64, "amnis_unlock"); err != nil {
+		t.Fatalf("ApplyMangleRules should recover after NDM flush, got: %v", err)
+	}
+	if !fc.flushedOnce {
+		t.Fatal("expected simulated NDM flush to trigger")
+	}
+	if fc.createCounts != 2 {
+		t.Fatalf("expected AMNIS_MANGLE recreated on retry (2 times), got %d", fc.createCounts)
 	}
 }

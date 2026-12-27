@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
+	"github.com/AmnisProject/amnis/internal/core/diag"
 	"github.com/AmnisProject/amnis/internal/core/vpn"
+	"github.com/AmnisProject/amnis/internal/platform/keenetic/keeneticvpn"
 	"github.com/AmnisProject/amnis/internal/platform/logger"
 	"github.com/AmnisProject/amnis/internal/platform/netstack"
 	"github.com/AmnisProject/amnis/internal/platform/network"
@@ -90,6 +92,14 @@ func (a *App) vpnStoreInstance() *vpn.Store {
 		a.vpnStore = vpn.NewStore(cfg.Payload.VPNProfilesDir, a.astGuard(), a.log)
 	})
 	return a.vpnStore
+}
+
+func (a *App) registerNativeTunnelResolver() {
+	diag.SetNativeTunnelResolver(func(connID string) (string, bool) {
+		ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+		defer cancel()
+		return keeneticvpn.ResolveOwnedKernelInterface(ctx, a.rci(), connID)
+	})
 }
 
 func (a *App) ensureSysCtx(ctx context.Context) {

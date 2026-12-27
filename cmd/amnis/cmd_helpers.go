@@ -39,6 +39,7 @@ func registerVPNPayloads(
 	store := vpn.NewStore(cfg.Payload.VPNProfilesDir, vpnGuard, l)
 	userspaceIdx := 0
 	primaryIface := ""
+	activeNativeIDs := make(map[string]struct{})
 	for _, conn := range cfg.Connections {
 		if !conn.Enabled {
 			continue
@@ -122,6 +123,7 @@ func registerVPNPayloads(
 		}
 		nv.SetRouteID(pol.RouteID)
 		nv.SetConfig(effCfg)
+		activeNativeIDs[conn.ID] = struct{}{}
 		orchestrator.Register(wrapWithFailover(&conn, store, tCfg, nv, l))
 		if primaryIface == "" && conn.Interface != "" {
 			primaryIface = conn.Interface
@@ -133,6 +135,7 @@ func registerVPNPayloads(
 			slog.Int(logger.KeyTable, pol.TableID),
 			slog.String(logger.KeyReason, reason))
 	}
+	keeneticvpn.CleanupOrphanedNativeInterfaces(ctx, client, activeNativeIDs, l)
 	return primaryIface
 }
 
