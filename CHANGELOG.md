@@ -4,6 +4,19 @@ All notable changes to **Amnis** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.9] - 2026-12-28
+
+### Fixed
+- **KeeneticOS 5.2 Native Startup NDM Flush Race (`internal/platform/netstack/`, `internal/platform/keenetic/hook.go`, `cmd/amnis/cmd_start.go`)**:
+  - Made `iptablesManager.ApplyMangleRules` resilient to concurrent KeeneticOS NDM `mangle` table flushes triggered while creating `Wireguard<N>` via RCI: retries full `AMNIS_MANGLE` / `AMNIS_DEVICES` chain creation and rule installation when `iptables` returns `No chain/target/match`.
+  - Updated `100-amnis-dns` (`table=mangle`) to recreate `AMNIS_DEVICES` alongside `AMNIS_MANGLE`, moved post-provision `AMNIS_S2S` / `BlockQUIC` / `AMNIS_DEVICES` application after `orchestrator.Start()`, and added `orchestrator.Stop()` rollback on startup failure.
+- **Orphaned Native RCI Interface Sweep (`internal/platform/keenetic/keeneticvpn/native_sweep.go`, `cmd/amnis/cmd_helpers.go`)**:
+  - Automatically sweeps unreferenced `Amnis-Native-VPN:*` RCI interfaces (`IsAmnisOwned`) during startup in `userspace` or multi-profile mode (e.g. after switching `native -> userspace`) without touching user-owned interfaces such as `Wireguard0`.
+- **Accurate Tunnel Detection in `amnis status` & `amnis doctor` (`internal/core/diag/`, `internal/platform/tui/`, `cmd/amnis/`)**:
+  - Unified `diag.DetectTunnelIfaceForConnection` across `amnis doctor`, `amnis status`, and `POST /api/v1/vpn/ping` with deterministic precedence: explicit config -> live PBR routing table default device (`ip route show table <id>`) -> authoritative Keenetic RCI `Amnis-Native-VPN:<id>` owner lookup -> safe fallback. Prevents reporting unrelated user tunnels (`Wireguard0` / `nwg0`) when an Amnis native tunnel (`Wireguard1` / `nwg1`) is configured or stopped.
+
+---
+
 ## [1.2.8] - 2026-12-28
 
 ### Fixed
