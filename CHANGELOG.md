@@ -4,6 +4,18 @@ All notable changes to **Amnis** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.10] - 2026-12-28
+
+### Fixed
+- **KeeneticOS 5.2 Native `wireguard.asc` RCI Types, Nested Error Detection & Read-Back Verification (`internal/platform/rci/`, `internal/platform/keenetic/keeneticvpn/`)**:
+  - Fixed `WGObfuscation` JSON marshaling to match KeeneticOS 5.2 `show/rc/interface` schema: `jc`, `jmin`, `jmax`, `s1`–`s4`, `random-trailers` (`0`|`1`), and `disable-cookies` (`0`|`1`) are now serialized as JSON integers (`*int`) rather than strings/booleans, and native `Wireguard<N>` interfaces are provisioned with `security-level: {"public": true}`.
+  - Made `rci.InspectResponse` recursive across nested status arrays and error objects so RCI errors inside HTTP `200 OK` responses (e.g. `wireguard.asc`) are surfaced immediately instead of being silently swallowed.
+  - Added post-`EnsureInterface` read-back verification via `GET /rci/show/rc/interface/<name>` in `NativeProvisioner.Provision`: if `HeaderProtectionKey` was not persisted into `wireguard.asc`, Amnis deletes the broken interface and fails fast with a recommendation to switch to `--backend userspace`.
+- **NDM Flush Resilience Across `AMNIS_MANGLE`, `AMNIS_DEVICES`, and `AMNIS_S2S` (`internal/platform/netstack/`, `internal/platform/keenetic/hook.go`)**:
+  - Extended `isMissingChainError` to match `iptables v1.4.21` (`Kernel 4.9`) `"Couldn't load target"` errors (`exit status 2`), shared `retryOnChainFlush` across `ApplyMangleRules`, `ApplySubnetRules` (`AMNIS_S2S`), and `ApplyDeviceRules` (`AMNIS_DEVICES`), and updated `100-amnis-dns` (`table=mangle`) to also recreate `AMNIS_S2S`.
+
+---
+
 ## [1.2.9] - 2026-12-28
 
 ### Fixed
