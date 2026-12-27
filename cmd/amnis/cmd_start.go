@@ -115,9 +115,9 @@ func runStart(ctx context.Context, client rci.KeeneticClient, l *logger.Logger, 
 	hub.Register(newDNSTelemetryProvider(dnsBridge))
 	apiSrv := attachControlAPI(cfg, cfgMgr, hub, ulmCoord, devTracker, dnsBridge, client, netMgr, guard, orchestrator, l)
 	vpnIface := registerVPNPayloads(runCtx, cfg, guard, l, client, netMgr, orchestrator)
-	attachDeviceAccountant(runCtx, devTracker, netMgr, vpnIface)
 
 	if isPaused {
+		attachDeviceAccountant(runCtx, devTracker, netMgr, vpnIface)
 		l.Warn("service starting in PAUSED state — traffic interception disabled",
 			slog.String(logger.KeyOp, logger.OpStateChange))
 		_ = keenetic.InstallNDMHook(runCtx, keenetic.HookConfig{Bridge: bridgeIface, Port: listenPort, Mode: "paused", VPNIface: vpnIface})
@@ -140,6 +140,8 @@ func runStart(ctx context.Context, client rci.KeeneticClient, l *logger.Logger, 
 			})
 			return fmt.Errorf("start: orchestrator failed: %w", err)
 		}
+		vpnIface = resolveActiveVPNIface(orchestrator, vpnIface)
+		attachDeviceAccountant(runCtx, devTracker, netMgr, vpnIface)
 		_ = keenetic.InstallNDMHook(runCtx, keenetic.HookConfig{Bridge: bridgeIface, Port: listenPort, Mode: config.DefaultDNSMode, VPNIface: vpnIface})
 		go runPeriodicMaintenance(runCtx, cfgMgr, netMgr, ulmCoord, devTracker, l)
 	}

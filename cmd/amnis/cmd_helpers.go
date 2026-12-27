@@ -117,6 +117,9 @@ func registerVPNPayloads(
 			reg := sc.Registry
 			nv.SetRefreshHook(func(rCtx context.Context) { _ = reg.Refresh(rCtx) })
 		}
+		if strings.TrimSpace(effCfg.Name) == "" {
+			effCfg.Name = conn.ID
+		}
 		nv.SetRouteID(pol.RouteID)
 		nv.SetConfig(effCfg)
 		orchestrator.Register(wrapWithFailover(&conn, store, tCfg, nv, l))
@@ -131,6 +134,20 @@ func registerVPNPayloads(
 			slog.String(logger.KeyReason, reason))
 	}
 	return primaryIface
+}
+
+func resolveActiveVPNIface(orchestrator *supervisor.Manager, fallback string) string {
+	type kernelIfaceProvider interface{ KernelInterface() string }
+	if orchestrator != nil {
+		for _, p := range orchestrator.Payloads() {
+			if kp, ok := p.(kernelIfaceProvider); ok {
+				if iface := strings.TrimSpace(kp.KernelInterface()); iface != "" {
+					return iface
+				}
+			}
+		}
+	}
+	return fallback
 }
 
 func resolveSystemTunnelInterface(ctx context.Context, client rci.KeeneticClient, profile string) string {

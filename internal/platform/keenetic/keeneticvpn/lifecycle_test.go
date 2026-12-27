@@ -72,7 +72,8 @@ func TestNativeProvisioner_ResolvesKernelInterfaceName(t *testing.T) {
 	client := rcitest.NewMockClient()
 	client.GetInterfacesFunc = func(ctx context.Context) ([]rci.InterfaceStatus, error) {
 		return []rci.InterfaceStatus{
-			{ID: "Amnis_Warp", Type: TypeWireguard, Index: 2},
+			{ID: "Wireguard0", Type: TypeWireguard, Index: 0, Description: "User-WG"},
+			{ID: "Wireguard2", Type: TypeWireguard, Index: 2, Description: AmnisVPNDescription + ":test-vpn"},
 		}, nil
 	}
 	stack := netstacktest.NewMockManager()
@@ -84,10 +85,68 @@ func TestNativeProvisioner_ResolvesKernelInterfaceName(t *testing.T) {
 		t.Fatalf("Start failed: %v", err)
 	}
 
-	if len(stack.PBRMock.Applied) != 1 {
-		t.Fatalf("expected 1 PBR apply call, got %d", len(stack.PBRMock.Applied))
+	if p.RCIInterface() != "Wireguard2" {
+		t.Fatalf("expected reused RCI interface Wireguard2, got %s", p.RCIInterface())
 	}
-	if stack.PBRMock.Applied[0].Interface != "nwg2" {
-		t.Errorf("expected resolved kernel interface nwg2, got %s", stack.PBRMock.Applied[0].Interface)
+	if p.KernelInterface() != "nwg2" {
+		t.Fatalf("expected resolved kernel interface nwg2, got %s", p.KernelInterface())
+	}
+	if len(stack.PBRMock.Applied) != 1 || stack.PBRMock.Applied[0].Interface != "nwg2" {
+		t.Fatalf("expected PBR applied to nwg2, got %+v", stack.PBRMock.Applied)
+	}
+}
+
+func TestNativeProvisioner_EmptyINIProfileAllocatesFreeWireguardAndPreservesUserTunnel(t *testing.T) {
+	l := logger.NewDiscard()
+	client := rcitest.NewMockClient()
+	var ensured rci.InterfaceConfig
+	var deleted []string
+
+	client.GetInterfacesFunc = func(ctx context.Context) ([]rci.InterfaceStatus, error) {
+		ifaces := []rci.InterfaceStatus{
+			{ID: "Wireguard0", Type: TypeWireguard, Index: 0, Description: "Personal-WG"},
+		}
+		if ensured.Name != "" {
+			ifaces = append(ifaces, rci.InterfaceStatus{
+				ID:          ensured.Name,
+				Type:        TypeWireguard,
+				Index:       1,
+				Description: ensured.Description,
+			})
+		}
+		return ifaces, nil
+	}
+	client.EnsureInterfaceFunc = func(_ context.Context, cfg rci.InterfaceConfig) error {
+		ensured = cfg
+		return nil
+	}
+	client.DeleteInterfaceFunc = func(_ context.Context, name string) error {
+		deleted = append(deleted, name)
+		return nil
+	}
+	stack := netstacktest.NewMockManager()
+
+	// Regression for BUG-01: INI .conf produces TransportConfig with empty Name.
+	p := NewNativeProvisioner("default", client, stack, l)
+	p.SetConfig(&parsers.TransportConfig{Protocol: parsers.ProtoAWG, Endpoint: "198.51.100.1:51820"})
+
+	if err := p.Start(context.Background()); err != nil {
+		t.Fatalf("Start with empty cfg.Name failed: %v", err)
+	}
+	if ensured.Name != "Wireguard1" {
+		t.Fatalf("expected free RCI interface Wireguard1, got %q", ensured.Name)
+	}
+	if ensured.Description != AmnisVPNDescription+":default" {
+		t.Fatalf("expected description %q, got %q", AmnisVPNDescription+":default", ensured.Description)
+	}
+	if p.KernelInterface() != "nwg1" {
+		t.Fatalf("expected kernel interface nwg1, got %q", p.KernelInterface())
+	}
+
+	if err := p.Stop(context.Background()); err != nil {
+		t.Fatalf("Stop failed: %v", err)
+	}
+	if len(deleted) != 1 || deleted[0] != "Wireguard1" {
+		t.Fatalf("expected only Wireguard1 deleted (preserving Wireguard0), got %v", deleted)
 	}
 }

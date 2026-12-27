@@ -62,6 +62,13 @@ func restartIfDaemonRunning(ctx context.Context, app *App) {
 		return
 	}
 	if _, alive := diag.IsProcessAlive(cli.ResolvePIDFile()); !alive {
+		if !isServicePaused() {
+			if err := procd.Action(ctx, "start"); err != nil {
+				cli.RenderLines("  " + termui.BadgeWarn("Daemon is not running; start with 'amnis service start' to apply."))
+			}
+		} else {
+			cli.RenderLines("  " + termui.BadgeWarn("Service is PAUSED; run 'amnis resume' to apply."))
+		}
 		return
 	}
 	_ = procd.Restart(ctx)

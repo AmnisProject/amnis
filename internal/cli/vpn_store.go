@@ -16,7 +16,6 @@ import (
 	"github.com/AmnisProject/amnis/internal/core/vpn"
 	"github.com/AmnisProject/amnis/internal/platform/logger"
 	"github.com/AmnisProject/amnis/internal/platform/termui"
-	"github.com/AmnisProject/amnis/pkg/parsers"
 )
 
 // RunVPNUserspace handles AWG 3.1+ profile management (list|inspect|add|set|apply|del|relay|failover)
@@ -65,14 +64,7 @@ func RunVPNUserspace(ctx context.Context, args []string, cfg *config.AmnisConfig
 	case "apply":
 		return runVPNUserspaceApply(args[1:], mgr, store, onReload)
 	case "del", "rm":
-		if len(args) < 2 {
-			return errors.New("usage: amnis vpn del <profile>")
-		}
-		if err := store.Delete(args[1]); err != nil {
-			return err
-		}
-		RenderLines("  " + termui.BadgeOK("Removed VPN profile: "+args[1]))
-		return nil
+		return runVPNUserspaceDel(args[1:], mgr, store, onReload)
 	case "relay":
 		return RunVPNRelay(args[1:], mgr, onReload)
 	case "failover":
@@ -85,10 +77,17 @@ func RunVPNUserspace(ctx context.Context, args []string, cfg *config.AmnisConfig
 func runVPNUserspaceAdd(ctx context.Context, args []string, store *vpn.Store) error {
 	var id, source string
 	for i := 0; i < len(args); i++ {
+		if IsHelpFlag(args[i]) {
+			RenderLines("Usage: amnis vpn add <file.conf|vpn://...> [--id name]")
+			return nil
+		}
 		if (args[i] == "--id" || args[i] == "-id") && i+1 < len(args) {
 			i++
 			id = strings.TrimSpace(args[i])
 			continue
+		}
+		if strings.HasPrefix(args[i], "-") && args[i] != "-" {
+			return fmt.Errorf("unknown flag: %s", args[i])
 		}
 		if source == "" {
 			source = args[i]
@@ -114,16 +113,25 @@ func runVPNUserspaceAdd(ctx context.Context, args []string, store *vpn.Store) er
 }
 
 func runVPNUserspaceSet(ctx context.Context, args []string, mgr *config.Manager, store *vpn.Store, onReload func()) error {
-	routeID, rest, err := extractRouteFlag(args)
+	const usage = "Usage: amnis vpn set <file.conf|vpn://...|profile> [--relay host:port] [--route N]"
+	routeID, rest, err := ExtractRouteFlag(args)
 	if err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			RenderLines(usage)
+			return nil
+		}
 		return err
 	}
 	source, relay, err := ParseVPNSetArgs(rest)
 	if err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			RenderLines(usage)
+			return nil
+		}
 		return err
 	}
-	profile := source
-	if _, getErr := store.Get(profile); getErr != nil {
+	profile, storeErr := ResolveStoredProfile(store, source)
+	if storeErr != nil {
 		saved, addErr := store.AddFromSource(ctx, "imported", source)
 		if addErr != nil {
 			return addErr
@@ -137,18 +145,67 @@ func runVPNUserspaceSet(ctx context.Context, args []string, mgr *config.Manager,
 }
 
 func runVPNUserspaceApply(args []string, mgr *config.Manager, store *vpn.Store, onReload func()) error {
-	routeID, rest, err := extractRouteFlag(args)
+	const usage = "usage: amnis vpn apply <profile> [--route N]"
+	routeID, rest, err := ExtractRouteFlag(args)
 	if err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			RenderLines(usage)
+			return nil
+		}
 		return err
 	}
-	if len(rest) < 1 {
-		return errors.New("usage: amnis vpn apply <profile> [--route N]")
+	if flagErr := RejectUnknownFlags(rest); flagErr != nil {
+		if errors.Is(flagErr, flag.ErrHelp) {
+			RenderLines(usage)
+			return nil
+		}
+		return flagErr
 	}
-	profile := strings.TrimSpace(rest[0])
-	if _, err := store.Get(profile); err != nil {
-		return fmt.Errorf("vpn apply: profile %q not found in store: %w", profile, err)
+	if len(rest) != 1 {
+		return errors.New(usage)
+	}
+	profile, err := ResolveStoredProfile(store, rest[0])
+	if err != nil {
+		return fmt.Errorf("vpn apply: %w", err)
 	}
 	return activateUserspaceProfile(profile, routeID, nil, mgr, onReload)
+}
+
+func runVPNUserspaceDel(args []string, mgr *config.Manager, store *vpn.Store, onReload func()) error {
+	if err := RejectUnknownFlags(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			RenderLines("Usage: amnis vpn del <profile>")
+			return nil
+		}
+		return err
+	}
+	if len(args) < 1 {
+		return errors.New("usage: amnis vpn del <profile>")
+	}
+	profile := args[0]
+	if resolved, err := ResolveStoredProfile(store, profile); err == nil {
+		profile = resolved
+	}
+	if err := store.Delete(profile); err != nil {
+		return err
+	}
+	if mgr != nil {
+		if err := mgr.Update(func(c *config.AmnisConfig) error {
+			kept := make([]config.ActiveConnection, 0, len(c.Connections))
+			for _, conn := range c.Connections {
+				if conn.Profile != profile {
+					kept = append(kept, conn)
+				}
+			}
+			c.Connections = kept
+			return nil
+		}); err != nil {
+			return err
+		}
+	}
+	callReload(onReload)
+	RenderLines("  " + termui.BadgeOK("Removed VPN profile: "+profile))
+	return nil
 }
 
 func activateUserspaceProfile(profile string, routeID uint32, relay *config.RelayConfig, mgr *config.Manager, onReload func()) error {
@@ -175,71 +232,4 @@ func activateUserspaceProfile(profile string, routeID uint32, relay *config.Rela
 	callReload(onReload)
 	RenderLines("  " + termui.BadgeOK(fmt.Sprintf("Activated VPN profile %s on route %d", profile, routeID)))
 	return nil
-}
-
-func runVPNUserspaceInspect(args []string, cfg *config.AmnisConfig, store *vpn.Store, l *logger.Logger) error {
-	wantJSON := HasFlag(args, "--json")
-	var target string
-	for _, a := range args {
-		if !strings.HasPrefix(a, "-") && target == "" {
-			target = a
-		}
-	}
-	if target == "" && cfg != nil && len(cfg.Connections) > 0 {
-		target = cfg.Connections[0].Profile
-	}
-	if target == "" {
-		return errors.New("vpn inspect: no active profile configured (specify a profile filename)")
-	}
-	raw, err := store.Get(target)
-	if err != nil {
-		return fmt.Errorf("vpn inspect: %w", err)
-	}
-	parsed, err := parsers.Parse(string(raw), l.Logger)
-	if err != nil {
-		return fmt.Errorf("vpn inspect: parse %s: %w", target, err)
-	}
-	if wantJSON {
-		return WriteJSON(os.Stdout, map[string]any{
-			"profile": target, "protocol": parsed.Protocol, "endpoint": parsed.Endpoint,
-			"address": parsed.Address, "mtu": parsed.MTU, "keepalive": parsed.PersistentKeepalive,
-		})
-	}
-	RenderLines(
-		termui.Section("", "AMNEZIAWG 3.1+ PROFILE INSPECT"),
-		termui.KV("Profile", termui.Bold(target)),
-		termui.KV("Protocol", termui.BoldCyan(string(parsed.Protocol))),
-		termui.KV("Endpoint", parsed.Endpoint),
-		termui.KV("Address", strings.Join(parsed.Address, ", ")),
-		termui.KV("MTU / Keepalive", fmt.Sprintf("%d / %ds", parsed.MTU, parsed.PersistentKeepalive)), "",
-	)
-	return nil
-}
-
-func extractRouteFlag(args []string) (route uint32, rest []string, err error) {
-	routeID := uint(1)
-	rest = make([]string, 0, len(args))
-	var flagArgs []string
-	for i := 0; i < len(args); i++ {
-		switch {
-		case (args[i] == "--route" || args[i] == "-route") && i+1 < len(args):
-			flagArgs = append(flagArgs, args[i], args[i+1])
-			i++
-		case args[i] == "--route" || args[i] == "-route":
-			return 0, nil, errors.New("flag --route requires a value (1..16)")
-		case strings.HasPrefix(args[i], "--route="):
-			flagArgs = append(flagArgs, args[i])
-		default:
-			rest = append(rest, args[i])
-		}
-	}
-	fs := flag.NewFlagSet("route-flag", flag.ContinueOnError)
-	fs.UintVar(&routeID, "route", 1, "Route ID")
-	if parseErr := fs.Parse(flagArgs); parseErr != nil {
-		return 0, nil, parseErr
-	}
-	if routeID < 1 || routeID > uint(config.MaxRouteID) {
-		return 0, nil, fmt.Errorf("vpn: route must be 1..%d", config.MaxRouteID)
-	}
-	return uint32(routeID), rest, nil
 }

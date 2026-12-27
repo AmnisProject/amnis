@@ -150,6 +150,13 @@ func runDNSAdd(args []string, mgr *config.Manager, onReload func()) error {
 }
 
 func runDNSDel(args []string, mgr *config.Manager, onReload func()) error {
+	if err := RejectUnknownFlags(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			RenderLines("Usage: amnis dns del <name-or-url>")
+			return nil
+		}
+		return err
+	}
 	if len(args) < 1 {
 		return errors.New("usage: amnis dns del <name-or-url>")
 	}

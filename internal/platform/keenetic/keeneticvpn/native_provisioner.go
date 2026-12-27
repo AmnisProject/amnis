@@ -36,13 +36,15 @@ const (
 
 // NativeProvisioner manages a native KeeneticOS 5.2+ AmneziaWG 3.1+ tunnel via HTTP RCI and Netlink PBR.
 type NativeProvisioner struct {
-	mu        sync.RWMutex
-	client    rci.KeeneticClient
-	net       netstack.Manager
-	log       *logger.Logger
-	serviceID string
-	routeID   uint32
-	onRefresh func(context.Context)
+	mu           sync.RWMutex
+	client       rci.KeeneticClient
+	net          netstack.Manager
+	log          *logger.Logger
+	serviceID    string
+	routeID      uint32
+	rciIfaceName string
+	kernelIface  string
+	onRefresh    func(context.Context)
 
 	status supervisor.ServiceStatus
 	cfg    *parsers.TransportConfig
@@ -79,6 +81,20 @@ func (p *NativeProvisioner) SetRefreshHook(fn func(context.Context)) {
 
 // ID returns the unique identifier for this VPN payload.
 func (p *NativeProvisioner) ID() string { return p.serviceID }
+
+// KernelInterface returns the active Linux netdev name (e.g. "nwg1") resolved after provisioning.
+func (p *NativeProvisioner) KernelInterface() string {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.kernelIface
+}
+
+// RCIInterface returns the allocated Keenetic RCI interface ID (e.g. "Wireguard1").
+func (p *NativeProvisioner) RCIInterface() string {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.rciIfaceName
+}
 
 // Name returns the human-readable name of the service.
 func (p *NativeProvisioner) Name() string { return "Keenetic Native VPN (" + p.serviceID + ")" }
@@ -140,7 +156,15 @@ func (p *NativeProvisioner) Provision(ctx context.Context, cfg *parsers.Transpor
 		return errors.New("vpn: transport configuration is nil")
 	}
 
-	ifaceName := AmnisPrefix + cfg.Name
+	desc := p.interfaceDescription(cfg)
+	ifaceName, err := p.resolveOrAllocateRCIInterface(ctx, desc)
+	if err != nil {
+		return fmt.Errorf("vpn: failed to allocate RCI interface: %w", err)
+	}
+	p.mu.Lock()
+	p.rciIfaceName = ifaceName
+	p.mu.Unlock()
+
 	p.log.Info("provisioning native AWG 3.1 tunnel",
 		slog.String(logger.KeyOp, logger.OpProvision),
 		slog.String(logger.KeyIface, ifaceName))
@@ -151,6 +175,9 @@ func (p *NativeProvisioner) Provision(ctx context.Context, cfg *parsers.Transpor
 	}
 
 	kernelIface := p.resolveKernelInterface(ctx, ifaceName)
+	p.mu.Lock()
+	p.kernelIface = kernelIface
+	p.mu.Unlock()
 
 	waitCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
@@ -180,11 +207,19 @@ func (p *NativeProvisioner) Provision(ctx context.Context, cfg *parsers.Transpor
 func (p *NativeProvisioner) ReconcilePBR(ctx context.Context) error {
 	p.mu.RLock()
 	cfg := p.cfg
+	rciName := p.rciIfaceName
+	kIface := p.kernelIface
 	p.mu.RUnlock()
 	if cfg == nil {
 		return errors.New("vpn: cannot reconcile PBR without configuration")
 	}
-	return p.applyPBR(ctx, p.resolveKernelInterface(ctx, AmnisPrefix+cfg.Name))
+	if kIface == "" && rciName != "" {
+		kIface = p.resolveKernelInterface(ctx, rciName)
+	}
+	if kIface == "" {
+		return errors.New("vpn: cannot reconcile PBR before interface allocation")
+	}
+	return p.applyPBR(ctx, kIface)
 }
 
 func (p *NativeProvisioner) applyPBR(ctx context.Context, kernelIface string) error {

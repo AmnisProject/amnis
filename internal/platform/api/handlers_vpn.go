@@ -195,6 +195,10 @@ func (s *Server) handleVPNActivePut(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if !s.vpnProfileExists(r.Context(), profile) {
+		writeError(w, http.StatusBadRequest, "VPN profile not found in store or system tunnels")
+		return
+	}
 
 	var prevProfile string
 	var prevRelay *config.RelayConfig
@@ -221,13 +225,8 @@ func (s *Server) handleVPNActivePut(w http.ResponseWriter, r *http.Request) {
 
 	if err := s.deps.ConfigMgr.Update(func(c *config.AmnisConfig) error {
 		nextConn := config.ActiveConnection{
-			ID:        "default",
-			Profile:   profile,
-			Interface: setup.InferSystemTunnelIface(profile),
-			Backend:   backend,
-			Enabled:   true,
-			RouteID:   req.RouteID,
-			Relay:     nextRelay,
+			ID: "default", Profile: profile, Interface: setup.InferSystemTunnelIface(profile),
+			Backend: backend, Enabled: true, RouteID: req.RouteID, Relay: nextRelay,
 		}
 		if len(c.Connections) > 0 {
 			if c.Connections[0].ID != "" {

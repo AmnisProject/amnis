@@ -5,6 +5,7 @@ package cli
 
 import (
 	"errors"
+	"flag"
 	"fmt"
 	"strings"
 
@@ -17,6 +18,10 @@ const vpnRelayUsage = "usage: amnis vpn relay <set <host:port> | on | off | clea
 
 // RunVPNRelay manages Cascade Relay settings on active VPN connections.
 func RunVPNRelay(args []string, mgr *config.Manager, onReload func()) error {
+	if len(args) > 0 && IsHelpFlag(args[0]) {
+		RenderLines(vpnRelayUsage)
+		return nil
+	}
 	if len(args) == 0 || args[0] == "status" {
 		return renderVPNRelayStatus(mgr.Get())
 	}
@@ -25,6 +30,13 @@ func RunVPNRelay(args []string, mgr *config.Manager, onReload func()) error {
 	connID, rest, err := extractConnFlag(args[1:])
 	if err != nil {
 		return err
+	}
+	if flagErr := RejectUnknownFlags(rest); flagErr != nil {
+		if errors.Is(flagErr, flag.ErrHelp) {
+			RenderLines(vpnRelayUsage)
+			return nil
+		}
+		return flagErr
 	}
 
 	var targetProfile string
@@ -158,6 +170,9 @@ func ParseVPNSetArgs(args []string) (source string, relay *config.RelayConfig, e
 	var rawParts []string
 	var relayArg string
 	for i := 0; i < len(args); i++ {
+		if IsHelpFlag(args[i]) {
+			return "", nil, flag.ErrHelp
+		}
 		if args[i] == "--relay" || args[i] == "-relay" {
 			if i+1 >= len(args) {
 				return "", nil, errors.New("flag --relay requires <host:port>")
@@ -169,6 +184,9 @@ func ParseVPNSetArgs(args []string) (source string, relay *config.RelayConfig, e
 		if val, ok := strings.CutPrefix(args[i], "--relay="); ok {
 			relayArg = strings.TrimSpace(val)
 			continue
+		}
+		if strings.HasPrefix(args[i], "-") && args[i] != "-" {
+			return "", nil, fmt.Errorf("unknown flag: %s", args[i])
 		}
 		rawParts = append(rawParts, args[i])
 	}

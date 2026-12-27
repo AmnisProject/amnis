@@ -228,7 +228,7 @@ func cleanupAmnisVPNInterfaces(ctx context.Context, client rci.KeeneticClient, l
 	}
 	deleted := 0
 	for i := range ifaces {
-		if ifaces[i].Type == keeneticvpn.TypeWireguard && strings.HasPrefix(ifaces[i].ID, keeneticvpn.AmnisPrefix) {
+		if keeneticvpn.IsAmnisOwned(&ifaces[i]) {
 			if err := client.DeleteInterface(ctx, ifaces[i].ID); err != nil {
 				l.Warn("failed to delete VPN interface", slog.String("iface", ifaces[i].ID), slog.Any("error", err))
 				continue

@@ -66,6 +66,15 @@ func NewFailoverController(inner FailoverTarget, cfg config.FailoverConfig, slot
 // ID returns the underlying VPN payload identifier.
 func (c *FailoverController) ID() string { return c.inner.ID() }
 
+// KernelInterface returns the active Linux netdev name if the wrapped provisioner exposes it.
+func (c *FailoverController) KernelInterface() string {
+	type ifaceProvider interface{ KernelInterface() string }
+	if kp, ok := c.inner.(ifaceProvider); ok {
+		return kp.KernelInterface()
+	}
+	return ""
+}
+
 // Name returns the underlying VPN payload display name.
 func (c *FailoverController) Name() string { return c.inner.Name() }
 

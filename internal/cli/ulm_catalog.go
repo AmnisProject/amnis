@@ -8,12 +8,14 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"net"
 	"os"
 	"strings"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
 	"github.com/AmnisProject/amnis/internal/core/ulm"
 	"github.com/AmnisProject/amnis/internal/core/ulm/catalog"
+	"github.com/AmnisProject/amnis/internal/platform/atomicfs"
 	"github.com/AmnisProject/amnis/internal/platform/logger"
 	"github.com/AmnisProject/amnis/internal/platform/termui"
 )
@@ -81,6 +83,12 @@ func resolveULMAddListArgs(args []string) (id, name, source string, routeID uint
 		if a == "--bypass" || a == "-bypass" {
 			bypass = true
 			continue
+		}
+		if IsHelpFlag(a) {
+			return "", "", "", 1, flag.ErrHelp
+		}
+		if strings.HasPrefix(a, "-") && a != "-" {
+			return "", "", "", 1, fmt.Errorf("unknown flag: %s", a)
 		}
 		pos = append(pos, a)
 	}
@@ -174,4 +182,61 @@ func syncULMProviders(ctx context.Context, cfg *config.AmnisConfig, ulmGuard ulm
 	SyncBuiltInLists(ctx, cfg, l)
 	coord := NewULMCoordinator(cfg, ulmGuard, l)
 	return coord.RefreshAll(ctx, func() ulm.Engine { return ulm.NewRadixEngine(l.Logger) })
+}
+
+func validateCustomEntry(raw string) (string, error) {
+	d := strings.ToLower(strings.TrimSpace(raw))
+	if d == "" {
+		return "", errors.New("ulm: entry cannot be empty")
+	}
+	if strings.ContainsAny(d, " \t\r\n/\\;|&$`") {
+		if ip, _, err := net.ParseCIDR(d); err == nil && ip.To4() != nil {
+			return d, nil
+		}
+		return "", fmt.Errorf("ulm: invalid domain or IPv4 CIDR %q", raw)
+	}
+	if ip := net.ParseIP(d); ip != nil && ip.To4() != nil {
+		return d, nil
+	}
+	if !strings.Contains(d, ".") || strings.HasPrefix(d, ".") || strings.HasSuffix(d, ".") {
+		return "", fmt.Errorf("ulm: invalid domain %q", raw)
+	}
+	return d, nil
+}
+
+func ensureCustomProvider(customPath string, mgr *config.Manager) error {
+	return mgr.Update(func(c *config.AmnisConfig) error {
+		for _, p := range c.ULM.Providers {
+			if p.ID == "custom-local" {
+				return nil
+			}
+		}
+		c.ULM.Providers = append(c.ULM.Providers, config.ProviderConfig{
+			ID: "custom-local", Name: "Custom Local Domains", URL: customPath, RouteID: 1,
+		})
+		return nil
+	})
+}
+
+func removeCustomDomain(domain, customPath string) error {
+	d := strings.ToLower(strings.TrimSpace(domain))
+	existing, err := os.ReadFile(customPath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	var kept []string
+	for line := range strings.SplitSeq(string(existing), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed != "" && !strings.EqualFold(trimmed, d) {
+			kept = append(kept, trimmed)
+		}
+	}
+	content := ""
+	if len(kept) > 0 {
+		content = strings.Join(kept, "\n") + "\n"
+	}
+	return atomicfs.WriteFile(customPath, []byte(content), 0o644)
 }

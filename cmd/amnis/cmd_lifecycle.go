@@ -91,5 +91,26 @@ func renderServiceLogs(args []string) error {
 func restartIfDaemonRunning() {
 	if isProcessAlive(resolvePIDFile()) {
 		_ = execServiceCommand("restart")
+		return
+	}
+	if _, err := os.Stat(serviceScriptPath); err == nil {
+		renderLines("  " + tui.BadgeWarn("Daemon is not running; start with 'amnis service start' to apply."))
+	}
+}
+
+func restartOrStartDaemon() {
+	if isProcessAlive(resolvePIDFile()) {
+		_ = execServiceCommand("restart")
+		return
+	}
+	if _, err := os.Stat(serviceScriptPath); err != nil {
+		return
+	}
+	if isServicePaused() {
+		renderLines("  " + tui.BadgeWarn("Service is PAUSED; run 'amnis resume' to activate the new VPN profile."))
+		return
+	}
+	if err := execServiceCommand("start"); err != nil {
+		renderLines("  " + tui.BadgeWarn("Saved config, but failed to start daemon: "+err.Error()))
 	}
 }

@@ -90,6 +90,13 @@ func (p *UserspaceProvisioner) SetRouteID(id uint32) {
 // ID returns the unique payload identifier.
 func (p *UserspaceProvisioner) ID() string { return p.serviceID }
 
+// KernelInterface returns the active userspace TUN interface name (e.g. "awg0").
+func (p *UserspaceProvisioner) KernelInterface() string {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.ifaceName
+}
+
 // Name returns the human-readable name of the userspace service.
 func (p *UserspaceProvisioner) Name() string { return "Userspace AWG 3.1 (" + p.serviceID + ")" }
 

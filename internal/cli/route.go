@@ -135,6 +135,13 @@ func runRouteAdd(
 }
 
 func runRouteDel(args []string, mgr *config.Manager, onReload func()) error {
+	if err := RejectUnknownFlags(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			RenderLines("Usage: amnis route del <cidr>")
+			return nil
+		}
+		return err
+	}
 	if len(args) < 1 {
 		return errors.New("usage: amnis route del <cidr>")
 	}

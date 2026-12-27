@@ -25,7 +25,7 @@ func (p *NativeProvisioner) mapToRCIConfig(name string, cfg *parsers.TransportCo
 
 	rciCfg := rci.InterfaceConfig{
 		Name:        name,
-		Description: AmnisVPNDescription,
+		Description: p.interfaceDescription(cfg),
 		Up:          true,
 		IP: &rci.InterfaceIPConf{
 			Global: &rci.InterfaceGlobalConf{Auto: true},

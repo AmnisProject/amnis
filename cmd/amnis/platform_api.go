@@ -100,7 +100,7 @@ func (k *keeneticPlatformAPI) ListSystemTunnels(ctx context.Context) []api.Syste
 	out := make([]api.SystemTunnelInfo, 0)
 	for i := range ifaces {
 		iface := &ifaces[i]
-		if iface.Type != "Wireguard" {
+		if iface.Type != keeneticvpn.TypeWireguard || keeneticvpn.IsAmnisOwned(iface) {
 			continue
 		}
 		out = append(out, rciInterfaceToTunnelInfo(iface))

@@ -9,12 +9,11 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"path/filepath"
-	"strings"
 
+	"github.com/AmnisProject/amnis/internal/cli"
 	"github.com/AmnisProject/amnis/internal/core/config"
+	"github.com/AmnisProject/amnis/internal/core/setup"
 	"github.com/AmnisProject/amnis/internal/core/vpn"
-	"github.com/AmnisProject/amnis/internal/platform/keenetic/keeneticvpn"
 	"github.com/AmnisProject/amnis/internal/platform/rci"
 	"github.com/AmnisProject/amnis/internal/platform/tui"
 )
@@ -28,7 +27,7 @@ func runVPN(ctx context.Context, args []string, cfg *config.AmnisConfig, mgr *co
 			"  inspect [profile] [--json]                            Show tunnel & AWG 3.1+ obfuscation params",
 			"  add <source> [--id name]                              Import a profile into store",
 			"  set <source> [--relay h:p] [--backend auto|native|userspace]  Import & activate primary profile",
-			"  apply <profile> [--backend auto|native|userspace]     Activate an existing profile",
+			"  apply <profile> [--route N] [--backend auto|native|userspace] Activate an existing profile",
 			"  del <profile_name>                                    Remove a profile and reload daemon",
 			"  relay <status|set|on|off|clear> [--conn]              Manage cascade relay override",
 			"  failover <status|set|on|off|clear>                    Manage multi-tunnel & relay auto-failover",
@@ -55,7 +54,7 @@ func runVPN(ctx context.Context, args []string, cfg *config.AmnisConfig, mgr *co
 	case "failover":
 		return runVPNFailover(args[1:], cfg, mgr)
 	case "apply":
-		return runVPNApply(args[1:], mgr)
+		return runVPNApply(ctx, args[1:], mgr, store, client)
 	case "del", "rm":
 		return runVPNDel(args[1:], mgr, store)
 	default:
@@ -82,6 +81,10 @@ func runVPNAdd(ctx context.Context, args []string, store *vpn.Store) error {
 }
 
 func runVPNSet(ctx context.Context, args []string, mgr *config.Manager, store *vpn.Store) error {
+	if len(args) > 0 && isHelpFlag(args[0]) {
+		renderLines("Usage: amnis vpn set <file.conf|vpn://...> [--relay host:port] [--backend auto|native|userspace]")
+		return nil
+	}
 	backendRaw, rest, err := extractBackendFlag(args)
 	if err != nil {
 		return err
@@ -92,6 +95,10 @@ func runVPNSet(ctx context.Context, args []string, mgr *config.Manager, store *v
 	}
 	source, relay, err := parseVPNSetArgs(rest)
 	if err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			renderLines("Usage: amnis vpn set <file.conf|vpn://...> [--relay host:port] [--backend auto|native|userspace]")
+			return nil
+		}
 		return err
 	}
 	filename, err := store.AddFromSource(ctx, "imported", source)
@@ -103,14 +110,14 @@ func runVPNSet(ctx context.Context, args []string, mgr *config.Manager, store *v
 	}
 	if err := mgr.Update(func(c *config.AmnisConfig) error {
 		c.Connections = []config.ActiveConnection{
-			{ID: "default", Profile: filename, Backend: backend, RouteID: 1, Enabled: true, Relay: relay},
+			{ID: "default", Profile: filename, Interface: setup.InferSystemTunnelIface(filename), Backend: backend, RouteID: 1, Enabled: true, Relay: relay},
 		}
 		return nil
 	}); err != nil {
 		_ = store.Delete(filename)
 		return err
 	}
-	restartIfDaemonRunning()
+	restartOrStartDaemon()
 	msg := "Active AmneziaWG 3.1+ profile updated to: " + filename
 	if backend != "" {
 		msg += " [backend=" + backend + "]"
@@ -121,7 +128,8 @@ func runVPNSet(ctx context.Context, args []string, mgr *config.Manager, store *v
 	return renderVPN("  " + tui.BadgeOK(msg))
 }
 
-func runVPNApply(args []string, mgr *config.Manager) error {
+func runVPNApply(ctx context.Context, args []string, mgr *config.Manager, store *vpn.Store, client rci.KeeneticClient) error {
+	const usage = "usage: amnis vpn apply <profile_name|WireguardN> [--route N] [--backend auto|native|userspace]"
 	backendRaw, rest, err := extractBackendFlag(args)
 	if err != nil {
 		return err
@@ -130,64 +138,76 @@ func runVPNApply(args []string, mgr *config.Manager) error {
 	if err != nil {
 		return err
 	}
-	if len(rest) < 1 {
-		return errors.New("usage: amnis vpn apply <profile_name> [--backend auto|native|userspace]")
+	routeID, rest, err := cli.ExtractRouteFlag(rest)
+	if err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			renderLines(usage)
+			return nil
+		}
+		return err
 	}
-	profile := rest[0]
+	if flagErr := cli.RejectUnknownFlags(rest); flagErr != nil {
+		if errors.Is(flagErr, flag.ErrHelp) {
+			renderLines(usage)
+			return nil
+		}
+		return flagErr
+	}
+	if len(rest) != 1 {
+		return errors.New(usage)
+	}
+	profile, iface, err := resolveApplyTarget(ctx, rest[0], store, client)
+	if err != nil {
+		return err
+	}
 	if err := mgr.Update(func(c *config.AmnisConfig) error {
 		for i, conn := range c.Connections {
-			if conn.Profile == profile {
-				c.Connections[i].Enabled = true
-				if backendRaw != "" {
-					c.Connections[i].Backend = backend
-				}
-				return nil
+			if conn.RouteID != routeID && conn.Profile != profile {
+				continue
 			}
+			c.Connections[i].Profile = profile
+			c.Connections[i].Interface = iface
+			c.Connections[i].RouteID = routeID
+			c.Connections[i].Enabled = true
+			if backendRaw != "" {
+				c.Connections[i].Backend = backend
+			}
+			return nil
 		}
-		id := strings.TrimSuffix(profile, filepath.Ext(profile))
-		nextRoute := uint32(1)
-		if n := len(c.Connections) + 1; n > 1 && n <= int(config.MaxRouteID) {
-			nextRoute = uint32(n)
-		} else if len(c.Connections) >= int(config.MaxRouteID) {
-			nextRoute = config.MaxRouteID
+		id := "default"
+		if routeID > 1 {
+			id = fmt.Sprintf("vpn-route-%d", routeID)
 		}
 		c.Connections = append(c.Connections, config.ActiveConnection{
-			ID: id, Profile: profile, Interface: keeneticvpn.AmnisPrefix + id, Backend: backend,
-			Enabled: true, RouteID: nextRoute,
+			ID: id, Profile: profile, Interface: iface, Backend: backend,
+			Enabled: true, RouteID: routeID,
 		})
 		return nil
 	}); err != nil {
 		return err
 	}
-	restartIfDaemonRunning()
+	restartOrStartDaemon()
 	return renderVPN("  " + tui.BadgeOK("Activated VPN profile: "+profile))
 }
 
-func extractBackendFlag(args []string) (backend string, rest []string, err error) {
-	rest = make([]string, 0, len(args))
-	for i := 0; i < len(args); i++ {
-		if args[i] == "--backend" || args[i] == "-backend" {
-			if i+1 >= len(args) {
-				return "", nil, errors.New("flag --backend requires auto|native|userspace")
-			}
-			i++
-			backend = strings.TrimSpace(args[i])
-			continue
-		}
-		if val, ok := strings.CutPrefix(args[i], "--backend="); ok {
-			backend = strings.TrimSpace(val)
-			continue
-		}
-		rest = append(rest, args[i])
-	}
-	return backend, rest, nil
-}
-
 func runVPNDel(args []string, mgr *config.Manager, store *vpn.Store) error {
+	if err := cli.RejectUnknownFlags(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			renderLines("Usage: amnis vpn del <profile_name>")
+			return nil
+		}
+		return err
+	}
 	if len(args) < 1 {
 		return errors.New("usage: amnis vpn del <profile_name>")
 	}
 	profile := args[0]
+	if resolved, err := cli.ResolveStoredProfile(store, profile); err == nil {
+		profile = resolved
+	}
+	if err := store.Delete(profile); err != nil {
+		return err
+	}
 	if err := mgr.Update(func(c *config.AmnisConfig) error {
 		newConns := make([]config.ActiveConnection, 0, len(c.Connections))
 		for _, conn := range c.Connections {
@@ -200,42 +220,6 @@ func runVPNDel(args []string, mgr *config.Manager, store *vpn.Store) error {
 	}); err != nil {
 		return err
 	}
-	if err := store.Delete(profile); err != nil {
-		return err
-	}
 	restartIfDaemonRunning()
 	return renderVPN("  " + tui.BadgeOK("Removed VPN profile: "+profile))
-}
-
-func parseVPNAddArgs(args []string) (id, source string, err error) {
-	fs := flag.NewFlagSet("vpn add", flag.ContinueOnError)
-	fs.StringVar(&id, "id", "", "Custom ID for the profile")
-
-	var flagArgs []string
-	for i := 0; i < len(args); i++ {
-		if strings.HasPrefix(args[i], "-") {
-			flagArgs = append(flagArgs, args[i])
-			if (args[i] == "--id" || args[i] == "-id") && i+1 < len(args) {
-				i++
-				flagArgs = append(flagArgs, args[i])
-			}
-			continue
-		}
-		if source == "" {
-			source = args[i]
-		}
-	}
-	if err := fs.Parse(flagArgs); err != nil {
-		return "", "", err
-	}
-	if source == "" {
-		return "", "", errors.New("usage: amnis vpn add <source> [--id name]")
-	}
-	return id, source, nil
-}
-
-func filepathBase(path string) string {
-	parts := strings.Split(strings.ReplaceAll(path, "\\", "/"), "/")
-	base := parts[len(parts)-1]
-	return strings.TrimSuffix(base, filepath.Ext(base))
 }

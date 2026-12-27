@@ -6,8 +6,8 @@ package cli
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
-	"net"
 	"os"
 	"strings"
 
@@ -62,119 +62,133 @@ func RunULM(
 
 	switch args[0] {
 	case "add-domain":
-		if len(args) < 2 {
-			return errors.New("usage: amnis ulm add-domain <domain-or-cidr>")
-		}
-		if err := addCustomDomain(args[1], customPath, mgr); err != nil {
-			return err
-		}
-		_ = syncULMProviders(ctx, mgr.Get(), ulmGuard, l)
-		callReload(opts.OnReload)
-		return renderULMOutput("  " + termui.BadgeOK("Added custom entry: "+args[1]))
-
+		return runULMAddDomain(ctx, args[1:], customPath, mgr, ulmGuard, l, opts.OnReload)
 	case "remove-domain", "rm-domain", "del-domain":
-		if len(args) < 2 {
-			return errors.New("usage: amnis ulm remove-domain <domain-or-cidr>")
-		}
-		if err := removeCustomDomain(args[1], customPath); err != nil {
-			return err
-		}
-		_ = syncULMProviders(ctx, mgr.Get(), ulmGuard, l)
-		callReload(opts.OnReload)
-		return renderULMOutput("  " + termui.BadgeOK("Removed custom entry: "+args[1]))
-
+		return runULMRemoveDomain(ctx, args[1:], customPath, mgr, ulmGuard, l, opts.OnReload)
 	case "catalog":
 		if HasFlag(args[1:], "--json") {
 			return renderULMCatalogJSON(cfg)
 		}
 		return renderULMCatalog(cfg)
-
 	case "add-list":
-		id, name, rawURL, routeID, err := resolveULMAddListArgs(args[1:])
-		if err != nil {
-			return err
-		}
-		if err := mgr.Update(func(c *config.AmnisConfig) error {
-			for i := range c.ULM.Providers {
-				if c.ULM.Providers[i].ID == id {
-					c.ULM.Providers[i].Name = name
-					c.ULM.Providers[i].URL = rawURL
-					c.ULM.Providers[i].RouteID = routeID
-					return nil
-				}
-			}
-			c.ULM.Providers = append(c.ULM.Providers, config.ProviderConfig{
-				ID: id, Name: name, URL: rawURL, RouteID: routeID,
-			})
-			return nil
-		}); err != nil {
-			return err
-		}
-		SyncBuiltInLists(ctx, mgr.Get(), l)
-		_ = syncULMProviders(ctx, mgr.Get(), ulmGuard, l)
-		callReload(opts.OnReload)
-		return renderULMOutput("  " + termui.BadgeOK("Enabled ULM list: "+id))
-
+		return runULMAddList(ctx, args[1:], mgr, ulmGuard, l, opts.OnReload)
 	case "update":
 		return runULMUpdate(ctx, args[1:], cfg, ulmGuard, l, opts.OnReload)
-
 	case "remove-list", "rm-list", "del-list":
-		if len(args) < 2 {
-			return errors.New("usage: amnis ulm remove-list <id>")
-		}
-		id := strings.TrimSpace(args[1])
-		removed := false
-		if err := mgr.Update(func(c *config.AmnisConfig) error {
-			kept := make([]config.ProviderConfig, 0, len(c.ULM.Providers))
-			for _, p := range c.ULM.Providers {
-				if p.ID == id {
-					removed = true
-					continue
-				}
-				kept = append(kept, p)
-			}
-			c.ULM.Providers = kept
-			return nil
-		}); err != nil {
-			return err
-		}
-		if !removed {
-			return fmt.Errorf("ulm: provider list %q not found", id)
-		}
-		_ = syncULMProviders(ctx, mgr.Get(), ulmGuard, l)
-		callReload(opts.OnReload)
-		return renderULMOutput("  " + termui.BadgeOK("Removed ULM list: "+id))
-
+		return runULMRemoveList(ctx, args[1:], mgr, ulmGuard, l, opts.OnReload)
 	case "sync":
 		if err := syncULMProviders(ctx, cfg, ulmGuard, l); err != nil {
 			return err
 		}
 		callReload(opts.OnReload)
 		return renderULMOutput("  " + termui.BadgeOK("ULM lists synchronized and reloaded."))
-
 	default:
 		return fmt.Errorf("unknown ulm command: %s (expected list|catalog|add-domain|remove-domain|add-list|remove-list|sync|update)", args[0])
 	}
 }
 
-func validateCustomEntry(raw string) (string, error) {
-	d := strings.ToLower(strings.TrimSpace(raw))
-	if d == "" {
-		return "", errors.New("ulm: entry cannot be empty")
-	}
-	if strings.ContainsAny(d, " \t\r\n/\\;|&$`") {
-		if ip, _, err := net.ParseCIDR(d); err == nil && ip.To4() != nil {
-			return d, nil
+func runULMAddDomain(ctx context.Context, args []string, customPath string, mgr *config.Manager, ulmGuard ulm.StreamFetcher, l *logger.Logger, onReload func()) error {
+	if err := RejectUnknownFlags(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			RenderLines("Usage: amnis ulm add-domain <domain-or-cidr>")
+			return nil
 		}
-		return "", fmt.Errorf("ulm: invalid domain or IPv4 CIDR %q", raw)
+		return err
 	}
-	if ip := net.ParseIP(d); ip != nil && ip.To4() != nil {
-		return d, nil
+	if len(args) < 1 {
+		return errors.New("usage: amnis ulm add-domain <domain-or-cidr>")
 	}
-	if !strings.Contains(d, ".") || strings.HasPrefix(d, ".") || strings.HasSuffix(d, ".") {
-		return "", fmt.Errorf("ulm: invalid domain %q", raw)
+	if err := addCustomDomain(args[0], customPath, mgr); err != nil {
+		return err
 	}
-	return d, nil
+	_ = syncULMProviders(ctx, mgr.Get(), ulmGuard, l)
+	callReload(onReload)
+	return renderULMOutput("  " + termui.BadgeOK("Added custom entry: "+args[0]))
+}
+
+func runULMRemoveDomain(ctx context.Context, args []string, customPath string, mgr *config.Manager, ulmGuard ulm.StreamFetcher, l *logger.Logger, onReload func()) error {
+	if err := RejectUnknownFlags(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			RenderLines("Usage: amnis ulm remove-domain <domain-or-cidr>")
+			return nil
+		}
+		return err
+	}
+	if len(args) < 1 {
+		return errors.New("usage: amnis ulm remove-domain <domain-or-cidr>")
+	}
+	if err := removeCustomDomain(args[0], customPath); err != nil {
+		return err
+	}
+	_ = syncULMProviders(ctx, mgr.Get(), ulmGuard, l)
+	callReload(onReload)
+	return renderULMOutput("  " + termui.BadgeOK("Removed custom entry: "+args[0]))
+}
+
+func runULMAddList(ctx context.Context, args []string, mgr *config.Manager, ulmGuard ulm.StreamFetcher, l *logger.Logger, onReload func()) error {
+	id, name, rawURL, routeID, err := resolveULMAddListArgs(args)
+	if err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			RenderLines("Usage: amnis ulm add-list <catalog-id> | amnis ulm add-list <id> <url|path> [--bypass]")
+			return nil
+		}
+		return err
+	}
+	if err := mgr.Update(func(c *config.AmnisConfig) error {
+		for i := range c.ULM.Providers {
+			if c.ULM.Providers[i].ID == id {
+				c.ULM.Providers[i].Name = name
+				c.ULM.Providers[i].URL = rawURL
+				c.ULM.Providers[i].RouteID = routeID
+				return nil
+			}
+		}
+		c.ULM.Providers = append(c.ULM.Providers, config.ProviderConfig{
+			ID: id, Name: name, URL: rawURL, RouteID: routeID,
+		})
+		return nil
+	}); err != nil {
+		return err
+	}
+	SyncBuiltInLists(ctx, mgr.Get(), l)
+	_ = syncULMProviders(ctx, mgr.Get(), ulmGuard, l)
+	callReload(onReload)
+	return renderULMOutput("  " + termui.BadgeOK("Enabled ULM list: "+id))
+}
+
+func runULMRemoveList(ctx context.Context, args []string, mgr *config.Manager, ulmGuard ulm.StreamFetcher, l *logger.Logger, onReload func()) error {
+	if err := RejectUnknownFlags(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			RenderLines("Usage: amnis ulm remove-list <id>")
+			return nil
+		}
+		return err
+	}
+	if len(args) < 1 {
+		return errors.New("usage: amnis ulm remove-list <id>")
+	}
+	id := strings.TrimSpace(args[0])
+	removed := false
+	if err := mgr.Update(func(c *config.AmnisConfig) error {
+		kept := make([]config.ProviderConfig, 0, len(c.ULM.Providers))
+		for _, p := range c.ULM.Providers {
+			if p.ID == id {
+				removed = true
+				continue
+			}
+			kept = append(kept, p)
+		}
+		c.ULM.Providers = kept
+		return nil
+	}); err != nil {
+		return err
+	}
+	if !removed {
+		return fmt.Errorf("ulm: provider list %q not found", id)
+	}
+	_ = syncULMProviders(ctx, mgr.Get(), ulmGuard, l)
+	callReload(onReload)
+	return renderULMOutput("  " + termui.BadgeOK("Removed ULM list: "+id))
 }
 
 // AddCustomDomain validates and appends a domain or IPv4 CIDR to customPath and registers custom-local.
@@ -209,41 +223,4 @@ func addCustomDomain(entry, customPath string, mgr *config.Manager) error {
 		return err
 	}
 	return ensureCustomProvider(customPath, mgr)
-}
-
-func ensureCustomProvider(customPath string, mgr *config.Manager) error {
-	return mgr.Update(func(c *config.AmnisConfig) error {
-		for _, p := range c.ULM.Providers {
-			if p.ID == "custom-local" {
-				return nil
-			}
-		}
-		c.ULM.Providers = append(c.ULM.Providers, config.ProviderConfig{
-			ID: "custom-local", Name: "Custom Local Domains", URL: customPath, RouteID: 1,
-		})
-		return nil
-	})
-}
-
-func removeCustomDomain(domain, customPath string) error {
-	d := strings.ToLower(strings.TrimSpace(domain))
-	existing, err := os.ReadFile(customPath)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil
-		}
-		return err
-	}
-	var kept []string
-	for line := range strings.SplitSeq(string(existing), "\n") {
-		trimmed := strings.TrimSpace(line)
-		if trimmed != "" && !strings.EqualFold(trimmed, d) {
-			kept = append(kept, trimmed)
-		}
-	}
-	content := ""
-	if len(kept) > 0 {
-		content = strings.Join(kept, "\n") + "\n"
-	}
-	return atomicfs.WriteFile(customPath, []byte(content), 0o644)
 }

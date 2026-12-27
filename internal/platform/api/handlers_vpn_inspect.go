@@ -221,3 +221,25 @@ func (s *Server) handleVPNPing(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, report)
 }
+
+func (s *Server) vpnProfileExists(ctx context.Context, profile string) bool {
+	if s.deps.VPNStore == nil && s.deps.Platform == nil {
+		return true
+	}
+	if s.deps.VPNStore != nil {
+		if _, err := s.deps.VPNStore.Get(profile); err == nil {
+			return true
+		}
+	}
+	if s.deps.Platform != nil {
+		tCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		tunnels := s.deps.Platform.ListSystemTunnels(tCtx)
+		cancel()
+		for i := range tunnels {
+			if strings.EqualFold(tunnels[i].Name, profile) || strings.EqualFold(tunnels[i].Iface, profile) {
+				return true
+			}
+		}
+	}
+	return false
+}

@@ -194,36 +194,6 @@ func IsProcessAlive(pidFile string) (int, bool) {
 	return pid, err == nil || errors.Is(err, syscall.EPERM)
 }
 
-// DetectTunnelIface returns the primary active tunnel interface name.
-func DetectTunnelIface(cfg *config.AmnisConfig) string {
-	if cfg != nil {
-		for _, c := range cfg.Connections {
-			if !c.Enabled {
-				continue
-			}
-			if c.Interface != "" {
-				return c.Interface
-			}
-			if strings.HasPrefix(c.Profile, "nwg") || strings.HasPrefix(c.Profile, "awg") {
-				return c.Profile
-			}
-			if after, ok := strings.CutPrefix(c.Profile, "Wireguard"); ok {
-				return "nwg" + after
-			}
-		}
-	}
-	if _, err := net.InterfaceByName("awg0"); err == nil {
-		return "awg0"
-	}
-	ifaces, _ := net.Interfaces()
-	for _, iface := range ifaces {
-		if strings.HasPrefix(iface.Name, "awg") || strings.HasPrefix(iface.Name, "nwg") {
-			return iface.Name
-		}
-	}
-	return "awg0"
-}
-
 func checkFirewallTable(ctx context.Context) (string, error) {
 	if platform.DefaultPaths().Platform == "openwrt" {
 		return "nft inet amnis", exec.CommandContext(ctx, "nft", "list", "table", "inet", "amnis").Run()
