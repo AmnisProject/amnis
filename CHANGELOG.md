@@ -4,6 +4,29 @@ All notable changes to **Amnis** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.8] - 2026-12-28
+
+### Fixed
+- **KeeneticOS 5.2 Native VPN Provisioning & Ownership (`internal/platform/keenetic/keeneticvpn/`, `cmd/amnis/`)**:
+  - Fixed a startup crash on KeeneticOS 5.2 (`RCI error: invalid interface name format: "Amnis_"`, code `6553730`) when importing standard INI `.conf` profiles via `amnis vpn set` (`native` backend). `NativeProvisioner` now allocates/reuses valid `Wireguard<N>` RCI interface IDs tagged via `Description: "Amnis-Native-VPN:<id>"` (preserving router-owned user tunnels such as `Wireguard0`) and tears down only its own interface.
+  - Added unified `keeneticvpn.IsAmnisOwned` across `Teardown`, `amnis uninstall`, `amnis vpn list`, and WebUI `ListSystemTunnels` (preventing Amnis-managed native interfaces from appearing as duplicate system tunnels).
+  - Resolved the active VPN kernel interface (`nwg<N>` / `awg<N>`) **after** `orchestrator.Start()` so `100-amnis-dns` (`AMNIS_FORWARD`, `TCPMSS`) and `ConntrackAccountant` always bind to the real tunnel netdev on `native` tunnels.
+  - Hardened `diag.DetectTunnelIface` (`internal/core/diag/iface.go`) to map `Wireguard<N> -> nwg<N>` and ignore bogus legacy `Amnis_*` strings during `amnis doctor` and `POST /api/v1/vpn/ping`.
+- **CLI Flag/Profile Validation, Auto-Start & OpenWrt Parity (`cmd/amnis/`, `cmd/amnis-wrt/`, `internal/cli/`, `internal/platform/api/`)**:
+  - Added `-h`/`--help` handling and unknown-flag rejection across `vpn set|apply|del|relay`, `dns del`, `route del`, and `ulm` subcommands so flags like `amnis vpn apply --help` can no longer corrupt `amnis.json`.
+  - Validated `amnis vpn apply` and `PUT /api/v1/vpn/active` against `vpn.Store` (with unambiguous `.conf` auto-matching and available-profile error hints) or router system tunnels, added `--route N` support on Keenetic, and removed bogus `Amnis_<id>` interface writes.
+  - Updated `amnis vpn set` / `apply` on Keenetic and OpenWrt to automatically start a stopped/crashed daemon (when installed and not `PAUSED`), and warned explicitly when other config commands run while the daemon is stopped.
+  - Fixed OpenWrt `amnis vpn del` (`internal/cli/vpn_store.go`) to also prune the removed profile from `cfg.Connections` and reload the daemon.
+
+### Changed
+- **Native Mobile & PWA WebUI Redesign (`web/`, `78.9 KB gzip`)**:
+  - Preserved the desktop layout (`> 860px`) unchanged while replacing the cramped wrapping topbar on mobile/PWA (`<= 860px`) with a single-row compact App Bar (`env(safe-area-inset-top)`, active section title, live VPN status indicator) and a native fixed **Bottom Tab Bar** (`env(safe-area-inset-bottom)`, 6 tabs with active pill highlight).
+  - Converted confirm modals into a mobile **Bottom Sheet** (`Overlays.svelte`), positioned toasts above the tab bar, synced `<meta name="theme-color">` with manual dark/light toggles, set `16px` input typography on mobile to prevent iOS Safari auto-zoom, adopted `100dvh` and `overscroll-behavior-y: contain`, and bumped Service Worker cache to `amnis-shell-v3`.
+- **Unified Brand Visuals (`assets/`, `docs/public/`, `README*.md`, `docs/.vitepress/config.mts`)**:
+  - Updated all repository SVG logos, light/dark marks, README/org hero banners, VitePress icons, and WebUI preview headers to the new `A2` hexagonal-valve 3-pipe visual identity with up-to-date Keenetic & OpenWrt + PWA messaging.
+
+---
+
 ## [1.2.7] - 2026-12-27
 
 ### Changed
