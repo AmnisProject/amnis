@@ -4,6 +4,18 @@ All notable changes to **Amnis** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.11] - 2026-12-28
+
+### Fixed
+- **Event-Driven NDM `mangle` Reconcile (`SIGUSR1`), `15s` Drift Watchdog & Deterministic `CONNMARK` Ordering (`internal/platform/keenetic/hook.go`, `cmd/amnis/cmd_maintenance.go`, `internal/platform/netstack/`)**:
+  - Updated `/opt/etc/ndm/netfilter.d/100-amnis-dns` (`table=mangle` and `table=filter`) to send `SIGUSR1` to the running `amnis` daemon whenever KeeneticOS NDM rewrites netfilter tables (such as 5–15 seconds after `Wireguard<N>` bring-up or WAN/PPPoE reconnects).
+  - Added a debounced (`350ms`) `SIGUSR1` handler and a silent `15s` defense-in-depth drift watchdog in `cmd/amnis/cmd_maintenance.go` that immediately restore `AMNIS_MANGLE`, `AMNIS_S2S`, `AMNIS_DEVICES`, route IPSets, and `BlockQUIC` without log spam when rules are intact.
+  - Flushed `AMNIS_MANGLE` before retry rebuilds and guaranteed `CONNMARK --save-mark` always stays at the tail of `AMNIS_MANGLE` after all `MARK` rules (even for single-route configs); wrapped `SetBlockQUIC` in `retryOnChainFlush`.
+- **Strict `AMNIS_MANGLE` & `AMNIS_S2S` Verification in `amnis doctor [3/5]` (`internal/core/diag/doctor_firewall.go`)**:
+  - Replaced the chain-existence-only `iptables -L AMNIS_MANGLE` check with full `iptables -S` validation verifying active `--match-set <ipset> ... -j MARK` rules, `PREROUTING -j AMNIS_MANGLE` jump, and populated `AMNIS_S2S` rules when Site-to-Site subnets are configured, eliminating false-positive `5/5` reports on NDM-flushed empty chains.
+
+---
+
 ## [1.2.10] - 2026-12-28
 
 ### Fixed
