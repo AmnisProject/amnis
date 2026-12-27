@@ -7,8 +7,10 @@ const dict = {
   en: {
     brandSub: 'AmneziaWG 3.1+ Router',
     navDashboard: 'Dashboard',
+    navDashboardShort: 'Home',
     navDns: 'DNS',
     navDevices: 'Devices',
+    navDevicesShort: 'Devices',
     navLists: 'Lists',
     navVpn: 'VPN',
     navDiag: 'System',
@@ -324,8 +326,10 @@ const dict = {
   ru: {
     brandSub: 'Роутер · AmneziaWG 3.1+',
     navDashboard: 'Обзор',
+    navDashboardShort: 'Обзор',
     navDns: 'DNS',
     navDevices: 'Устройства',
+    navDevicesShort: 'Клиенты',
     navLists: 'Списки',
     navVpn: 'VPN',
     navDiag: 'Система',

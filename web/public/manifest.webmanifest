@@ -9,8 +9,8 @@
   "launch_handler": {
     "client_mode": ["navigate-existing", "auto"]
   },
-  "background_color": "#0e1216",
-  "theme_color": "#0e1216",
+  "background_color": "#0e0f12",
+  "theme_color": "#0e0f12",
   "icons": [
     {
       "src": "/icon-192.png",

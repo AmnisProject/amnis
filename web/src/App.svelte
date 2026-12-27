@@ -145,14 +145,16 @@
     getTheme() === 'dark' ? t('themeLight') : getTheme() === 'light' ? t('themeDark') : isDarkEffective() ? t('themeLight') : t('themeDark')
   );
 
-  const navItems: { id: Tab; icon: IconName; label: () => string }[] = [
-    { id: 'dashboard', icon: 'dashboard', label: () => t('navDashboard') },
-    { id: 'dns', icon: 'dns', label: () => t('navDns') },
-    { id: 'devices', icon: 'devices', label: () => t('navDevices') },
-    { id: 'lists', icon: 'lists', label: () => t('navLists') },
-    { id: 'vpn', icon: 'vpn', label: () => t('navVpn') },
-    { id: 'diag', icon: 'diag', label: () => t('navDiag') },
+  const navItems: { id: Tab; icon: IconName; label: () => string; shortLabel: () => string }[] = [
+    { id: 'dashboard', icon: 'dashboard', label: () => t('navDashboard'), shortLabel: () => t('navDashboardShort') },
+    { id: 'dns', icon: 'dns', label: () => t('navDns'), shortLabel: () => t('navDns') },
+    { id: 'devices', icon: 'devices', label: () => t('navDevices'), shortLabel: () => t('navDevicesShort') },
+    { id: 'lists', icon: 'lists', label: () => t('navLists'), shortLabel: () => t('navLists') },
+    { id: 'vpn', icon: 'vpn', label: () => t('navVpn'), shortLabel: () => t('navVpn') },
+    { id: 'diag', icon: 'diag', label: () => t('navDiag'), shortLabel: () => t('navDiag') },
   ];
+
+  const activeNavLabel = $derived(navItems.find((n) => n.id === activeTab)?.label() ?? 'AMNIS');
 
   $effect(() => {
     if (!auth) {
@@ -224,6 +226,10 @@
             <strong>AMNIS</strong>
             {#if auth.version}<span class="ver mono">{auth.version}</span>{/if}
           </span>
+          {#if activeTab !== 'dashboard'}
+            <span class="mobile-section-sep" aria-hidden="true">/</span>
+            <span class="mobile-section-title truncate">{activeNavLabel}</span>
+          {/if}
         </a>
 
         <nav aria-label="Main navigation" class="nav-strip">
@@ -244,6 +250,13 @@
             <span class="badge {globalState.paused ? 'warn' : globalState.vpnActive ? 'stream' : 'err'} hide-sm">
               <span class="dot {!globalState.paused && globalState.vpnActive ? 'pulse' : ''}"></span>
               {globalState.paused ? t('statusPaused') : globalState.vpnActive ? t('statusRunning') : t('vpnDown')}
+            </span>
+            <span
+              class="mobile-status-dot {globalState.paused ? 'warn' : globalState.vpnActive ? 'stream' : 'err'}"
+              title={globalState.paused ? t('statusPaused') : globalState.vpnActive ? t('statusRunning') : t('vpnDown')}
+              aria-label={globalState.paused ? t('statusPaused') : globalState.vpnActive ? t('statusRunning') : t('vpnDown')}
+            >
+              <span class="dot {!globalState.paused && globalState.vpnActive ? 'pulse' : ''}"></span>
             </span>
           {/if}
           <button class="ghost sm" onclick={cycleTheme} aria-label="Switch color theme" title={themeLabel}>
@@ -338,26 +351,43 @@
       <span>·</span>
       <a href="https://github.com/AmnisProject/amnis" target="_blank" rel="noopener noreferrer">Source Code</a>
     </footer>
+
+    <nav aria-label="Mobile navigation" class="mobile-tabbar">
+      {#each navItems as item (item.id)}
+        <button
+          class="tabbar-btn {activeTab === item.id ? 'active' : ''}"
+          aria-current={activeTab === item.id ? 'page' : undefined}
+          onclick={() => navigate(item.id)}
+        >
+          <span class="tabbar-ico">
+            <Icon name={item.icon} size={19} />
+          </span>
+          <span class="tabbar-lbl">{item.shortLabel()}</span>
+        </button>
+      {/each}
+    </nav>
   </div>
 {/if}
 
 <style>
-  .loading { min-height: 100vh; display: grid; place-items: center; }
-  .shell { min-height: 100vh; display: flex; flex-direction: column; }
+  .loading { min-height: 100dvh; display: grid; place-items: center; }
+  .shell { min-height: 100dvh; display: flex; flex-direction: column; }
   .topbar {
     position: sticky; top: 0; z-index: 40;
+    padding-top: env(safe-area-inset-top, 0px);
     background: color-mix(in srgb, var(--bg-card) 92%, transparent);
-    backdrop-filter: blur(10px);
+    backdrop-filter: blur(12px) saturate(1.2);
     border-bottom: 1px solid var(--border);
   }
   .topbar-inner {
     max-width: 1200px; margin: 0 auto; padding: 9px 16px;
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
   }
-  .brand-link { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: var(--text); flex: 0 0 auto; }
-  .brand-text { display: flex; align-items: baseline; gap: 6px; }
+  .brand-link { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: var(--text); flex: 0 1 auto; min-width: 0; }
+  .brand-text { display: flex; align-items: baseline; gap: 6px; flex: 0 0 auto; }
   .brand-text strong { letter-spacing: 0.14em; font-size: 14.5px; color: var(--accent); }
   .ver { font-size: 11px; color: var(--muted); }
+  .mobile-section-sep, .mobile-section-title, .mobile-status-dot, .mobile-tabbar { display: none; }
   .nav-strip { display: flex; align-items: center; justify-content: flex-start; gap: 2px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
   .nav-strip::-webkit-scrollbar { display: none; }
   .nav-btn {
@@ -380,9 +410,87 @@
     .ver { display: none; }
   }
   @media (max-width: 860px) {
-    .topbar-inner { flex-wrap: wrap; padding: 10px 12px 8px; gap: 8px; }
-    .nav-strip { order: 3; width: 100%; padding-top: 6px; border-top: 1px solid var(--border-subtle); }
-    .nav-btn { min-height: 38px; padding: 6px 10px; }
-    .content { padding: 14px 12px 28px; }
+    .topbar-inner {
+      flex-wrap: nowrap;
+      min-height: 52px;
+      padding: 8px max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px));
+      gap: 8px;
+    }
+    .nav-strip { display: none; }
+    .mobile-section-sep { display: inline; color: var(--border); font-weight: 500; font-size: 15px; flex: 0 0 auto; }
+    .mobile-section-title { display: inline; font-size: 14px; font-weight: 600; color: var(--text); }
+    .mobile-status-dot {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 24px; height: 24px; border-radius: 999px;
+      background: var(--bg-elev);
+    }
+    .mobile-status-dot.stream { background: var(--stream-dim); color: var(--stream); }
+    .mobile-status-dot.warn { background: var(--warn-dim); color: var(--warn); }
+    .mobile-status-dot.err { background: var(--err-dim); color: var(--err); }
+    .controls { gap: 2px; }
+    .controls :global(button.sm) { min-width: 36px; min-height: 36px; padding: 6px 8px; }
+    .content {
+      padding: 12px max(12px, env(safe-area-inset-right, 0px)) 16px max(12px, env(safe-area-inset-left, 0px));
+    }
+    .app-footer {
+      padding: 10px 12px calc(76px + env(safe-area-inset-bottom, 0px));
+      font-size: 10.5px;
+      opacity: 0.8;
+    }
+    .mobile-tabbar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 45;
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 2px;
+      padding: 6px max(6px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px));
+      background: color-mix(in srgb, var(--bg-card) 88%, transparent);
+      backdrop-filter: blur(18px) saturate(1.4);
+      -webkit-backdrop-filter: blur(18px) saturate(1.4);
+      border-top: 1px solid var(--border);
+      box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.22);
+    }
+    .tabbar-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-height: 50px;
+      padding: 3px 2px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 500;
+      min-width: 0;
+    }
+    .tabbar-btn:hover { background: transparent; border-color: transparent; color: var(--text); }
+    .tabbar-ico {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 26px;
+      border-radius: 999px;
+      transition: background 0.16s ease, color 0.16s ease;
+    }
+    .tabbar-lbl {
+      font-size: 10px;
+      line-height: 1.15;
+      letter-spacing: -0.015em;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .tabbar-btn.active { color: var(--accent); font-weight: 600; }
+    .tabbar-btn.active .tabbar-ico {
+      background: var(--accent-dim);
+      color: var(--accent);
+    }
   }
 </style>

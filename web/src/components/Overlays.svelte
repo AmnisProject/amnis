@@ -33,7 +33,7 @@
     <div class="modal card" role="dialog" aria-modal="true" aria-labelledby="amnis-modal-title" tabindex="-1" onclick={(e) => e.stopPropagation()}>
       <h2 id="amnis-modal-title">{modal.title}</h2>
       <p class="muted" style="margin: 0 0 16px;">{modal.message}</p>
-      <div class="row" style="justify-content: flex-end;">
+      <div class="row modal-actions" style="justify-content: flex-end;">
         <button type="button" onclick={() => resolveConfirm(false)}>{t('cancel')}</button>
         <button
           type="button"
@@ -78,10 +78,41 @@
     inset: 0;
     z-index: 100;
     background: rgba(8, 9, 12, 0.65);
-    backdrop-filter: blur(3px);
+    backdrop-filter: blur(4px);
     display: grid;
     place-items: center;
     padding: 16px;
   }
   .modal { width: 100%; max-width: 420px; box-shadow: var(--shadow); }
+
+  @media (max-width: 860px) {
+    .toast-stack {
+      left: 12px;
+      right: 12px;
+      bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+      max-width: none;
+    }
+  }
+  @media (max-width: 720px) {
+    .backdrop {
+      align-items: end;
+      padding: 0;
+    }
+    .modal {
+      max-width: none;
+      border-radius: 18px 18px 0 0;
+      border-bottom: 0;
+      padding: 18px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+      animation: amnis-sheet-up 0.18s ease-out;
+    }
+    .modal-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+  }
+  @keyframes amnis-sheet-up {
+    from { transform: translateY(24px); opacity: 0.7; }
+    to { transform: translateY(0); opacity: 1; }
+  }
 </style>

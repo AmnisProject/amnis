@@ -463,7 +463,12 @@
   .ram-bar { height: 6px; border-radius: 99px; background: var(--border); overflow: hidden; margin-top: 2px; }
   .ram-fill { height: 100%; background: var(--accent); border-radius: 99px; }
   @media (max-width: 640px) {
+    .hero-status { padding: 12px 13px; }
+    .hero-meta { font-size: 12px; word-break: break-word; }
+    .traffic-totals { gap: 14px; justify-content: space-between; }
     .meta-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stat-box { min-height: 68px; gap: 4px; }
+    .stat-val { font-size: 19px; }
     .kpi { font-size: 22px; }
   }
 </style>

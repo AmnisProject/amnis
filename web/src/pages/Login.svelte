@@ -103,13 +103,13 @@
 
 <style>
   .login-wrap {
-    min-height: 100vh;
+    min-height: 100dvh;
     display: grid;
     place-items: center;
-    padding: 24px 16px;
+    padding: calc(24px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px));
     position: relative;
   }
-  .top-actions { position: absolute; top: 14px; right: 16px; }
+  .top-actions { position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); right: 16px; }
   .login-stack {
     width: 100%;
     max-width: 400px;
@@ -117,6 +117,10 @@
     flex-direction: column;
     align-items: center;
     gap: 20px;
+  }
+  @media (max-width: 480px) {
+    .login-stack { gap: 14px; }
+    .login-hero { gap: 8px; }
   }
   .login-hero {
     display: flex;

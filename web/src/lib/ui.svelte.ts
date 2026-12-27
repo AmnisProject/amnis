@@ -29,12 +29,23 @@ function readTheme(): ThemeMode {
   return 'auto';
 }
 
+function syncThemeColorMeta(mode: ThemeMode): void {
+  const isLight =
+    mode === 'light' ||
+    (mode === 'auto' && window.matchMedia('(prefers-color-scheme: light)').matches);
+  const color = isLight ? '#f6f5f2' : '#0e0f12';
+  document.querySelectorAll('meta[name="theme-color"]').forEach((el) => {
+    el.setAttribute('content', color);
+  });
+}
+
 function applyTheme(mode: ThemeMode): void {
   if (mode === 'auto') {
     delete document.documentElement.dataset.theme;
   } else {
     document.documentElement.dataset.theme = mode;
   }
+  syncThemeColorMeta(mode);
   try {
     localStorage.setItem('amnis_theme', mode);
   } catch {

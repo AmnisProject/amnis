@@ -3,7 +3,7 @@
 // Zero-Trust PWA Service Worker: caches immutable static App Shell assets only;
 // /api/* and SSE streams remain strictly NetworkOnly.
 
-const CACHE_NAME = 'amnis-shell-v2';
+const CACHE_NAME = 'amnis-shell-v3';
 const ICON_ASSETS = [
   '/favicon.svg',
   '/favicon-32.png',
