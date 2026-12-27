@@ -141,3 +141,34 @@ func ResolveOwnedKernelInterface(ctx context.Context, client rci.KeeneticClient,
 	}
 	return "", true
 }
+
+type interfaceConfigReader interface {
+	GetInterfaceConfig(ctx context.Context, name string) (*rci.RunningInterfaceConfig, error)
+}
+
+// verifyAppliedASC reads back show/rc/interface/<name> after EnsureInterface to confirm
+// KeeneticOS actually persisted AWG 3.1+ wireguard.asc parameters instead of silently
+// leaving a plain-WireGuard tunnel that drops all handshakes (RX: 0 B).
+func (p *NativeProvisioner) verifyAppliedASC(ctx context.Context, ifaceName string, want rci.InterfaceConfig) error {
+	if want.Wireguard == nil || want.Wireguard.ASC == nil || want.Wireguard.ASC.HeaderProtectionKey == "" {
+		return nil
+	}
+	reader, ok := p.client.(interfaceConfigReader)
+	if !ok {
+		return nil
+	}
+	applied, err := reader.GetInterfaceConfig(ctx, ifaceName)
+	if err != nil {
+		p.log.Warn("failed to read back native wireguard.asc config",
+			slog.String(logger.KeyIface, ifaceName),
+			slog.Any(logger.KeyError, err))
+		return nil
+	}
+	if applied == nil || applied.Wireguard == nil || applied.Wireguard.ASC == nil ||
+		strings.TrimSpace(applied.Wireguard.ASC.HeaderProtectionKey) == "" {
+		_ = p.client.DeleteInterface(ctx, ifaceName)
+		_ = p.client.Save(ctx)
+		return fmt.Errorf("vpn: KeeneticOS RCI did not persist AWG 3.1+ wireguard.asc on %s (HeaderProtectionKey missing); switch to '--backend userspace'", ifaceName)
+	}
+	return nil
+}

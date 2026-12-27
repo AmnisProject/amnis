@@ -99,6 +99,7 @@ fi
 if [ "${table}" = "mangle" ] && [ "${AMNIS_MODE}" != "paused" ] && amnis_is_running; then
     /opt/sbin/iptables -w -t mangle -N AMNIS_MANGLE 2>/dev/null || true
     /opt/sbin/iptables -w -t mangle -N AMNIS_DEVICES 2>/dev/null || true
+    /opt/sbin/iptables -w -t mangle -N AMNIS_S2S 2>/dev/null || true
     /opt/sbin/iptables -w -t mangle -C PREROUTING -i "${AMNIS_BRIDGE}" -j AMNIS_MANGLE 2>/dev/null || \
         /opt/sbin/iptables -w -t mangle -I PREROUTING 1 -i "${AMNIS_BRIDGE}" -j AMNIS_MANGLE 2>/dev/null || true
     if ip link show "${AMNIS_VPN_IFACE}" >/dev/null 2>&1; then

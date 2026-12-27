@@ -24,9 +24,10 @@ func (p *NativeProvisioner) mapToRCIConfig(name string, cfg *parsers.TransportCo
 	}
 
 	rciCfg := rci.InterfaceConfig{
-		Name:        name,
-		Description: p.interfaceDescription(cfg),
-		Up:          true,
+		Name:          name,
+		Description:   p.interfaceDescription(cfg),
+		SecurityLevel: &rci.InterfaceSecurityLevel{Public: true},
+		Up:            true,
 		IP: &rci.InterfaceIPConf{
 			Global: &rci.InterfaceGlobalConf{Auto: true},
 			MTU:    mtu,
@@ -74,13 +75,13 @@ func (p *NativeProvisioner) mapToRCIConfig(name string, cfg *parsers.TransportCo
 // mapObfuscation maps AmneziaWG 3.1+ Mode A parameters into the Keenetic RCI ASC structure.
 func (p *NativeProvisioner) mapObfuscation(cfg *parsers.TransportConfig) *rci.WGObfuscation {
 	asc := &rci.WGObfuscation{
-		Jc:   obfsFlexString(cfg.Obfs, "Jc"),
-		Jmin: obfsFlexString(cfg.Obfs, "Jmin"),
-		Jmax: obfsFlexString(cfg.Obfs, "Jmax"),
-		S1:   obfsFlexString(cfg.Obfs, "S1"),
-		S2:   obfsFlexString(cfg.Obfs, "S2"),
-		S3:   obfsFlexString(cfg.Obfs, "S3"),
-		S4:   obfsFlexString(cfg.Obfs, "S4"),
+		Jc:   obfsIntPtr(cfg.Obfs, "Jc"),
+		Jmin: obfsIntPtr(cfg.Obfs, "Jmin"),
+		Jmax: obfsIntPtr(cfg.Obfs, "Jmax"),
+		S1:   obfsIntPtr(cfg.Obfs, "S1"),
+		S2:   obfsIntPtr(cfg.Obfs, "S2"),
+		S3:   obfsIntPtr(cfg.Obfs, "S3"),
+		S4:   obfsIntPtr(cfg.Obfs, "S4"),
 		H1:   obfsFlexString(cfg.Obfs, "H1"),
 		H2:   obfsFlexString(cfg.Obfs, "H2"),
 		H3:   obfsFlexString(cfg.Obfs, "H3"),
@@ -92,11 +93,12 @@ func (p *NativeProvisioner) mapObfuscation(cfg *parsers.TransportConfig) *rci.WG
 		I5:   obfsFlexString(cfg.Obfs, "I5"),
 	}
 
-	if hpk := string(obfsFlexString(cfg.Obfs, "HeaderProtectionKey")); hpk != "" {
+	hpk := string(obfsFlexString(cfg.Obfs, "HeaderProtectionKey"))
+	if hpk != "" {
 		asc.HeaderProtectionKey = hpk
 	}
-	asc.RandomTrailers = obfsBool(cfg.Obfs, "RandomTrailers")
-	asc.DisableCookies = obfsBool(cfg.Obfs, "DisableCookies")
+	asc.RandomTrailers = obfsBoolIntPtr(cfg.Obfs, "RandomTrailers", hpk != "")
+	asc.DisableCookies = obfsBoolIntPtr(cfg.Obfs, "DisableCookies", hpk != "")
 
 	asc.ContentPaddingAdditionStart, asc.ContentPaddingAdditionEnd = obfsIntRange(cfg.Obfs, "ContentPaddingAddition")
 	asc.RekeyAfterTimeStart, asc.RekeyAfterTimeEnd = obfsIntRange(cfg.Obfs, "RekeyAfterTime")
@@ -106,6 +108,44 @@ func (p *NativeProvisioner) mapObfuscation(cfg *parsers.TransportConfig) *rci.WG
 	asc.MaxHandshakeAttemptsStart, asc.MaxHandshakeAttemptsEnd = obfsIntRange(cfg.Obfs, "MaxHandshakeAttempts")
 
 	return asc
+}
+
+func obfsIntPtr(obfs map[string]any, key string) *int {
+	v, ok := obfs[key]
+	if !ok || v == nil {
+		return nil
+	}
+	switch val := v.(type) {
+	case int:
+		return new(val)
+	case int64:
+		return new(int(val))
+	case float64:
+		return new(int(val))
+	case string:
+		n, err := strconv.Atoi(strings.TrimSpace(val))
+		if err == nil {
+			return new(n)
+		}
+	case []string:
+		if len(val) > 0 {
+			if n, err := strconv.Atoi(strings.TrimSpace(val[0])); err == nil {
+				return new(n)
+			}
+		}
+	}
+	return nil
+}
+
+func obfsBoolIntPtr(obfs map[string]any, key string, includeZero bool) *int {
+	_, present := obfs[key]
+	if !present && !includeZero {
+		return nil
+	}
+	if obfsBool(obfs, key) {
+		return new(1)
+	}
+	return new(0)
 }
 
 func obfsFlexString(obfs map[string]any, key string) flex.String {

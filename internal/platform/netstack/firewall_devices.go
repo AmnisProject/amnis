@@ -51,6 +51,16 @@ func (m *iptablesManager) supportsMACMatch(ctx context.Context) bool {
 // ApplyDeviceRules atomically refreshes the AMNIS_DEVICES subchain without disrupting AMNIS_MANGLE.
 // Direct-only devices ACCEPT out of mangle (bypassing amnis_unlock); full-VPN devices set fwmark.
 func (m *iptablesManager) ApplyDeviceRules(ctx context.Context, ipset IPSetManager, rules []DeviceRule) (string, error) {
+	var backend string
+	err := m.retryOnChainFlush(ctx, "firewall-devices", func() error {
+		var applyErr error
+		backend, applyErr = m.applyDeviceRulesOnce(ctx, ipset, rules)
+		return applyErr
+	})
+	return backend, err
+}
+
+func (m *iptablesManager) applyDeviceRulesOnce(ctx context.Context, ipset IPSetManager, rules []DeviceRule) (string, error) {
 	_ = m.run(ctx, "-t", tableMangle, "-N", devicesChain)
 	if err := m.run(ctx, "-t", tableMangle, "-F", devicesChain); err != nil {
 		return "", fmt.Errorf("firewall: flush %s: %w", devicesChain, err)

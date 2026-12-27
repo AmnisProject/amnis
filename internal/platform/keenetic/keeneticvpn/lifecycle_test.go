@@ -209,3 +209,52 @@ func TestResolveOwnedKernelInterface_BUG06(t *testing.T) {
 		t.Fatalf("expected (\"\", true), got (%q, %v)", got, auth)
 	}
 }
+
+type mockConfigReaderClient struct {
+	*rcitest.MockClient
+	rcCfg *rci.RunningInterfaceConfig
+}
+
+func (m *mockConfigReaderClient) GetInterfaceConfig(_ context.Context, _ string) (*rci.RunningInterfaceConfig, error) {
+	return m.rcCfg, nil
+}
+
+func TestNativeProvisioner_VerifyAppliedASC_FailsFastOnMissingASC_BUG07(t *testing.T) {
+	t.Parallel()
+	l := logger.NewDiscard()
+	base := rcitest.NewMockClient()
+	var deleted []string
+	base.DeleteInterfaceFunc = func(_ context.Context, name string) error {
+		deleted = append(deleted, name)
+		return nil
+	}
+	client := &mockConfigReaderClient{
+		MockClient: base,
+		rcCfg:      &rci.RunningInterfaceConfig{Wireguard: &rci.WGConfig{ASC: nil}},
+	}
+	p := NewNativeProvisioner("default", client, netstacktest.NewMockManager(), l)
+	p.SetConfig(&parsers.TransportConfig{
+		Protocol: parsers.ProtoAWG,
+		Endpoint: "198.51.100.10:443",
+		Auth:     map[string]string{"PublicKey": "pubkey"},
+		Obfs:     map[string]any{"HeaderProtectionKey": "dGVzdC1ocGsta2V5LWF3ZzMxLW1vZGVhLTAwMDAwMDA="},
+	})
+
+	if err := p.Start(context.Background()); err == nil {
+		t.Fatal("expected fail-fast error when RCI dropped wireguard.asc")
+	}
+	if len(deleted) != 1 || deleted[0] != "Wireguard0" {
+		t.Fatalf("expected rolled-back interface deletion, got %v", deleted)
+	}
+
+	// Succeeds when RCI persisted HeaderProtectionKey in wireguard.asc.
+	deleted = nil
+	client.rcCfg = &rci.RunningInterfaceConfig{
+		Wireguard: &rci.WGConfig{
+			ASC: &rci.WGObfuscation{HeaderProtectionKey: "dGVzdC1ocGsta2V5LWF3ZzMxLW1vZGVhLTAwMDAwMDA="},
+		},
+	}
+	if err := p.Start(context.Background()); err != nil {
+		t.Fatalf("expected Start to succeed when wireguard.asc persisted, got: %v", err)
+	}
+}

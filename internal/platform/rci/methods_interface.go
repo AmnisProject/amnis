@@ -68,6 +68,18 @@ func (c *Client) EnsureInterface(ctx context.Context, cfg InterfaceConfig) error
 	return err
 }
 
+// GetInterfaceConfig reads the persisted running-config object for a single interface via show/rc/interface/<name>.
+func (c *Client) GetInterfaceConfig(ctx context.Context, name string) (*RunningInterfaceConfig, error) {
+	if err := validateNDMToken("iface", name); err != nil {
+		return nil, err
+	}
+	var cfg RunningInterfaceConfig
+	if err := c.getJSON(ctx, "show/rc/interface/"+name, &cfg); err != nil {
+		return nil, err
+	}
+	return &cfg, nil
+}
+
 // DeleteInterface removes a network interface from NDM configuration.
 func (c *Client) DeleteInterface(ctx context.Context, name string) error {
 	if err := validateNDMToken("iface", name); err != nil {

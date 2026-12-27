@@ -173,7 +173,9 @@ func (p *NativeProvisioner) Provision(ctx context.Context, cfg *parsers.Transpor
 	if err := p.client.EnsureInterface(ctx, rciCfg); err != nil {
 		return fmt.Errorf("vpn: failed to ensure interface via RCI: %w", err)
 	}
-
+	if err := p.verifyAppliedASC(ctx, ifaceName, rciCfg); err != nil {
+		return err
+	}
 	kernelIface := p.resolveKernelInterface(ctx, ifaceName)
 	p.mu.Lock()
 	p.kernelIface = kernelIface

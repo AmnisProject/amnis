@@ -4,6 +4,7 @@
 package keeneticvpn
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/AmnisProject/amnis/pkg/parsers"
@@ -90,11 +91,66 @@ func TestNativeProvisioner_MapObfuscation(t *testing.T) {
 	}
 
 	asc := p.mapObfuscation(cfg)
-	if asc.Jc.Value() != "123" {
-		t.Errorf("Expected Jc 123, got %s", asc.Jc.Value())
+	if asc.Jc == nil || *asc.Jc != 123 {
+		t.Errorf("Expected Jc 123, got %v", asc.Jc)
 	}
 	if asc.H1.Value() != "1" || asc.H2.Value() != "2" {
 		t.Error("H-params mapping failed")
+	}
+}
+
+func TestNativeProvisioner_MapObfuscation_JSONSchema_BUG07(t *testing.T) {
+	t.Parallel()
+	p := &NativeProvisioner{serviceID: "default"}
+	cfg := &parsers.TransportConfig{
+		Protocol: parsers.ProtoAWG,
+		Endpoint: "198.51.100.10:443",
+		MTU:      1340,
+		Auth:     map[string]string{"PublicKey": "pubkey", "PrivateKey": "privkey"},
+		Obfs: map[string]any{
+			"Jc":                     "12",
+			"Jmin":                   "18",
+			"Jmax":                   "906",
+			"S1":                     "27",
+			"S2":                     "27",
+			"S3":                     "27",
+			"S4":                     "27",
+			"H1":                     "1",
+			"H2":                     "2",
+			"H3":                     "3",
+			"H4":                     "4",
+			"I1":                     "<b 0x01>",
+			"HeaderProtectionKey":    "dGVzdC1ocGsta2V5LWF3ZzMxLW1vZGVhLTAwMDAwMDA=",
+			"ContentPaddingAddition": "0-48",
+			"RandomTrailers":         "true",
+			"DisableCookies":         "true",
+		},
+	}
+
+	raw, err := json.Marshal(p.mapToRCIConfig("Wireguard1", cfg))
+	if err != nil {
+		t.Fatalf("marshal RCI config: %v", err)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatalf("unmarshal RCI config: %v", err)
+	}
+	sec, _ := decoded["security-level"].(map[string]any)
+	if pub, _ := sec["public"].(bool); !pub {
+		t.Fatalf("expected security-level.public=true, got %v", decoded["security-level"])
+	}
+	wg, _ := decoded["wireguard"].(map[string]any)
+	asc, _ := wg["asc"].(map[string]any)
+	for _, intKey := range []string{"jc", "jmin", "jmax", "s1", "s2", "s3", "s4", "content-padding-addition-start", "content-padding-addition-end", "random-trailers", "disable-cookies"} {
+		if _, ok := asc[intKey].(float64); !ok {
+			t.Errorf("expected wireguard.asc.%s to be JSON number, got %T (%v)", intKey, asc[intKey], asc[intKey])
+		}
+	}
+	if asc["random-trailers"] != float64(1) || asc["disable-cookies"] != float64(1) {
+		t.Fatalf("expected random-trailers=1 and disable-cookies=1, got %v / %v", asc["random-trailers"], asc["disable-cookies"])
+	}
+	if asc["h1"] != "1" || asc["header-protection-key"] != "dGVzdC1ocGsta2V5LWF3ZzMxLW1vZGVhLTAwMDAwMDA=" {
+		t.Fatalf("unexpected string fields in asc: %+v", asc)
 	}
 }
 

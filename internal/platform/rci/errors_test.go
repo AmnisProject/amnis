@@ -34,6 +34,17 @@ func TestInspectResponse(t *testing.T) {
 			errMsg:  "simple error",
 		},
 		{
+			name:    "NestedWireguardASCStatusError_BUG07",
+			body:    `{"description":{"status":[{"status":"message","message":"ok"}]},"wireguard":{"asc":{"status":[{"status":"error","code":"6553612","message":"argument parse error"}]}}}`,
+			wantErr: true,
+			errMsg:  "wireguard.asc",
+		},
+		{
+			name:    "NestedShowInterfaceStatusUpNoFalsePositive",
+			body:    `{"Wireguard0":{"id":"Wireguard0","wireguard":{"status":"up","peer":[{"online":false}]}}}`,
+			wantErr: false,
+		},
+		{
 			name:    "InvalidJSON",
 			body:    `{invalid}`,
 			wantErr: false, // InspectResponse returns nil if JSON is invalid (might be raw data)

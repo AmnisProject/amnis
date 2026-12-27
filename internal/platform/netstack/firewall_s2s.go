@@ -23,7 +23,12 @@ func (m *iptablesManager) ApplySubnetRules(ctx context.Context, rules []SubnetRu
 		m.cleanupSubnets(ctx)
 		return nil
 	}
+	return m.retryOnChainFlush(ctx, "firewall-s2s", func() error {
+		return m.applySubnetRulesOnce(ctx, rules)
+	})
+}
 
+func (m *iptablesManager) applySubnetRulesOnce(ctx context.Context, rules []SubnetRule) error {
 	_ = m.run(ctx, "-t", tableMangle, "-N", amnisChain)
 	_ = m.run(ctx, "-t", tableMangle, "-N", s2sChain)
 	_ = m.run(ctx, "-t", tableMangle, "-F", s2sChain)

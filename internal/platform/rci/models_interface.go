@@ -99,13 +99,26 @@ type WGPeerStatus struct {
 
 // InterfaceConfig represents the RCI payload for creating or updating an interface.
 type InterfaceConfig struct {
-	Name        string           `json:"name,omitempty"`
-	Description string           `json:"description,omitempty"`
-	Up          bool             `json:"up,omitempty"`
-	Down        bool             `json:"down,omitempty"`
-	IP          *InterfaceIPConf `json:"ip,omitempty"`
-	Wireguard   *WGConfig        `json:"wireguard,omitempty"`
-	Schedule    *flex.No         `json:"schedule,omitempty"`
+	Name          string                  `json:"name,omitempty"`
+	Description   string                  `json:"description,omitempty"`
+	SecurityLevel *InterfaceSecurityLevel `json:"security-level,omitempty"`
+	Up            bool                    `json:"up,omitempty"`
+	Down          bool                    `json:"down,omitempty"`
+	IP            *InterfaceIPConf        `json:"ip,omitempty"`
+	Wireguard     *WGConfig               `json:"wireguard,omitempty"`
+	Schedule      *flex.No                `json:"schedule,omitempty"`
+}
+
+// InterfaceSecurityLevel configures the Keenetic firewall security zone of an interface.
+type InterfaceSecurityLevel struct {
+	Public bool `json:"public,omitempty"`
+}
+
+// RunningInterfaceConfig decodes the persisted NDM configuration from GET /rci/show/rc/interface/<name>.
+type RunningInterfaceConfig struct {
+	Description string    `json:"description,omitempty"`
+	Up          bool      `json:"up,omitempty"`
+	Wireguard   *WGConfig `json:"wireguard,omitempty"`
 }
 
 // InterfaceIPConf handles IP-specific settings.
@@ -147,15 +160,17 @@ type WGConfig struct {
 }
 
 // WGObfuscation represents AmneziaWG 3.1+ Mode A (asc) parameters (31 RCI fields on KeeneticOS 5.2+).
+// KeeneticOS 5.2 RCI expects integer values for jc/jmin/jmax/s1..s4, timer ranges, random-trailers (0|1),
+// and disable-cookies (0|1), while h1..h4, i1..i5, and header-protection-key are strings.
 type WGObfuscation struct {
-	Jc   flex.String `json:"jc,omitempty"`
-	Jmin flex.String `json:"jmin,omitempty"`
-	Jmax flex.String `json:"jmax,omitempty"`
+	Jc   *int `json:"jc,omitempty"`
+	Jmin *int `json:"jmin,omitempty"`
+	Jmax *int `json:"jmax,omitempty"`
 
-	S1 flex.String `json:"s1,omitempty"`
-	S2 flex.String `json:"s2,omitempty"`
-	S3 flex.String `json:"s3,omitempty"`
-	S4 flex.String `json:"s4,omitempty"`
+	S1 *int `json:"s1,omitempty"`
+	S2 *int `json:"s2,omitempty"`
+	S3 *int `json:"s3,omitempty"`
+	S4 *int `json:"s4,omitempty"`
 
 	H1 flex.String `json:"h1,omitempty"`
 	H2 flex.String `json:"h2,omitempty"`
@@ -169,8 +184,8 @@ type WGObfuscation struct {
 	I5 flex.String `json:"i5,omitempty"`
 
 	HeaderProtectionKey         string `json:"header-protection-key,omitempty"`
-	RandomTrailers              bool   `json:"random-trailers,omitempty"`
-	DisableCookies              bool   `json:"disable-cookies,omitempty"`
+	RandomTrailers              *int   `json:"random-trailers,omitempty"`
+	DisableCookies              *int   `json:"disable-cookies,omitempty"`
 	ContentPaddingAdditionStart *int   `json:"content-padding-addition-start,omitempty"`
 	ContentPaddingAdditionEnd   *int   `json:"content-padding-addition-end,omitempty"`
 	RekeyAfterTimeStart         *int   `json:"rekey-after-time-start,omitempty"`

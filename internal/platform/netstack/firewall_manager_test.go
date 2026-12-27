@@ -218,3 +218,42 @@ func TestFirewallManager_ApplyMangleRules_RetriesAfterNDMFlush_BUG04(t *testing.
 		t.Fatalf("expected AMNIS_MANGLE recreated on retry (2 times), got %d", fc.createCounts)
 	}
 }
+
+type flakyTargetCommander struct {
+	flushedOnce bool
+	devCreates  int
+}
+
+func (c *flakyTargetCommander) Run(_ context.Context, _ string, args ...string) ([]byte, error) {
+	joined := strings.Join(args, " ")
+	if joined == "-t mangle -N AMNIS_DEVICES" {
+		c.devCreates++
+		return nil, nil
+	}
+	if slices.Contains(args, "-C") {
+		return []byte("Bad rule"), errors.New("exit status 1")
+	}
+	// Simulate iptables v1.4.21 Kernel 4.9 error when NDM flushes AMNIS_DEVICES before -j AMNIS_DEVICES.
+	if !c.flushedOnce && joined == "-t mangle -A AMNIS_MANGLE -j AMNIS_DEVICES" {
+		c.flushedOnce = true
+		return []byte("iptables v1.4.21: Couldn't load target `AMNIS_DEVICES':No such file or directory"), errors.New("exit status 2")
+	}
+	return nil, nil
+}
+
+func TestFirewallManager_ApplyMangleRules_RetriesOnCouldntLoadTarget_BUG08(t *testing.T) {
+	t.Parallel()
+	fc := &flakyTargetCommander{}
+	mgr := &iptablesManager{
+		log:        logger.NewDiscard(),
+		exec:       fc,
+		retryDelay: -1,
+	}
+
+	if err := mgr.ApplyMangleRules(context.Background(), 0x64, "amnis_unlock"); err != nil {
+		t.Fatalf("ApplyMangleRules should recover from Couldn't load target, got: %v", err)
+	}
+	if !fc.flushedOnce || fc.devCreates != 2 {
+		t.Fatalf("expected retry recreating AMNIS_DEVICES twice, got flushed=%v creates=%d", fc.flushedOnce, fc.devCreates)
+	}
+}
