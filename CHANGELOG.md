@@ -4,6 +4,15 @@ All notable changes to **Amnis** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.13] - 2026-12-28
+
+### Fixed
+- **Default ULM OTA Feed Host Whitelist (`BUG-12`, `internal/platform/network/policy.go`)**:
+  - Added exact host `amnisproject.github.io` to `network.NewDefaultPolicy().AllowedDomains` so `amnis ulm update` works out of the box against the default GitHub Pages feed (`https://amnisproject.github.io/amnis/lists/manifest.json`) on both Keenetic and OpenWrt while keeping arbitrary `*.github.io` origins blocked.
+  - Added `TestTrustPolicy_AllowsCatalogURLs` in `internal/platform/network/policy_test.go` to ensure `manifest.json`, all built-in catalog artifacts, and all external catalog provider URLs stay aligned with `TrustPolicy`.
+
+---
+
 ## [1.2.12] - 2026-12-28
 
 ### Fixed
