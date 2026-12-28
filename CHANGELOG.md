@@ -4,6 +4,24 @@ All notable changes to **Amnis** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.17] - 2026-12-28
+
+### Fixed
+- **Unified Built-in ULM List Paths & Automatic Legacy Migration (`BUG-15`, `lists/catalog.yaml`, `internal/core/ulm/catalog/`, `internal/cli/`, `cmd/`)**:
+  - Unified all 10 built-in `local_path` entries in `lists/catalog.yaml` to the flat `ConfigDir` layout (`/opt/etc/amnis/<file>`) matching `Entry.ResolvedLocalPath()` and enforced flat paths in `ValidateCatalog` (`task lists:lint`).
+  - Added idempotent `NormalizeBuiltinProviderPaths` / `MigrateBuiltinProviderPaths` (plus legacy `/lists/` path recognition in `ByLocalPath`) invoked on daemon startup (Keenetic & OpenWrt), `amnis ulm sync`, `amnis ulm update`, and WebUI list updates so existing routers automatically migrate legacy `/opt/etc/amnis/lists/amnis-*.list` entries in `amnis.json` and read the exact files updated by SHA-256 OTA feeds.
+- **Direct Service Command Readiness Wait & `S96amnis` Cleanup (`BUG-16`, `cmd/amnis/`, `cmd/amnis-wrt/cmd_service.go`, `internal/platform/deploy/keenetic/S96amnis`)**:
+  - Routed direct `amnis service start|restart|pause|resume`, `amnis start` background launch, and OpenWrt `service start|restart` through readiness-marker cleanup + `waitDaemonReady` (`12s`), eliminating post-restart races in `amnis service restart && amnis doctor`.
+  - Cleared `/var/run/amnis.ready` in `S96amnis stop` (including `kill -9` fallback) and `uninstallService`.
+- **Full DNS Query Log Hydration Metadata (`BUG-17`, `internal/core/dns/`, `internal/platform/api/sse_hydrate.go`, `internal/platform/logger/constants.go`)**:
+  - Emitted compact optional attributes (`device`, `list`, `route_id`, `upstream`, up to 4 `ips`) via `LogAttrs` in `component=dns-query` records and parsed them back in `parseDNSQueryLogLine()` so post-restart hydrated cards in **DNS Query** preserve matched list pills, resolved IPs, device names, and upstreams.
+- **WebUI OTA Built-in List Feed Parity (`BUG-18`, `internal/platform/api/handlers_ulm.go`, `cmd/amnis/cmd_webui.go`, `cmd/amnis-wrt/cmd_daemon_wiring.go`)**:
+  - Wired `ULMFetcher` into `api.Deps` and updated `POST /api/v1/ulm/update` to run SHA-256 verified `cat.UpdateFromFeed` for active built-in lists (with legacy path migration) before hot-reloading external lists.
+- **DNS Inspector Built-in DoH Label & Log Permissions (`BUG-19`, `web/src/pages/DnsInspector.svelte`, `web/public/sw.js`, `internal/platform/logger/rotating_file.go`)**:
+  - Mapped `builtin-doh` upstream labels through `t('dnsUpstreamBuiltinDoh')` in `DnsInspector.svelte` (matching `Dashboard.svelte`), bumped `sw.js` cache to `amnis-shell-v6`, and enforced `0600` permissions on existing and rotated log files via `Chmod`.
+
+---
+
 ## [1.2.16] - 2026-12-28
 
 ### Fixed
