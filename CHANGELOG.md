@@ -4,6 +4,27 @@ All notable changes to **Amnis** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.12] - 2026-12-28
+
+### Fixed
+- **Bidirectional Site-to-Site Inbound Forwarding (`BUG-11`, `internal/core/config/`, `internal/platform/netstack/`, `internal/platform/openwrt/`, `internal/platform/keenetic/`, `internal/core/diag/`)**:
+  - Extended `network.site_to_site_subnets` entries with optional `allow_inbound` (`*bool`, defaults to `true` when omitted so existing configs work bidirectionally out of the box; opt out via `--no-inbound` in CLI or the `LAN ↔ VPN` / `LAN → VPN` toggle in WebUI).
+  - **Keenetic (`native` & `userspace`)**: added a dedicated `filter/AMNIS_S2S_IN` chain linked from `AMNIS_FORWARD` (ahead of KeeneticOS `_NDM_SL_FORWARD` while keeping `Wireguard<N>` at `security-level public`) with strictly scoped `-i <vpnIface> -s <cidr> -o <anchorBridge> -j ACCEPT` rules, automatically reconciled on NDM `SIGUSR1` and verified by the `15s` drift watchdog and `amnis doctor [3/5]`.
+  - **OpenWrt (`fw4`/`nftables`)**: added matching scoped inbound rules `iifname <vpnIface> ip saddr <cidr> oifname <anchorBridge> accept` to both `table inet amnis` (`forward`) and `table inet fw4` (`/usr/share/nftables.d/chain-pre/forward/100-amnis-vpn.nft` + live handles).
+- **System Tunnel Inspection via RCI Running Config (`cmd/amnis/platform_api.go`, `internal/platform/rci/models_running.go`, `internal/platform/api/`)**:
+  - Enriched `ListSystemTunnels` by merging `GET /rci/show/rc/interface/<id>` with runtime `show/interface` status so router-managed tunnels (e.g. `Wireguard0`) expose description, endpoint, IP address, MTU, keepalive, and non-secret AmneziaWG 3.1+ `wireguard.asc` parameters (`Jc..H4`, `CPS I1–I5`, `HeaderProtection`/`DisableCookies` flags) even when offline, with a clear read-only banner in the UI inspector.
+- **CLI & API Failover `--backup` Normalization (`internal/cli/vpn_failover.go`, `internal/platform/api/handlers_vpn_failover.go`)**:
+  - Normalized `--backup` profile names via `ResolveStoredProfile` (matching unambiguous `.conf` suffixes) and failed fast when the specified backup profile does not exist in `vpn.Store`.
+
+### Changed
+- **WebUI VPN Page, Failover Card & Contextual Help Overhaul (`web/`, `86.1 KB gzip`)**:
+  - Fixed `.grid-2` and `.grid-3` desktop CSS grid behavior (`repeat(2/3, minmax(0, 1fr))` above `720px`) so desktop forms never wrap into awkward 3+1 layouts.
+  - Redesigned `VpnFailoverCard.svelte` with a live `Primary ● → Backup ○` chain badge, fixed 2+3 column rows (non-shifting backup selector with empty-store hint), explicit `Failback check (min)` input for `failback_interval_sec`, inline hints, dirty-state badge, and one-click **Save & Apply Now**.
+  - Rebuilt `Vpn.svelte` into a 3-zone layout: **Active Tunnel Hero** (status, `Route 1 · Table 100`, traffic, Ping, linked Backup), **Profile Vault** (`PRIMARY`/`BACKUP`/`STANDBY`/`SYSTEM` badges, separate read-only `Inspect`, explicit `Set Primary` / `Set as Backup`, protected `Delete`, and collapsible `+ Import Profile` panel), and **Execution Mode & Cascade Relay** with one-click **Save & Apply Now**.
+  - Added a zero-dependency `HelpTip.svelte` popover component and concise EN/RU contextual explanations across VPN, Lists, DNS Settings, Devices, and Site-to-Site.
+
+---
+
 ## [1.2.11] - 2026-12-28
 
 ### Fixed

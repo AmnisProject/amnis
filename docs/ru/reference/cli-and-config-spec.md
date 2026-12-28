@@ -37,7 +37,7 @@ amnis [глобальные флаги] <команда> [параметры]
 | `amnis devices [list\|set\|reset] [--json]` | Список клиентов LAN (`RCI show ip hotspot` на Keenetic · `ubus`/DHCP/ARP на OpenWrt), MAC-политики (`split`, `full`, `direct`) и FastNAT-safe учёт VPN-трафика. |
 | `amnis webui [status\|enable\|disable\|passwd]` | Включение/отключение единого локального WebUI (`br0:9780` на Keenetic · `br-lan:9780` на OpenWrt), QR-код и смена пароля (`bcrypt`). |
 | `amnis dns [list\|add\|del\|doh\|doh-builtin\|quic\|zone] [--json]` | Доверенные DoH-серверы, `ForceDoH`, встроенный Go DoH (`doh-builtin on\|off`), приватные зоны Split-DNS (`zone list\|add\|del`) и VPN-блокировка QUIC (`quic on\|off`). |
-| `amnis route [list\|add\|del] [--json]` | Маршрутизация подсетей Site-to-Site RFC1918 (`AMNIS_S2S` / `chain s2s` до обхода LAN, с анти-lockout проверкой). |
+| `amnis route [list\|add\|del] [--json]` | Маршрутизация подсетей Site-to-Site RFC1918 (`AMNIS_S2S` / `amnis_s2s` исходящий + `AMNIS_S2S_IN` / `fw4` входящий по умолчанию; `--no-inbound` для одностороннего режима, с анти-lockout проверкой). |
 | `amnis service <start\|stop\|restart\|status\|pause\|resume\|logs\|uninstall>` | Управление init-скриптом (`S96amnis` или `procd`), просмотр логов (`logs [--queries\|--resources] [--level info\|warn\|error]`) или удаление. |
 | `amnis probe [--trace <domain>] [--json]` | Инвентаризация роутера или живая трассировка домена: ULM (`Matched List`) → DNS → IPSet/`nft` → PBR. |
 | `amnis collect [-o <archive.tar.gz>]` | Сбор обезличенного (`[REDACTED]`) архива диагностики (конфиг, `iptables-save` или `nft list table inet amnis`, маршруты, логи). |
@@ -65,7 +65,7 @@ amnis [глобальные флаги] <команда> [параметры]
 - `network.anchor_interface` — управляемый сегмент (`br0` или `br2..br9` на Keenetic; `br-lan` на OpenWrt).
 - `network.disable_ipv6` — отключение IPv6 и вырезание `AAAA`-записей (`true` по умолчанию).
 - `network.block_quic` — блокировка `UDP/443` строго для VPN-трафика (фикс видео в SmartTube/AndroidTV).
-- `network.site_to_site_subnets` — подсети Site-to-Site (`cidr`, `route_id`, `comment`), маршрутизируемые до обхода RFC1918 (с анти-lockout проверкой LAN).
+- `network.site_to_site_subnets` — подсети Site-to-Site (`cidr`, `route_id`, `comment`, `allow_inbound`), маршрутизируемые до обхода RFC1918 (с анти-lockout проверкой LAN); `allow_inbound` по умолчанию `true` (разрешает входящий `FORWARD` VPN → LAN строго для указанных CIDR; `false` — только исходящий).
 - `dns.force_doh` / `dns.builtin_doh` / `dns.upstreams` / `dns.split_zones` / `dns.local_upstream` — доверенные DoH-апстримы, встроенный Go DoH (RFC 8484 — включается автоматически с `force_doh` на OpenWrt), приватные зоны Split-DNS (`domain → ip:port`) и опциональный локальный AdGuard Home.
 - `active_connections[]` — активные туннели (`profile`, `interface`, `backend`, `route_id`, опциональные `relay` и `failover { enabled, mode, backup_profile, fail_threshold, cooldown_sec, auto_failback }`).
 - `devices[]` — политики устройств по MAC (`mac`, `mode`: `split` | `full` | `direct`, `route_id`, `name`).
