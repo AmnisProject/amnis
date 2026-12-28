@@ -49,6 +49,7 @@ func NewDefaultPolicy() *TrustPolicy {
 		AllowedDomains: []string{
 			"github.com",
 			"raw.githubusercontent.com",
+			"amnisproject.github.io",
 			"antifilter.download",
 			"antifilter.network",
 			"bitbucket.org",

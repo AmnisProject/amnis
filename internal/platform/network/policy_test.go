@@ -7,7 +7,10 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/AmnisProject/amnis/internal/core/ulm/catalog"
 )
 
 func TestTrustPolicy_ValidateURL(t *testing.T) {
@@ -21,6 +24,8 @@ func TestTrustPolicy_ValidateURL(t *testing.T) {
 	}{
 		{"Allowed Domain", "https://github.com/AmnisProject", false},
 		{"Allowed Subdomain", "https://raw.githubusercontent.com/user/repo", false},
+		{"Allowed Default OTA Feed Host", "https://amnisproject.github.io/amnis/lists/manifest.json", false},
+		{"Blocked Arbitrary GitHub Pages", "https://evil.github.io/amnis/lists/manifest.json", true},
 		{"Blocked Domain", "https://malicious.com/config", true},
 		{"Insecure Protocol", "http://github.com", true},
 		{"SSRF Attempt Local", "https://192.168.1.1/config", true},
@@ -37,6 +42,50 @@ func TestTrustPolicy_ValidateURL(t *testing.T) {
 				t.Errorf("ValidateURL() error = %v, wantErr %v", err, tt.wantErr)
 			}
 		})
+	}
+}
+
+func TestTrustPolicy_AllowsCatalogURLs(t *testing.T) {
+	t.Parallel()
+	p := NewDefaultPolicy()
+	cat := catalog.MustLoad()
+
+	base := strings.TrimRight(strings.TrimSpace(cat.FeedBaseURL), "/")
+	if base == "" {
+		t.Fatal("catalog FeedBaseURL must not be empty")
+	}
+
+	checkAllowed := func(t *testing.T, raw string) {
+		t.Helper()
+		u, err := url.Parse(raw)
+		if err != nil {
+			t.Fatalf("url.Parse(%q) failed: %v", raw, err)
+		}
+		if err := p.ValidateURL(u); err != nil {
+			t.Errorf("ValidateURL(%q) rejected catalog URL: %v", raw, err)
+		}
+	}
+
+	t.Run("manifest.json", func(t *testing.T) {
+		t.Parallel()
+		checkAllowed(t, base+"/manifest.json")
+	})
+
+	for _, entry := range cat.All() {
+		switch entry.Kind {
+		case catalog.KindBuiltin:
+			raw := base + "/" + strings.TrimLeft(entry.File, "/")
+			t.Run("builtin/"+entry.ID, func(t *testing.T) {
+				t.Parallel()
+				checkAllowed(t, raw)
+			})
+		case catalog.KindExternal:
+			raw := entry.URL
+			t.Run("external/"+entry.ID, func(t *testing.T) {
+				t.Parallel()
+				checkAllowed(t, raw)
+			})
+		}
 	}
 }
 
