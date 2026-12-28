@@ -4,6 +4,24 @@ All notable changes to **Amnis** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.15] - 2026-12-28
+
+### Fixed
+- **Live DNS Query Inspector History Hydration, Segment Context & SSE Eviction (`BUG-13`, `internal/platform/api/sse*.go`, `web/src/pages/DnsInspector.svelte`)**:
+  - Hydrated `SSEBroker.recent` on Control API startup with up to the last `100` `component=dns-query` entries from `amnis-queries.log` so **DNS Query** retains recent history across daemon restarts and OTA upgrades.
+  - Added `context` metadata (`anchor_interface`, `anchor_cidrs`, `active_clients_on_anchor`, `client_remote_ip`, `client_in_anchor`, `hydrated`) to `GET /api/v1/dns/recent` and surfaced an informative segment banner in `DnsInspector.svelte` for Split-Wi-Fi (`br2` vs `br0`) and zero-client states.
+  - Raised `maxSSESubs` from `4` to `8` with oldest-subscriber eviction instead of silent `429` deadlocks across mobile PWA + desktop tabs, paired with an automatic `3.5s` `/api/v1/dns/recent` polling fallback in WebUI when SSE cannot connect.
+- **CLI Daemon Reload Readiness Wait (`BUG-14`, `cmd/amnis/cmd_lifecycle.go`, `cmd/amnis-wrt/cmd_service.go`)**:
+  - Waited up to `8s` via `waitDaemonReady` after Keenetic (`S96amnis`) and OpenWrt (`procd`) CLI restarts/starts so chained commands such as `amnis ulm sync && amnis doctor` observe a fully ready DNS proxy and data plane.
+
+### Changed
+- **WebUI Mobile DNS Inspector, Filter Lists Grid & DNS Latency Card (`UI-01`, `UI-02`, `UI-03`, `web/`, `90.0 KB gzip`)**:
+  - **Mobile DNS Inspector (`UI-01`)**: compact toolbar with collapsible device filter and single-row horizontally scrollable status pills; redesigned mobile query cards with domain + route pill header, structured metadata chips (timestamp, latency, proto/upstream, matched list), visible resolved IP preview (`1–2 IPs +N`), client row, and equal-width quick-fix buttons.
+  - **Filter Lists Geometry (`UI-02`)**: added `scrollbar-gutter: stable`, `min-width: 0; width: 100%` on grid tracks/panels/`.list-item`, non-shrinking badges, and a stable search + horizontally scrollable category toolbar to eliminate horizontal width jitter.
+  - **Dashboard DNS Latency & Sparkline (`UI-03`)**: skipped zero-query idle ticks in `Sparkline.svelte` (dashed bridges, active-sample `min`/`max`, time-window label, touch/pointer scrubbing) and reworked the `DNS Latency` card with active `min`/`max` caption, visual **VPN vs Direct** split bar, and compact non-colliding upstream rows.
+
+---
+
 ## [1.2.14] - 2026-12-28
 
 ### Fixed
