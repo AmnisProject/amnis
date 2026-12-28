@@ -5,7 +5,14 @@
   import { toast } from '../lib/ui.svelte';
   import Icon from '../components/Icon.svelte';
   import DnsSettings from './DnsSettings.svelte';
-  import type { DeviceInfo, DevicesResponse, DNSConfigResponse, QueryEvent } from '../lib/types';
+  import type {
+    DeviceInfo,
+    DevicesResponse,
+    DNSConfigResponse,
+    DNSInspectorContext,
+    DNSRecentResponse,
+    QueryEvent,
+  } from '../lib/types';
 
   interface Props {
     initialDevice?: string;
@@ -20,29 +27,77 @@
   let pending = $state<QueryEvent[]>([]);
   let knownDevices = $state<DeviceInfo[]>([]);
   let dnsCfg = $state<DNSConfigResponse | null>(null);
+  let dnsCtx = $state<DNSInspectorContext | null>(null);
   let deviceFilter = $state('');
   let statusFilter = $state('ALL');
   let search = $state('');
   let live = $state(true);
   let hovering = $state(false);
-  let sseState = $state<'connecting' | 'connected' | 'reconnecting'>('connecting');
+  let showMobileFilters = $state(false);
+  let sseState = $state<'connecting' | 'connected' | 'polling' | 'reconnecting'>('connecting');
   let loading = $state(true);
   let busyDomain = $state('');
 
   $effect(() => {
     deviceFilter = initialDevice;
+    if (initialDevice) showMobileFilters = true;
   });
 
   $effect(() => {
     void api.get<DNSConfigResponse>('/api/v1/dns/config').then((c) => { dnsCfg = c; }).catch(() => {});
   });
 
+  function eventKey(ev: QueryEvent): string {
+    return `${ev.ts}|${ev.client_ip}|${ev.domain}|${ev.took_us}|${ev.status}`;
+  }
+
+  function mergeRecent(incoming: QueryEvent[]): void {
+    if (!incoming.length) return;
+    const seen = new Set(events.map(eventKey));
+    const fresh = incoming.filter((ev) => !seen.has(eventKey(ev)));
+    if (fresh.length === 0) return;
+    if (!live || hovering) {
+      const pSeen = new Set(pending.map(eventKey));
+      const add = fresh.filter((ev) => !pSeen.has(eventKey(ev)));
+      if (add.length > 0) pending = [...add, ...pending].slice(0, 100);
+      return;
+    }
+    events = [...fresh, ...events].slice(0, 180);
+  }
+
   $effect(() => {
     if (subTab !== 'live') return;
 
+    let pollTimer: number | null = null;
+    const stopPolling = () => {
+      if (pollTimer !== null) {
+        window.clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    };
+    const startPolling = () => {
+      if (pollTimer !== null) return;
+      sseState = 'polling';
+      pollTimer = window.setInterval(() => {
+        if (document.hidden) return;
+        void api
+          .get<DNSRecentResponse>('/api/v1/dns/recent')
+          .then((r) => {
+            if (r.context) dnsCtx = r.context;
+            mergeRecent(r.events ?? []);
+          })
+          .catch(() => {
+            sseState = 'reconnecting';
+          });
+      }, 3500);
+    };
+
     loading = true;
     void Promise.all([
-      api.get<{ events: QueryEvent[] }>('/api/v1/dns/recent').then((r) => { events = r.events ?? []; }),
+      api.get<DNSRecentResponse>('/api/v1/dns/recent').then((r) => {
+        events = r.events ?? [];
+        dnsCtx = r.context ?? null;
+      }),
       api.get<DevicesResponse>('/api/v1/devices').then((r) => { knownDevices = r.devices ?? []; }),
       api.get<DNSConfigResponse>('/api/v1/dns/config').then((c) => { dnsCfg = c; }),
     ]).catch((err) => {
@@ -53,12 +108,21 @@
 
     sseState = 'connecting';
     const es = new EventSource('/api/v1/dns/stream');
-    es.onopen = () => { sseState = 'connected'; };
-    es.onerror = () => { sseState = 'reconnecting'; };
+    es.onopen = () => {
+      stopPolling();
+      sseState = 'connected';
+    };
+    es.onerror = () => {
+      startPolling();
+    };
     es.addEventListener('dns_query', (msg) => {
+      stopPolling();
       sseState = 'connected';
       try {
         const ev = JSON.parse((msg as MessageEvent).data) as QueryEvent;
+        if (dnsCtx?.hydrated) {
+          dnsCtx = { ...dnsCtx, hydrated: false };
+        }
         if (!live || hovering) {
           pending = [ev, ...pending].slice(0, 100);
           return;
@@ -68,7 +132,10 @@
         // ignore malformed SSE frame
       }
     });
-    return () => es.close();
+    return () => {
+      stopPolling();
+      es.close();
+    };
   });
 
   function flushPending() {
@@ -113,10 +180,27 @@
         e.domain.toLowerCase().includes(q) ||
         e.client_ip.includes(q) ||
         (e.device_name ?? '').toLowerCase().includes(q) ||
-        (e.list_name ?? '').toLowerCase().includes(q)
+        (e.list_name ?? '').toLowerCase().includes(q) ||
+        (e.ips ?? []).some((ip) => ip.includes(q))
       );
     });
   });
+
+  const segmentLabel = $derived.by(() => {
+    if (!dnsCtx?.anchor_interface) return '';
+    const cidr = dnsCtx.anchor_cidrs?.[0];
+    return cidr ? `${dnsCtx.anchor_interface} · ${cidr}` : dnsCtx.anchor_interface;
+  });
+
+  const showSegmentBanner = $derived(
+    Boolean(
+      dnsCtx?.anchor_interface &&
+        (filtered.length === 0 ||
+          dnsCtx.hydrated ||
+          !dnsCtx.client_in_anchor ||
+          dnsCtx.active_clients_on_anchor === 0),
+    ),
+  );
 
   function matchesTargetDomain(fqdn: string, target: string): boolean {
     const d = fqdn.toLowerCase().replace(/\.$/, '');
@@ -222,12 +306,32 @@
       <DnsSettings />
     </section>
   {:else}
-    <section class="card stack">
-      <div class="between">
-        <div class="row" style="flex: 1; min-width: 240px;">
+    <section class="card stack dns-card">
+      <div class="dns-toolbar">
+        <div class="dns-search-row">
+          <input
+            aria-label={t('searchDomain')}
+            class="dns-search-input"
+            bind:value={search}
+            placeholder={t('searchDomain')}
+          />
+          <button
+            type="button"
+            class="sm mobile-filter-btn {deviceFilter ? 'accent-btn' : ''}"
+            aria-expanded={showMobileFilters}
+            onclick={() => (showMobileFilters = !showMobileFilters)}
+            title={t('dnsFiltersBtn')}
+          >
+            <Icon name="devices" size={14} />
+            <span class="hide-xs">{t('dnsFiltersBtn')}</span>
+            {#if deviceFilter}<span class="dot"></span>{/if}
+          </button>
+        </div>
+
+        <div class="dns-device-wrap {showMobileFilters ? 'open' : ''}">
           <select
             aria-label={t('allDevices')}
-            style="flex: 0 1 240px; min-width: 170px;"
+            class="dns-device-select"
             value={deviceFilter}
             onchange={(e) => {
               deviceFilter = (e.currentTarget as HTMLSelectElement).value;
@@ -239,48 +343,72 @@
               <option value={ip}>{label}</option>
             {/each}
           </select>
-          <input
-            aria-label={t('searchDomain')}
-            style="flex: 1; min-width: 180px;"
-            bind:value={search}
-            placeholder={t('searchDomain')}
-          />
         </div>
 
-        <div class="row">
+        <div class="dns-actions-row">
           {#if hovering && live}
-            <span class="badge accent">{t('hoverPaused')}{pending.length ? ` (+${pending.length})` : ''}</span>
+            <span class="badge accent hide-sm">{t('hoverPaused')}{pending.length ? ` (+${pending.length})` : ''}</span>
           {/if}
           <button
-            class="sm {live && sseState === 'connected' ? 'stream' : ''}"
+            class="sm {live && (sseState === 'connected' || sseState === 'polling') ? 'stream' : ''}"
             aria-pressed={live}
             onclick={toggleLive}
           >
             <span class="dot {live && sseState === 'connected' ? 'pulse' : ''}"></span>
             {#if !live}
               {t('ssePaused')}{pending.length ? ` (+${pending.length})` : ''}
+            {:else if sseState === 'polling'}
+              {t('ssePolling')}
             {:else if sseState === 'reconnecting'}
               {t('sseReconnecting')}
             {:else}
               {t('sseConnected')}
             {/if}
           </button>
-          <button class="sm" onclick={() => { events = []; pending = []; }}>
-            <Icon name="trash" size={14} /> {t('clearLog')}
+          <button
+            class="sm"
+            onclick={() => { events = []; pending = []; }}
+            aria-label={t('clearLog')}
+            title={t('clearLog')}
+          >
+            <Icon name="trash" size={14} />
+            <span class="hide-xs">{t('clearLog')}</span>
           </button>
         </div>
       </div>
 
-      <div class="row" style="gap: 6px;">
+      <div class="status-strip" role="group" aria-label="Status filters">
         {#each statuses as st (st)}
           <button
-            class="sm {statusFilter === st ? 'primary' : ''}"
+            class="sm status-pill {statusFilter === st ? 'primary' : ''}"
             onclick={() => (statusFilter = st)}
           >
             {statusLabel(st)}
           </button>
         {/each}
       </div>
+
+      {#if showSegmentBanner && dnsCtx}
+        <div class="segment-bar">
+          <div class="segment-head">
+            <span class="badge mono">{t('dnsSegmentLabel')}: {segmentLabel}</span>
+            <span class="badge mono {dnsCtx.active_clients_on_anchor > 0 ? 'ok' : 'warn'}">
+              {dnsCtx.active_clients_on_anchor} {t('dnsSegmentClients')}
+            </span>
+          </div>
+          {#if dnsCtx.hydrated}
+            <div class="segment-note muted">{t('dnsHydratedHint')}</div>
+          {/if}
+          {#if !dnsCtx.client_in_anchor && dnsCtx.client_remote_ip}
+            <div class="segment-note muted">
+              {t('dnsSegmentOtherLan')} (<span class="mono">{dnsCtx.client_remote_ip}</span>).
+            </div>
+          {/if}
+          {#if dnsCtx.active_clients_on_anchor === 0 && filtered.length === 0}
+            <div class="segment-note muted">{t('dnsSegmentNoClients')}</div>
+          {/if}
+        </div>
+      {/if}
 
       {#if loading}
         <div class="stack" style="gap: 10px;">
@@ -312,10 +440,10 @@
               {#each filtered as ev, idx (`${ev.ts}-${ev.domain}-${idx}`)}
                 {const root = $derived(extractRootDomain(ev.domain))}
                 {const isSub = $derived(root !== ev.domain.toLowerCase())}
+                {const ips = $derived(ev.ips ?? [])}
                 <tr>
                   <td class="col-time mono muted hide-sm">{formatTime(ev.ts)}</td>
                   <td class="col-client mono">
-                    <span class="show-sm muted">{formatTime(ev.ts)} · </span>
                     <span class="client-name">{ev.device_name || ev.client_ip}</span>
                     {#if ev.device_name}
                       <span class="client-ip muted">{ev.client_ip}</span>
@@ -323,8 +451,18 @@
                   </td>
                   <td class="col-domain mono">
                     <div class="domain-name">{ev.domain}</div>
-                    <div class="domain-meta muted">
-                      {(ev.took_us / 1000).toFixed(1)} ms · {ev.proto}{#if ev.upstream} · {ev.upstream}{/if}{#if ev.list_name} · <span style="color: var(--stream);">{ev.list_name}</span>{/if}
+                    <div class="domain-chips">
+                      <span class="meta-chip show-sm-chip">{formatTime(ev.ts)}</span>
+                      <span class="meta-chip">{(ev.took_us / 1000).toFixed(1)} ms</span>
+                      <span class="meta-chip">{ev.proto}{#if ev.upstream} · {ev.upstream}{/if}</span>
+                      {#if ev.list_name}
+                        <span class="meta-chip list-chip">{ev.list_name}</span>
+                      {/if}
+                      {#if ips.length > 0}
+                        <span class="meta-chip ip-chip show-sm-chip">
+                          {ips.slice(0, 2).join(', ')}{#if ips.length > 2} +{ips.length - 2}{/if}
+                        </span>
+                      {/if}
                     </div>
                   </td>
                   <td class="col-status">
@@ -332,9 +470,11 @@
                       {statusLabel(ev.status)}{ev.status === 'HIT' && ev.route_id > 1 ? ` #${ev.route_id}` : ''}
                     </span>
                   </td>
-                  <td class="col-ips mono muted hide-sm">{(ev.ips ?? []).slice(0, 2).join(', ') || '—'}</td>
+                  <td class="col-ips mono muted hide-sm">
+                    {ips.slice(0, 2).join(', ') || '—'}{#if ips.length > 2} <span class="muted">+{ips.length - 2}</span>{/if}
+                  </td>
                   <td class="col-action">
-                    <div class="row" style="gap: 6px; flex-wrap: wrap;">
+                    <div class="action-row">
                       {#if ev.status === 'PASS' || ev.status === 'BYPASS'}
                         <button
                           class="sm"
@@ -389,49 +529,127 @@
 </div>
 
 <style>
+  .dns-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .dns-search-row { display: flex; align-items: center; gap: 6px; flex: 1 1 220px; min-width: 0; }
+  .dns-search-input { flex: 1; min-width: 0; }
+  .dns-device-wrap { flex: 0 1 230px; min-width: 170px; }
+  .dns-device-select { width: 100%; }
+  .dns-actions-row { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+  .mobile-filter-btn { display: none; flex: 0 0 auto; }
+  .accent-btn { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+
+  .status-strip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .status-pill { flex: 0 0 auto; white-space: nowrap; }
+
+  .segment-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-inset);
+    border: 1px solid var(--border-subtle);
+  }
+  .segment-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .segment-note { font-size: 12.5px; line-height: 1.4; }
+
   .col-time, .col-ips { font-size: 12.5px; white-space: nowrap; }
   .col-client { font-size: 13px; white-space: nowrap; }
   .client-ip { display: block; font-size: 11.5px; }
   .col-domain { overflow-wrap: anywhere; }
   .domain-name { font-size: 13.5px; font-weight: 500; }
-  .domain-meta { font-size: 11.5px; margin-top: 2px; }
-  .show-sm { display: none; }
+  .domain-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 4px; }
+  .meta-chip {
+    display: inline-flex;
+    align-items: center;
+    font-size: 11px;
+    line-height: 1.2;
+    color: var(--muted);
+    background: var(--bg-elev);
+    border: 1px solid var(--border-subtle);
+    border-radius: 5px;
+    padding: 2px 6px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .list-chip { color: var(--stream); background: var(--stream-dim); border-color: transparent; font-weight: 500; }
+  .ip-chip { color: var(--text); }
+  .show-sm-chip { display: none; }
+  .action-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
   @media (max-width: 720px) {
-    .show-sm { display: inline; }
+    .dns-card { gap: 10px; }
+    .dns-toolbar { gap: 8px; }
+    .dns-search-row { flex: 1 1 100%; }
+    .mobile-filter-btn { display: inline-flex; }
+    .dns-device-wrap { display: none; flex: 1 1 100%; min-width: 0; }
+    .dns-device-wrap.open { display: block; }
+    .dns-actions-row { width: 100%; justify-content: space-between; }
+    .dns-actions-row > button:first-child { flex: 1; }
+    .status-strip {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      margin: 0 -2px;
+      padding: 0 2px 2px;
+    }
+    .status-strip::-webkit-scrollbar { display: none; }
+    .status-pill { min-height: 32px; padding: 4px 10px; font-size: 12px; }
+    .show-sm-chip { display: inline-flex; }
     .dns-table, .dns-table tbody { display: block; width: 100%; }
     .dns-table thead { display: none; }
     .dns-table tr {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
-      gap: 6px 10px;
-      padding: 12px;
-      margin-bottom: 10px;
+      gap: 7px 10px;
+      padding: 11px 12px;
+      margin-bottom: 9px;
       background: var(--bg-inset);
       border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-sm);
+      border-radius: 10px;
     }
     .dns-table td { display: block; padding: 0; border: 0; width: auto; min-width: 0; }
     .col-domain { grid-column: 1; grid-row: 1; }
     .domain-name { font-size: 14px; font-weight: 600; line-height: 1.3; }
-    .domain-meta { font-size: 12px; margin-top: 3px; line-height: 1.35; }
+    .domain-chips { gap: 4px; margin-top: 6px; }
     .col-status { grid-column: 2; grid-row: 1; align-self: start; justify-self: end; }
     .col-client {
       grid-column: 1 / -1;
       grid-row: 2;
       white-space: normal;
-      font-size: 12.5px;
+      font-size: 12px;
       color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
     }
     .client-name { color: var(--text); font-weight: 500; }
-    .client-ip { display: inline; font-size: 12px; margin-left: 6px; }
+    .client-ip { display: inline; font-size: 11.5px; }
     .col-action {
       grid-column: 1 / -1;
       grid-row: 3;
       padding-top: 8px;
-      margin-top: 2px;
+      margin-top: 1px;
       border-top: 1px solid var(--border-subtle);
     }
-    .col-action button.sm { min-height: 34px; font-size: 12.5px; }
+    .action-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; }
+    .col-action button.sm { min-height: 34px; font-size: 12.5px; width: 100%; }
+  }
+  @media (max-width: 420px) {
+    .hide-xs { display: none; }
   }
 </style>

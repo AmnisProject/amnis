@@ -102,6 +102,20 @@ export interface QueryEvent {
   ips?: string[];
 }
 
+export interface DNSInspectorContext {
+  anchor_interface?: string;
+  anchor_cidrs?: string[];
+  active_clients_on_anchor: number;
+  client_remote_ip?: string;
+  client_in_anchor: boolean;
+  hydrated: boolean;
+}
+
+export interface DNSRecentResponse {
+  events: QueryEvent[];
+  context?: DNSInspectorContext;
+}
+
 export interface DeviceInfo {
   vpn_rx_bytes: number;
   vpn_tx_bytes: number;

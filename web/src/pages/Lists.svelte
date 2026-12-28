@@ -331,10 +331,10 @@
     {:else if userLists.length > 0}
       <div class="grid grid-2">
         {#each userLists as p (p.id)}
-          <div class="panel stack" style="gap: 6px;">
-            <div class="between" style="gap: 6px;">
-              <strong class="truncate">{p.name}</strong>
-              <div class="row" style="gap: 5px;">
+          <div class="panel stack user-list-card" style="gap: 6px;">
+            <div class="list-head">
+              <strong class="list-title truncate">{p.name}</strong>
+              <div class="list-badges">
                 {#if p.tags?.length}
                   {#each p.tags as tag (tag)}
                     <span class="badge">{formatCat(tag)}</span>
@@ -364,16 +364,16 @@
   </section>
 
   <section class="card stack">
-    <div class="between">
+    <div class="catalog-toolbar">
       <input
         aria-label={t('searchLists')}
-        style="flex: 1; min-width: 180px; max-width: 340px;"
+        class="catalog-search"
         bind:value={search}
         placeholder={t('searchLists')}
       />
-      <div class="row" style="gap: 5px;">
+      <div class="cat-strip" role="group" aria-label="List categories">
         {#each categories as cat (cat)}
-          <button class="sm {activeCat === cat ? 'primary' : ''}" onclick={() => (activeCat = cat)}>
+          <button class="sm cat-pill {activeCat === cat ? 'primary' : ''}" onclick={() => (activeCat = cat)}>
             {formatCat(cat)}
           </button>
         {/each}
@@ -394,17 +394,17 @@
               checked={!!enabled[item.id]}
               onchange={(e) => toggleCatalogItem(item.id, (e.currentTarget as HTMLInputElement).checked)}
             />
-            <div style="min-width: 0; flex: 1;">
-              <div class="between" style="gap: 6px; flex-wrap: nowrap;">
-                <strong class="truncate">{item.name}</strong>
-                <div class="row" style="gap: 4px; flex-wrap: nowrap;">
+            <div class="list-body">
+              <div class="list-head">
+                <strong class="list-title truncate">{item.name}</strong>
+                <div class="list-badges">
                   {#if entryCounts[item.id]}
                     <span class="badge mono">{entryCounts[item.id]}</span>
                   {/if}
                   <span class="badge {item.route_id === 0 ? 'warn' : ''}">{item.route_id === 0 ? 'bypass' : formatCat(item.category)}</span>
                 </div>
               </div>
-              <div class="muted" style="font-size: 12.5px; margin-top: 3px;">{item.description}</div>
+              <div class="muted list-desc">{item.description}</div>
             </div>
           </label>
         {/each}
@@ -493,8 +493,48 @@
 </div>
 
 <style>
-  .list-item { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; transition: border-color 0.15s; }
+  .catalog-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .catalog-search {
+    flex: 0 0 260px;
+    width: 260px;
+    max-width: 100%;
+  }
+  .cat-strip {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .cat-pill { flex: 0 0 auto; white-space: nowrap; }
+  .user-list-card { width: 100%; min-width: 0; }
+  .list-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
   .list-item.checked { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+  .list-body { flex: 1 1 auto; min-width: 0; }
+  .list-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+  }
+  .list-title { flex: 1 1 auto; min-width: 0; }
+  .list-badges { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+  .list-desc { font-size: 12.5px; margin-top: 3px; overflow-wrap: anywhere; }
   .entries-box {
     display: flex;
     flex-wrap: wrap;
@@ -505,4 +545,17 @@
     align-content: flex-start;
   }
   .entries-box.expanded { max-height: 520px; }
+  @media (max-width: 720px) {
+    .catalog-search { flex: 1 1 100%; width: 100%; }
+    .cat-strip {
+      width: 100%;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 2px;
+    }
+    .cat-strip::-webkit-scrollbar { display: none; }
+    .cat-pill { min-height: 32px; padding: 4px 10px; font-size: 12px; }
+  }
 </style>

@@ -118,7 +118,23 @@
     return { total, rx: lastRx, tx: lastTx };
   });
 
-  const latencySeries = $derived(history.map((p) => p.dns_avg_latency_ms ?? 0));
+  const latencySeries = $derived(
+    history.map((p) => (typeof p.dns_avg_latency_ms === 'number' && p.dns_avg_latency_ms > 0 ? p.dns_avg_latency_ms : null)),
+  );
+  const latencyActive = $derived(latencySeries.filter((v): v is number => v !== null));
+  const latencyMin = $derived(latencyActive.length > 0 ? Math.min(...latencyActive) : null);
+  const latencyMax = $derived(latencyActive.length > 0 ? Math.max(...latencyActive) : null);
+  const historyWindowLabel = $derived.by(() => {
+    if (history.length < 2) return '';
+    const spanSec = Math.max(0, history[history.length - 1].ts - history[0].ts);
+    if (spanSec < 60) return `${spanSec}s`;
+    const mins = Math.max(1, Math.round(spanSec / 60));
+    return `${t('dnsWindowLabel')}: ${mins}m`;
+  });
+
+  function shortUpstreamTarget(raw: string): string {
+    return raw.replace(/^https?:\/\//i, '').replace(/\/dns-query.*$/i, '');
+  }
   const hsAgeSec = $derived(
     snap?.network.vpn_handshake_age_ns && snap.network.vpn_handshake_age_ns > 0
       ? Math.floor(snap.network.vpn_handshake_age_ns / 1e9)
@@ -303,42 +319,62 @@
       <div class="kpi-head">
         <strong class="card-title">{t('dnsQpsLabel')}</strong>
         {#if snap}
-          <span class="muted mono" style="font-size: 13px;">
-            {snap.dns.queries_total} req{#if snap.dns.blocked_aaaa} · {t('dnsBlockedAAAA')}: {snap.dns.blocked_aaaa}{/if}
+          <span class="badge mono">
+            {snap.dns.queries_total} req{#if snap.dns.blocked_aaaa} · AAAA {snap.dns.blocked_aaaa}{/if}
           </span>
         {/if}
       </div>
       {#if loading}
         <div class="skeleton" style="width: 65%; height: 34px; margin: 8px 0;"></div>
       {:else}
-        <div class="between" style="align-items: flex-end; margin: 2px 0 4px;">
+        <div class="dns-kpi-row">
           <div>
             <span class="lbl">{t('dnsAvgLatency')}</span>
             <div class="kpi mono">
               {snap?.dns.avg_latency_ms ? `${snap.dns.avg_latency_ms.toFixed(1)} ms` : '—'}
             </div>
+            {#if latencyMin !== null && latencyMax !== null}
+              <div class="dns-range mono muted">
+                min {latencyMin.toFixed(1)} · max {latencyMax.toFixed(1)} ms
+              </div>
+            {/if}
           </div>
-          <div style="text-align: right;">
-            <span class="lbl">{t('dnsSummary')} ({vpnDnsPct}% VPN)</span>
-            <div class="kpi-sub mono">
-              <span style="color: var(--stream);">{snap?.dns.hits_total ?? 0}</span>
-              <span class="muted"> / </span>
-              <span>{directDnsCount}</span>
+          <div class="dns-split-box">
+            <div class="dns-split-labels mono">
+              <span style="color: var(--stream);">VPN {snap?.dns.hits_total ?? 0} ({vpnDnsPct}%)</span>
+              <span class="muted">{t('statusPass')} {directDnsCount}</span>
+            </div>
+            <div class="split-track" role="img" aria-label="{t('dnsSummary')}: {vpnDnsPct}% VPN">
+              <div class="split-vpn" style="width: {snap && snap.dns.queries_total > 0 ? vpnDnsPct : 0}%;"></div>
             </div>
           </div>
         </div>
+
         {#if snap?.dns.upstreams && snap.dns.upstreams.length > 0}
           <div class="upstream-list mono">
             {#each snap.dns.upstreams as u (u.target + u.role)}
               <div class="upstream-row">
-                <span class="truncate">{u.target} <span class="muted">({u.role})</span></span>
-                <span style="white-space: nowrap;">{u.queries} · <strong>{u.avg_latency_ms.toFixed(1)} ms</strong></span>
+                <div class="upstream-name">
+                  <span class="truncate" title={u.target}>{shortUpstreamTarget(u.target)}</span>
+                  <span class="upstream-role">{u.role}</span>
+                </div>
+                <div class="upstream-metrics">
+                  <span class="muted">{u.queries}</span>
+                  <strong>{u.avg_latency_ms > 0 ? `${u.avg_latency_ms.toFixed(1)} ms` : '—'}</strong>
+                </div>
               </div>
             {/each}
           </div>
         {/if}
       {/if}
-      <Sparkline values={latencySeries} color="var(--accent)" zeroFloor formatValue={(v) => `${v.toFixed(1)} ms`} />
+      <Sparkline
+        values={latencySeries}
+        color="var(--accent)"
+        height={64}
+        windowLabel={historyWindowLabel}
+        emptyText={t('dnsNoSamples')}
+        formatValue={(v) => `${v.toFixed(1)} ms`}
+      />
     </div>
   </section>
 
@@ -433,8 +469,40 @@
   .top-item { display: flex; flex-direction: column; gap: 3px; }
   .bar-track { height: 5px; border-radius: 99px; background: var(--border); overflow: hidden; }
   .bar-fill { height: 100%; background: var(--stream); border-radius: 99px; transition: width 0.3s ease; }
-  .upstream-list { display: flex; flex-direction: column; gap: 5px; font-size: 13px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--bg-inset); border: 1px solid var(--border-subtle); }
-  .upstream-row { display: flex; justify-content: space-between; gap: 10px; }
+  .dns-kpi-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 12px 16px;
+    align-items: end;
+    margin: 2px 0 4px;
+  }
+  .dns-range { font-size: 11.5px; margin-top: 3px; }
+  .dns-split-box { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .dns-split-labels {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 500;
+    flex-wrap: wrap;
+  }
+  .split-track { height: 7px; border-radius: 99px; background: var(--bg-elev); border: 1px solid var(--border-subtle); overflow: hidden; }
+  .split-vpn { height: 100%; background: var(--stream); border-radius: 99px; transition: width 0.3s ease; }
+  .upstream-list { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; padding: 9px 10px; border-radius: var(--radius-sm); background: var(--bg-inset); border: 1px solid var(--border-subtle); }
+  .upstream-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+  .upstream-name { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 auto; }
+  .upstream-role {
+    flex: 0 0 auto;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--muted);
+    background: var(--bg-elev);
+    border: 1px solid var(--border-subtle);
+    border-radius: 4px;
+    padding: 1px 5px;
+  }
+  .upstream-metrics { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; white-space: nowrap; }
   .meta-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
   .meta-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
   .stat-box {
@@ -466,6 +534,7 @@
     .hero-status { padding: 12px 13px; }
     .hero-meta { font-size: 12px; word-break: break-word; }
     .traffic-totals { gap: 14px; justify-content: space-between; }
+    .dns-kpi-row { grid-template-columns: 1fr; gap: 10px; }
     .meta-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .stat-box { min-height: 68px; gap: 4px; }
     .stat-val { font-size: 19px; }
