@@ -44,6 +44,7 @@ type NFTFirewallManager struct {
 	anchorBridge   string
 	mangleRoutes   map[uint32]string
 	masqIfaces     map[string]struct{}
+	s2sRules       []netstack.SubnetRule
 	blockQUIC      bool
 	acctIface      string
 	acctClients    map[string]struct{}
@@ -149,6 +150,7 @@ func (m *NFTFirewallManager) Cleanup(ctx context.Context) error {
 	defer m.mu.Unlock()
 	m.mangleRoutes = make(map[uint32]string)
 	m.masqIfaces = make(map[string]struct{})
+	m.s2sRules = nil
 	m.acctIface = ""
 	m.acctClients = make(map[string]struct{})
 	m.blockQUIC = false
@@ -232,6 +234,7 @@ func (m *NFTFirewallManager) buildForwardAndPostScriptLocked() string {
 		fmt.Fprintf(&b, "add rule inet %s %s oifname %q accept\n", m.table, chainForward, iface)
 		fmt.Fprintf(&b, "add rule inet %s %s iifname %q ct state established,related accept\n", m.table, chainForward, iface)
 	}
+	m.writeS2SInboundForwardLocked(&b)
 
 	fmt.Fprintf(&b, "flush chain inet %s %s\n", m.table, chainPostrouting)
 	for _, iface := range ifaces {

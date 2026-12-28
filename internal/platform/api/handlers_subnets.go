@@ -90,13 +90,23 @@ func (s *Server) handleSubnetsPut(w http.ResponseWriter, r *http.Request) {
 
 	hotApplied := false
 	if s.deps.NetMgr != nil {
+		var routeIfaces map[uint32]string
+		if s.deps.RouteIfaces != nil {
+			routeIfaces = s.deps.RouteIfaces()
+		}
 		rules := make([]netstack.SubnetRule, 0, len(normalized))
 		for _, sub := range normalized {
 			pol := config.ResolveRoutePolicy(sub.RouteID)
+			iface := routeIfaces[pol.RouteID]
+			if iface == "" {
+				iface = routeIfaces[1]
+			}
 			rules = append(rules, netstack.SubnetRule{
-				CIDR:    sub.CIDR,
-				RouteID: pol.RouteID,
-				Fwmark:  pol.Fwmark,
+				CIDR:         sub.CIDR,
+				RouteID:      pol.RouteID,
+				Fwmark:       pol.Fwmark,
+				AllowInbound: sub.IsInboundAllowed(),
+				Iface:        iface,
 			})
 		}
 		if err := s.deps.NetMgr.Firewall().ApplySubnetRules(r.Context(), rules); err == nil {

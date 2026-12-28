@@ -5,6 +5,7 @@ package openwrt
 
 import (
 	"context"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -31,7 +32,7 @@ func TestNFTFirewallManager_FullRulesetLifecycle(t *testing.T) {
 		t.Fatalf("ApplyMangleRules(2): %v", err)
 	}
 	if err := fw.ApplySubnetRules(ctx, []netstack.SubnetRule{
-		{CIDR: "10.20.0.0/16", RouteID: 1, Fwmark: 0x64},
+		{CIDR: "10.20.0.0/16", RouteID: 1, Fwmark: 0x64, AllowInbound: true},
 	}); err != nil {
 		t.Fatalf("ApplySubnetRules: %v", err)
 	}
@@ -74,6 +75,7 @@ func TestNFTFirewallManager_FullRulesetLifecycle(t *testing.T) {
 		`udp dport 443 meta mark & 0xff != 0 reject with icmpx type port-unreachable`,
 		`oifname "awg0" tcp flags syn / syn,rst tcp option maxseg size set rt mtu`,
 		`oifname "awg0" masquerade`,
+		`iifname "awg0" ip saddr 10.20.0.0/16 oifname "br-lan" accept`,
 		`comment "rx:192.168.1.50"`,
 	} {
 		if !strings.Contains(all, want) {
@@ -93,6 +95,14 @@ func TestNFTFirewallManager_FullRulesetLifecycle(t *testing.T) {
 				}
 			}
 		}
+	}
+
+	incBytes, rErr := os.ReadFile(fw.fw4IncludePath)
+	if rErr != nil {
+		t.Fatalf("read fw4 include: %v", rErr)
+	}
+	if !strings.Contains(string(incBytes), `iifname "awg0" ip saddr 10.20.0.0/16 oifname "br-lan" accept comment "amnis-vpn"`) {
+		t.Errorf("fw4 include missing inbound S2S accept rule:\n%s", string(incBytes))
 	}
 
 	if err := fw.Cleanup(ctx); err != nil {

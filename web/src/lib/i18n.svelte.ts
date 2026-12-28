@@ -307,6 +307,9 @@ const dict = {
     s2sCommentPh: 'Office LAN',
     s2sRouteId: 'Route ID',
     s2sAdd: 'Add Subnet',
+    s2sAllowInbound: 'Allow inbound (VPN → LAN)',
+    s2sInboundBadge: 'LAN ↔ VPN',
+    s2sOutboundBadge: 'LAN → VPN',
     // v1.1 Auto-Failover
     foTitle: 'Multi-Tunnel & Relay Auto-Failover',
     foSub: 'Automatically switch to Relay/Direct or a backup AWG 3.1+ profile on sustained tunnel failure',
@@ -626,6 +629,9 @@ const dict = {
     s2sCommentPh: 'Офисная сеть',
     s2sRouteId: 'Route ID',
     s2sAdd: 'Добавить подсеть',
+    s2sAllowInbound: 'Разрешить входящие (VPN → LAN)',
+    s2sInboundBadge: 'LAN ↔ VPN',
+    s2sOutboundBadge: 'LAN → VPN',
     // v1.1 Auto-Failover
     foTitle: 'Автопереключение (Multi-Tunnel & Relay Failover)',
     foSub: 'Автоматический переход на Relay/Direct или резервный профиль AWG 3.1+ при падении туннеля',

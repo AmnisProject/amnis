@@ -47,6 +47,7 @@ type Deps struct {
 	ServiceAction    func(ctx context.Context, action string) error
 	IsPaused         func() bool
 	FailoverState    func() *vpn.FailoverState
+	RouteIfaces      func() map[uint32]string
 	OnSetupDone      func()
 	CustomListPath   string
 	CustomBypassPath string

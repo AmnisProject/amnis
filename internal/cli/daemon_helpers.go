@@ -13,7 +13,6 @@ import (
 	"github.com/AmnisProject/amnis/internal/core/config"
 	"github.com/AmnisProject/amnis/internal/core/devices"
 	"github.com/AmnisProject/amnis/internal/core/dns"
-	"github.com/AmnisProject/amnis/internal/core/setup"
 	"github.com/AmnisProject/amnis/internal/core/supervisor"
 	"github.com/AmnisProject/amnis/internal/core/telemetry"
 	"github.com/AmnisProject/amnis/internal/core/ulm"
@@ -207,35 +206,10 @@ func EnsureRouteIPSets(ctx context.Context, cfg *config.AmnisConfig, netMgr nets
 
 // ApplySiteToSiteSubnets filters unsafe LAN-overlapping CIDRs and applies AMNIS_S2S rules.
 func ApplySiteToSiteSubnets(ctx context.Context, cfg *config.AmnisConfig, netMgr netstack.Manager, localFn func(bridge string) []netip.Prefix, l *logger.Logger) {
-	if cfg == nil || netMgr == nil {
-		return
-	}
-	if localFn == nil {
-		localFn = func(br string) []netip.Prefix {
-			return config.LocalInterfacePrefixes(setup.NormalizeBridgeName(br))
-		}
-	}
-	safe, skipped := config.FilterSafeSubnetRoutes(cfg.Network.SiteToSiteSubnets, localFn(cfg.Network.AnchorInterface))
-	for _, s := range skipped {
-		l.Warn("skipping unsafe site-to-site subnet (overlaps local LAN or invalid)",
-			slog.String(logger.KeyOp, "firewall-apply"), slog.String("cidr", s.CIDR))
-	}
-	rules := make([]netstack.SubnetRule, 0, len(safe))
-	for _, r := range safe {
-		pol := config.ResolveRoutePolicy(r.RouteID)
-		rules = append(rules, netstack.SubnetRule{CIDR: r.CIDR, RouteID: pol.RouteID, Fwmark: pol.Fwmark})
-	}
-	if err := netMgr.Firewall().ApplySubnetRules(ctx, rules); err != nil {
-		l.Warn("failed to apply site-to-site subnet rules", slog.Any(logger.KeyError, err))
-	}
+	ApplySiteToSiteSubnetsWithIfaces(ctx, cfg, netMgr, localFn, nil, l)
 }
 
 // ApplyRouteMangleRules applies per-route fwmark mangle rules and site-to-site subnets.
 func ApplyRouteMangleRules(ctx context.Context, cfg *config.AmnisConfig, netMgr netstack.Manager, localFn func(bridge string) []netip.Prefix, l *logger.Logger) {
-	for _, pol := range config.ActiveRoutePolicies(cfg) {
-		if err := netMgr.Firewall().ApplyMangleRules(ctx, pol.Fwmark, pol.IPSetName); err != nil {
-			l.Warn("failed to apply mangle rules", slog.String(logger.KeySet, pol.IPSetName), slog.Any(logger.KeyError, err))
-		}
-	}
-	ApplySiteToSiteSubnets(ctx, cfg, netMgr, localFn, l)
+	ApplyRouteMangleRulesWithIfaces(ctx, cfg, netMgr, localFn, nil, l)
 }

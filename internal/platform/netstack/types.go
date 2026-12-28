@@ -54,11 +54,14 @@ type DeviceTraffic struct {
 }
 
 // SubnetRule describes an explicit IPv4 CIDR routed through a VPN policy table
-// before the global RFC1918 LAN bypass rules in AMNIS_MANGLE.
+// before the global RFC1918 LAN bypass rules in AMNIS_MANGLE, with optional
+// scoped inbound FORWARD acceptance from the VPN tunnel into the LAN bridge.
 type SubnetRule struct {
-	CIDR    string
-	RouteID uint32
-	Fwmark  uint32
+	CIDR         string
+	RouteID      uint32
+	Fwmark       uint32
+	AllowInbound bool
+	Iface        string
 }
 
 // FirewallManager defines the contract for iptables mangle/NAT/FORWARD orchestration.

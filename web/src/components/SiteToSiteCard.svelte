@@ -12,6 +12,7 @@
   let newCidr = $state('');
   let newRouteId = $state(1);
   let newComment = $state('');
+  let newAllowInbound = $state(true);
   let loading = $state(true);
   let busy = $state(false);
 
@@ -35,9 +36,22 @@
       newCidr = '';
       return;
     }
-    subnets = [...subnets, { cidr, route_id: rid, comment: newComment.trim() || undefined }];
+    subnets = [
+      ...subnets,
+      {
+        cidr,
+        route_id: rid,
+        comment: newComment.trim() || undefined,
+        allow_inbound: newAllowInbound,
+      },
+    ];
     newCidr = '';
     newComment = '';
+    newAllowInbound = true;
+  }
+
+  function toggleInbound(idx: number) {
+    subnets = subnets.map((s, i) => (i === idx ? { ...s, allow_inbound: s.allow_inbound === false } : s));
   }
 
   function removeSubnet(idx: number) {
@@ -83,10 +97,20 @@
       <div class="muted" style="font-size: 12.5px;">{t('s2sEmpty')}</div>
     {:else}
       {#each subnets as s, i (`${s.cidr}-${i}`)}
+        {const inbound = $derived(s.allow_inbound !== false)}
         <div class="panel between">
           <div style="min-width: 0;">
             <span class="mono"><strong>{s.cidr}</strong></span>
             <span class="badge" style="margin-left: 6px;">R{s.route_id}</span>
+            <button
+              type="button"
+              class="badge"
+              style="margin-left: 6px; cursor: pointer; border: 1px solid var(--border); background: {inbound ? 'var(--ok-bg, rgba(16,185,129,0.12))' : 'transparent'};"
+              title={t('s2sAllowInbound')}
+              onclick={() => toggleInbound(i)}
+            >
+              {inbound ? t('s2sInboundBadge') : t('s2sOutboundBadge')}
+            </button>
             {#if s.comment}
               <span class="muted" style="margin-left: 6px; font-size: 12px;">{s.comment}</span>
             {/if}
@@ -110,6 +134,10 @@
         bind:value={newRouteId}
       />
       <input style="flex: 1; min-width: 130px;" bind:value={newComment} placeholder={t('s2sCommentPh')} />
+      <label class="row" style="gap: 6px; font-size: 12.5px; white-space: nowrap; cursor: pointer;">
+        <input type="checkbox" bind:checked={newAllowInbound} />
+        <span>{t('s2sAllowInbound')}</span>
+      </label>
       <button type="button" class="sm" onclick={addSubnet}>
         <Icon name="plus" size={14} /> {t('s2sAdd')}
       </button>

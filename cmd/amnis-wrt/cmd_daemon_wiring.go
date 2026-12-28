@@ -49,6 +49,9 @@ func attachOpenWrtControlAPI(
 			}
 			return nil
 		},
+		RouteIfaces: func() map[uint32]string {
+			return cli.ResolveRouteInterfaces(cfgMgr.Get(), orchestrator, "")
+		},
 		Updater: updater.NewService(&updater.Config{
 			CurrentVersion: version, RepoURL: updater.DefaultReleaseRepo,
 			ArchivePrefix: "amnis-wrt", ChecksumName: "checksums-openwrt.txt",
@@ -107,7 +110,7 @@ func registerOpenWrtVPNPayloads(cfg *config.AmnisConfig, fetcher vpn.DataFetcher
 	return primaryIface
 }
 
-func runPeriodicMaintenance(ctx context.Context, cfgMgr *config.Manager, netMgr netstack.Manager, dnsHook *openwrt.DNSInterceptor, ulmCoord *ulm.Coordinator, devTracker *devices.Tracker, anchorBridge string, listenPort int, l *logger.Logger) {
+func runPeriodicMaintenance(ctx context.Context, cfgMgr *config.Manager, netMgr netstack.Manager, dnsHook *openwrt.DNSInterceptor, ulmCoord *ulm.Coordinator, devTracker *devices.Tracker, routeIfaces func() map[uint32]string, anchorBridge string, listenPort int, l *logger.Logger) {
 	ruleTicker, ulmTicker := time.NewTicker(60*time.Second), time.NewTicker(6*time.Hour)
 	defer ruleTicker.Stop()
 	defer ulmTicker.Stop()
@@ -119,7 +122,11 @@ func runPeriodicMaintenance(ctx context.Context, cfgMgr *config.Manager, netMgr 
 			cfgMgr.ReloadIfModified()
 			curCfg := cfgMgr.Get()
 			cli.EnsureRouteIPSets(ctx, curCfg, netMgr, ulmCoord, l)
-			cli.ApplyRouteMangleRules(ctx, curCfg, netMgr, nil, l)
+			var ifaces map[uint32]string
+			if routeIfaces != nil {
+				ifaces = routeIfaces()
+			}
+			cli.ApplyRouteMangleRulesWithIfaces(ctx, curCfg, netMgr, nil, ifaces, l)
 			_ = dnsHook.InstallHook(ctx, anchorBridge, listenPort)
 			if devTracker != nil {
 				_ = devTracker.SyncKernel(ctx, curCfg.Devices)

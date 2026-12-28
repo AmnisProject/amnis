@@ -42,3 +42,23 @@ func TestValidateKeeneticMangle_BUG10(t *testing.T) {
 		t.Fatalf("expected empty AMNIS_S2S error, got: %v", err)
 	}
 }
+
+func TestValidateKeeneticS2SInbound_BUG11(t *testing.T) {
+	t.Parallel()
+
+	healthyFwd := "-N AMNIS_FORWARD\n-A AMNIS_FORWARD -o nwg1 -j ACCEPT\n-A AMNIS_FORWARD -j AMNIS_S2S_IN\n"
+	healthyIn := "-N AMNIS_S2S_IN\n-A AMNIS_S2S_IN -s 10.200.20.0/24 -i nwg1 -o br0 -j ACCEPT\n"
+
+	if err := ValidateKeeneticS2SInbound(healthyFwd, healthyIn, true); err != nil {
+		t.Fatalf("expected healthy S2S inbound to pass, got: %v", err)
+	}
+	if err := ValidateKeeneticS2SInbound("", "", false); err != nil {
+		t.Fatalf("disabled S2S inbound must not fail, got: %v", err)
+	}
+	if err := ValidateKeeneticS2SInbound("-N AMNIS_FORWARD\n", healthyIn, true); err == nil || !strings.Contains(err.Error(), "AMNIS_S2S_IN") {
+		t.Fatalf("expected missing AMNIS_FORWARD jump error, got: %v", err)
+	}
+	if err := ValidateKeeneticS2SInbound(healthyFwd, "-N AMNIS_S2S_IN\n", true); err == nil || !strings.Contains(err.Error(), "empty") {
+		t.Fatalf("expected empty AMNIS_S2S_IN error, got: %v", err)
+	}
+}

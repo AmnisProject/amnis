@@ -20,10 +20,18 @@ const (
 
 // SubnetRoute routes an explicit IPv4 CIDR (typically remote RFC1918 site-to-site subnet)
 // through a VPN policy table before the global RFC1918 LAN bypass rules fire.
+// AllowInbound defaults to true when nil so explicitly configured S2S subnets work
+// bidirectionally (LAN <-> VPN); set AllowInbound to false for outbound-only S2S.
 type SubnetRoute struct {
-	CIDR    string `json:"cidr"`
-	RouteID uint32 `json:"route_id"`
-	Comment string `json:"comment,omitempty"`
+	CIDR         string `json:"cidr"`
+	RouteID      uint32 `json:"route_id"`
+	Comment      string `json:"comment,omitempty"`
+	AllowInbound *bool  `json:"allow_inbound,omitempty"`
+}
+
+// IsInboundAllowed reports whether inbound NEW traffic from this S2S subnet to the LAN bridge is permitted.
+func (r SubnetRoute) IsInboundAllowed() bool {
+	return r.AllowInbound == nil || *r.AllowInbound
 }
 
 var reservedBlockedPrefixes = []netip.Prefix{
@@ -73,10 +81,16 @@ func NormalizeSubnetRoute(r SubnetRoute) (SubnetRoute, error) {
 		return SubnetRoute{}, errors.New("subnet: comment must not contain newlines")
 	}
 
+	var allowInbound *bool
+	if r.AllowInbound != nil {
+		allowInbound = new(*r.AllowInbound)
+	}
+
 	return SubnetRoute{
-		CIDR:    p.String(),
-		RouteID: routeID,
-		Comment: comment,
+		CIDR:         p.String(),
+		RouteID:      routeID,
+		Comment:      comment,
+		AllowInbound: allowInbound,
 	}, nil
 }
 

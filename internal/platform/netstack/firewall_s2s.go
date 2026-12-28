@@ -13,11 +13,21 @@ import (
 	"github.com/AmnisProject/amnis/internal/platform/logger"
 )
 
-const s2sChain = "AMNIS_S2S"
+const (
+	s2sChain   = "AMNIS_S2S"
+	s2sInChain = "AMNIS_S2S_IN"
+)
+
+type s2sInboundEntry struct {
+	iface string
+	cidr  string
+}
 
 // ApplySubnetRules installs explicit site-to-site IPv4 CIDR mangle marks in AMNIS_S2S
-// inserted at position 1 of AMNIS_MANGLE (ahead of RFC1918 LAN RETURN rules).
-// When rules is empty, AMNIS_S2S is cleanly removed so zero overhead remains in AMNIS_MANGLE.
+// inserted at position 1 of AMNIS_MANGLE (ahead of RFC1918 LAN RETURN rules), and when
+// AllowInbound is set, installs strictly scoped inbound FORWARD rules in AMNIS_S2S_IN
+// (linked from AMNIS_FORWARD ahead of KeeneticOS public drop chains).
+// When rules is empty, both AMNIS_S2S and AMNIS_S2S_IN are cleanly removed.
 func (m *iptablesManager) ApplySubnetRules(ctx context.Context, rules []SubnetRule) error {
 	if len(rules) == 0 {
 		m.cleanupSubnets(ctx)
@@ -33,7 +43,16 @@ func (m *iptablesManager) applySubnetRulesOnce(ctx context.Context, rules []Subn
 	_ = m.run(ctx, "-t", tableMangle, "-N", s2sChain)
 	_ = m.run(ctx, "-t", tableMangle, "-F", s2sChain)
 
+	m.mu.Lock()
+	anchor := m.anchorBridge
+	trackedIfaces := append([]string(nil), m.masqIfaces...)
+	m.mu.Unlock()
+	if anchor == "" {
+		anchor = mainBridge
+	}
+
 	applied := 0
+	inbound := make([]s2sInboundEntry, 0, len(rules))
 	for _, r := range rules {
 		cidr := strings.TrimSpace(r.CIDR)
 		if cidr == "" || r.Fwmark == 0 {
@@ -54,6 +73,12 @@ func (m *iptablesManager) applySubnetRulesOnce(ctx context.Context, rules []Subn
 		if err := m.run(ctx, "-t", tableMangle, "-A", s2sChain, "-d", cidr, "-j", "RETURN"); err != nil {
 			return fmt.Errorf("firewall: s2s return %s: %w", cidr, err)
 		}
+		if r.AllowInbound {
+			ifaces := resolveS2SInboundIfaces(r.Iface, trackedIfaces)
+			for _, iface := range ifaces {
+				inbound = append(inbound, s2sInboundEntry{iface: iface, cidr: cidr})
+			}
+		}
 		applied++
 	}
 
@@ -67,14 +92,60 @@ func (m *iptablesManager) applySubnetRulesOnce(ctx context.Context, rules []Subn
 		return fmt.Errorf("firewall: link %s into %s: %w", s2sChain, amnisChain, err)
 	}
 
-	m.log.Info("applied site-to-site subnet mangle rules",
+	if err := m.applySubnetInboundOnce(ctx, anchor, inbound); err != nil {
+		return err
+	}
+
+	m.log.Info("applied site-to-site subnet firewall rules",
 		slog.String(logger.KeyOp, "firewall-apply"),
-		slog.Int(logger.KeyCount, applied))
+		slog.Int(logger.KeyCount, applied),
+		slog.Int(logger.KeyRuleCount, len(inbound)))
 	return nil
+}
+
+func (m *iptablesManager) applySubnetInboundOnce(ctx context.Context, anchor string, entries []s2sInboundEntry) error {
+	if len(entries) == 0 {
+		m.cleanupSubnetsInbound(ctx)
+		return nil
+	}
+	m.ensureAmnisForward(ctx)
+	_ = m.run(ctx, "-t", tableFilter, "-N", s2sInChain)
+	_ = m.run(ctx, "-t", tableFilter, "-F", s2sInChain)
+	for _, e := range entries {
+		if err := m.run(ctx, "-t", tableFilter, "-A", s2sInChain, "-i", e.iface, "-s", e.cidr, "-o", anchor, "-j", "ACCEPT"); err != nil {
+			return fmt.Errorf("firewall: s2s inbound %s (%s -> %s): %w", e.cidr, e.iface, anchor, err)
+		}
+	}
+	if _, err := m.ensureRule(ctx, []string{"-t", tableFilter, "-A", amnisForwardChain, "-j", s2sInChain}); err != nil {
+		return fmt.Errorf("firewall: link %s into %s: %w", s2sInChain, amnisForwardChain, err)
+	}
+	return nil
+}
+
+func resolveS2SInboundIfaces(explicit string, tracked []string) []string {
+	iface := strings.TrimSpace(explicit)
+	if iface != "" && !strings.HasPrefix(iface, "-") && !strings.ContainsAny(iface, " \t\r\n") {
+		return []string{iface}
+	}
+	out := make([]string, 0, len(tracked))
+	for _, t := range tracked {
+		t = strings.TrimSpace(t)
+		if t != "" && !strings.HasPrefix(t, "-") && !strings.ContainsAny(t, " \t\r\n") {
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 func (m *iptablesManager) cleanupSubnets(ctx context.Context) {
 	m.deleteAll(ctx, "-t", tableMangle, "-D", amnisChain, "-j", s2sChain)
 	_ = m.run(ctx, "-t", tableMangle, "-F", s2sChain)
 	_ = m.run(ctx, "-t", tableMangle, "-X", s2sChain)
+	m.cleanupSubnetsInbound(ctx)
+}
+
+func (m *iptablesManager) cleanupSubnetsInbound(ctx context.Context) {
+	m.deleteAll(ctx, "-t", tableFilter, "-D", amnisForwardChain, "-j", s2sInChain)
+	_ = m.run(ctx, "-t", tableFilter, "-F", s2sInChain)
+	_ = m.run(ctx, "-t", tableFilter, "-X", s2sInChain)
 }

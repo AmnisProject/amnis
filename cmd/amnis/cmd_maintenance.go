@@ -43,6 +43,7 @@ func runPeriodicMaintenance(
 	netMgr netstack.Manager,
 	ulmCoord *ulm.Coordinator,
 	devTracker *devices.Tracker,
+	routeIfaces func() map[uint32]string,
 	l *logger.Logger,
 ) {
 	runMaintenanceLoop(ctx, reconcileCh, maintenanceOptions{
@@ -60,7 +61,11 @@ func runPeriodicMaintenance(
 				slog.String(logger.KeyOp, logger.OpReconcile),
 				slog.String(logger.KeyReason, reason))
 			ensureRouteIPSets(rCtx, curCfg, netMgr, ulmCoord, l)
-			applyRouteMangleRules(rCtx, curCfg, netMgr, l)
+			var ifaces map[uint32]string
+			if routeIfaces != nil {
+				ifaces = routeIfaces()
+			}
+			applyRouteMangleRules(rCtx, curCfg, netMgr, ifaces, l)
 			_ = netMgr.Firewall().SetBlockQUIC(rCtx, curCfg.Network.BlockQUIC)
 			if devTracker != nil {
 				_ = devTracker.SyncKernel(rCtx, curCfg.Devices)

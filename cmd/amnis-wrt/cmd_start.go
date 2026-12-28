@@ -157,8 +157,11 @@ func runDaemon(ctx context.Context, app *App) error {
 			}
 		}
 	} else {
+		routeIfaces := func() map[uint32]string {
+			return cli.ResolveRouteInterfaces(cfgMgr.Get(), orchestrator, vpnIface)
+		}
 		cli.EnsureRouteIPSets(runCtx, cfg, netMgr, nil, l)
-		cli.ApplyRouteMangleRules(runCtx, cfg, netMgr, nil, l)
+		cli.ApplyRouteMangleRulesWithIfaces(runCtx, cfg, netMgr, nil, routeIfaces(), l)
 		_ = netMgr.Firewall().SetBlockQUIC(runCtx, cfg.Network.BlockQUIC)
 		_ = devTracker.SyncKernel(runCtx, cfg.Devices)
 
@@ -171,7 +174,7 @@ func runDaemon(ctx context.Context, app *App) error {
 		if err := dnsHook.InstallHook(runCtx, anchorBridge, listenPort); err != nil {
 			l.Warn("failed to install nftables DNS DNAT hook", slog.Any(logger.KeyError, err))
 		}
-		go runPeriodicMaintenance(runCtx, cfgMgr, netMgr, dnsHook, ulmCoord, devTracker, anchorBridge, listenPort, l)
+		go runPeriodicMaintenance(runCtx, cfgMgr, netMgr, dnsHook, ulmCoord, devTracker, routeIfaces, anchorBridge, listenPort, l)
 	}
 
 	go hub.TickLoop(runCtx, 60*time.Second)

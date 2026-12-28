@@ -28,9 +28,9 @@ func RunRoute(
 	if len(args) > 0 && IsHelpFlag(args[0]) {
 		RenderLines(
 			"Usage: amnis route <list|add|del> [options]",
-			"  list [--json]                                  Show configured site-to-site subnet routes",
-			"  add <cidr> [--route-id 1..16] [--comment txt]  Route an RFC1918/IPv4 CIDR via VPN (with LAN anti-lockout)",
-			"  del <cidr>                                     Remove a site-to-site subnet route",
+			"  list [--json]                                                 Show configured site-to-site subnet routes",
+			"  add <cidr> [--route-id 1..16] [--no-inbound] [--comment txt]  Route an RFC1918/IPv4 CIDR via VPN (bidirectional by default)",
+			"  del <cidr>                                                    Remove a site-to-site subnet route",
 		)
 		return nil
 	}
@@ -68,9 +68,13 @@ func runRouteAdd(
 	fs := flag.NewFlagSet("route add", flag.ContinueOnError)
 	var routeID uint
 	var comment string
+	allowInbound := true
+	noInbound := false
 	fs.UintVar(&routeID, "route-id", 1, "Target VPN policy route_id (1..16)")
 	fs.UintVar(&routeID, "route", 1, "Alias for --route-id")
 	fs.StringVar(&comment, "comment", "", "Optional human label")
+	fs.BoolVar(&allowInbound, "inbound", true, "Permit inbound NEW connections from this subnet into LAN")
+	fs.BoolVar(&noInbound, "no-inbound", false, "Outbound-only S2S (block inbound NEW connections from this subnet)")
 
 	var rawCIDR string
 	flagArgs := make([]string, 0, len(args))
@@ -94,10 +98,19 @@ func runRouteAdd(
 		return errors.New("usage: amnis route add <cidr> [--route-id 1..16] [--comment label]")
 	}
 
+	if noInbound {
+		allowInbound = false
+	}
+	var inboundPtr *bool
+	if !allowInbound {
+		inboundPtr = new(false)
+	}
+
 	norm, err := config.NormalizeSubnetRoute(config.SubnetRoute{
-		CIDR:    rawCIDR,
-		RouteID: uint32(routeID),
-		Comment: comment,
+		CIDR:         rawCIDR,
+		RouteID:      uint32(routeID),
+		Comment:      comment,
+		AllowInbound: inboundPtr,
 	})
 	if err != nil {
 		return err
@@ -129,8 +142,12 @@ func runRouteAdd(
 	}
 	callReload(onReload)
 	pol := config.ResolveRoutePolicy(norm.RouteID)
-	RenderLines("  " + termui.BadgeOK(fmt.Sprintf("Added site-to-site route %s -> route_id=%d (table %d, mark 0x%x)",
-		norm.CIDR, pol.RouteID, pol.TableID, pol.Fwmark)))
+	dir := "bidirectional"
+	if !norm.IsInboundAllowed() {
+		dir = "outbound-only"
+	}
+	RenderLines("  " + termui.BadgeOK(fmt.Sprintf("Added site-to-site route %s -> route_id=%d (table %d, mark 0x%x, %s)",
+		norm.CIDR, pol.RouteID, pol.TableID, pol.Fwmark, dir)))
 	return nil
 }
 
@@ -181,7 +198,11 @@ func renderRouteTable(routes []config.SubnetRoute) error {
 	}
 	for _, r := range routes {
 		pol := config.ResolveRoutePolicy(r.RouteID)
-		label := fmt.Sprintf("route_id=%d · table=%d · mark=0x%x", pol.RouteID, pol.TableID, pol.Fwmark)
+		dir := "bidirectional"
+		if !r.IsInboundAllowed() {
+			dir = "outbound-only"
+		}
+		label := fmt.Sprintf("route_id=%d · table=%d · mark=0x%x · %s", pol.RouteID, pol.TableID, pol.Fwmark, dir)
 		if r.Comment != "" {
 			label += " · " + r.Comment
 		}

@@ -107,7 +107,13 @@ func (c *AmnisConfig) Clone() *AmnisConfig {
 		cp.Network.BridgeDNSSnapshot = append([]string(nil), c.Network.BridgeDNSSnapshot...)
 	}
 	if c.Network.SiteToSiteSubnets != nil {
-		cp.Network.SiteToSiteSubnets = append([]SubnetRoute(nil), c.Network.SiteToSiteSubnets...)
+		cp.Network.SiteToSiteSubnets = make([]SubnetRoute, len(c.Network.SiteToSiteSubnets))
+		for i, sub := range c.Network.SiteToSiteSubnets {
+			if sub.AllowInbound != nil {
+				sub.AllowInbound = new(*sub.AllowInbound)
+			}
+			cp.Network.SiteToSiteSubnets[i] = sub
+		}
 	}
 	if c.DNS.Upstreams != nil {
 		cp.DNS.Upstreams = append([]DoHServer(nil), c.DNS.Upstreams...)

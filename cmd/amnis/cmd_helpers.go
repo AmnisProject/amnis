@@ -236,6 +236,6 @@ func ensureRouteIPSets(ctx context.Context, cfg *config.AmnisConfig, netMgr nets
 	cli.EnsureRouteIPSets(ctx, cfg, netMgr, ulmCoord, l)
 }
 
-func applyRouteMangleRules(ctx context.Context, cfg *config.AmnisConfig, netMgr netstack.Manager, l *logger.Logger) {
-	cli.ApplyRouteMangleRules(ctx, cfg, netMgr, localLANPrefixes, l)
+func applyRouteMangleRules(ctx context.Context, cfg *config.AmnisConfig, netMgr netstack.Manager, routeIfaces map[uint32]string, l *logger.Logger) {
+	cli.ApplyRouteMangleRulesWithIfaces(ctx, cfg, netMgr, localLANPrefixes, routeIfaces, l)
 }

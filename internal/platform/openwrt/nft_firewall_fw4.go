@@ -28,9 +28,14 @@ const (
 func (m *NFTFirewallManager) syncFW4ForwardRules(ctx context.Context, ifaces []string) {
 	sorted := append([]string(nil), ifaces...)
 	sort.Strings(sorted)
+	inbound := m.resolveS2SInboundLocked()
+	anchor := strings.TrimSpace(m.anchorBridge)
+	if !isValidIfaceName(anchor) {
+		anchor = DefaultBridge
+	}
 
 	if m.fw4IncludePath != "" {
-		if len(sorted) == 0 {
+		if len(sorted) == 0 && len(inbound) == 0 {
 			_ = os.Remove(m.fw4IncludePath)
 		} else {
 			var inc strings.Builder
@@ -38,6 +43,9 @@ func (m *NFTFirewallManager) syncFW4ForwardRules(ctx context.Context, ifaces []s
 			for _, iface := range sorted {
 				fmt.Fprintf(&inc, "oifname %q accept comment %q\n", iface, fw4VPNRuleComment)
 				fmt.Fprintf(&inc, "iifname %q ct state established,related accept comment %q\n", iface, fw4VPNRuleComment)
+			}
+			for _, in := range inbound {
+				fmt.Fprintf(&inc, "iifname %q ip saddr %s oifname %q accept comment %q\n", in.iface, in.cidr, anchor, fw4VPNRuleComment)
 			}
 			if err := os.MkdirAll(filepath.Dir(m.fw4IncludePath), 0o755); err == nil {
 				_ = atomicfs.WriteFile(m.fw4IncludePath, []byte(inc.String()), 0o644)
@@ -54,6 +62,9 @@ func (m *NFTFirewallManager) syncFW4ForwardRules(ctx context.Context, ifaces []s
 	var script strings.Builder
 	for _, h := range extractCommentHandles(string(out), fw4VPNRuleComment) {
 		fmt.Fprintf(&script, "delete rule inet fw4 forward handle %s\n", h)
+	}
+	for _, in := range inbound {
+		fmt.Fprintf(&script, "insert rule inet fw4 forward iifname %q ip saddr %s oifname %q accept comment %q\n", in.iface, in.cidr, anchor, fw4VPNRuleComment)
 	}
 	for _, iface := range sorted {
 		fmt.Fprintf(&script, "insert rule inet fw4 forward iifname %q ct state established,related accept comment %q\n", iface, fw4VPNRuleComment)

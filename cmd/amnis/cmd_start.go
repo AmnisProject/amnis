@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/AmnisProject/amnis/internal/cli"
 	"github.com/AmnisProject/amnis/internal/core/config"
 	"github.com/AmnisProject/amnis/internal/core/dns"
 	"github.com/AmnisProject/amnis/internal/core/supervisor"
@@ -140,13 +141,16 @@ func runStart(ctx context.Context, client rci.KeeneticClient, l *logger.Logger, 
 			})
 			return fmt.Errorf("start: orchestrator failed: %w", err)
 		}
-		applyRouteMangleRules(runCtx, cfg, netMgr, l)
+		vpnIface = resolveActiveVPNIface(orchestrator, vpnIface)
+		routeIfaces := func() map[uint32]string {
+			return cli.ResolveRouteInterfaces(cfgMgr.Get(), orchestrator, vpnIface)
+		}
+		applyRouteMangleRules(runCtx, cfg, netMgr, routeIfaces(), l)
 		_ = netMgr.Firewall().SetBlockQUIC(runCtx, cfg.Network.BlockQUIC)
 		_ = devTracker.SyncKernel(runCtx, cfg.Devices)
-		vpnIface = resolveActiveVPNIface(orchestrator, vpnIface)
 		attachDeviceAccountant(runCtx, devTracker, netMgr, vpnIface)
 		_ = keenetic.InstallNDMHook(runCtx, keenetic.HookConfig{Bridge: bridgeIface, Port: listenPort, Mode: config.DefaultDNSMode, VPNIface: vpnIface})
-		go runPeriodicMaintenance(runCtx, reconcileCh, cfgMgr, netMgr, ulmCoord, devTracker, l)
+		go runPeriodicMaintenance(runCtx, reconcileCh, cfgMgr, netMgr, ulmCoord, devTracker, routeIfaces, l)
 	}
 
 	// Start telemetry tick loop after orchestrator + providers are fully active so the initial snapshot is live.

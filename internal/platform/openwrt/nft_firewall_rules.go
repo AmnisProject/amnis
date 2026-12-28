@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"slices"
 	"strings"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
@@ -15,12 +16,20 @@ import (
 	"github.com/AmnisProject/amnis/internal/platform/netstack"
 )
 
-// ApplySubnetRules atomically refreshes `amnis_s2s` (evaluated before RFC1918 LAN bypass).
+type nftS2SInbound struct {
+	iface string
+	cidr  string
+}
+
+// ApplySubnetRules atomically refreshes `amnis_s2s` (evaluated before RFC1918 LAN bypass)
+// and, for rules with AllowInbound enabled, refreshes scoped inbound FORWARD rules in both
+// `table inet amnis` and OpenWrt `fw4`.
 func (m *NFTFirewallManager) ApplySubnetRules(ctx context.Context, rules []netstack.SubnetRule) error {
 	var b strings.Builder
 	m.mu.Lock()
 	m.writeBootstrapLocked(&b)
 	fmt.Fprintf(&b, "flush chain inet %s %s\n", m.table, chainS2S)
+	stored := make([]netstack.SubnetRule, 0, len(rules))
 	applied := 0
 	for _, r := range rules {
 		cidr, ok := normalizeIPv4Entry(r.CIDR)
@@ -29,19 +38,73 @@ func (m *NFTFirewallManager) ApplySubnetRules(ctx context.Context, rules []netst
 		}
 		fmt.Fprintf(&b, "add rule inet %s %s ip daddr %s meta mark set meta mark & %s | 0x%x ct mark set ct mark & %s | 0x%x accept\n",
 			m.table, chainS2S, cidr, markClear, r.Fwmark, markClear, r.Fwmark)
+		r.CIDR = cidr
+		stored = append(stored, r)
 		applied++
+	}
+	m.s2sRules = stored
+	inbound := m.resolveS2SInboundLocked()
+	ifaces := make([]string, 0, len(m.masqIfaces))
+	for k := range m.masqIfaces {
+		ifaces = append(ifaces, k)
+	}
+	if len(ifaces) > 0 || len(inbound) > 0 {
+		b.WriteString(m.buildForwardAndPostScriptLocked())
+	}
+	_, err := m.exec.RunStdin(ctx, b.String(), "nft", "-f", "-")
+	if err == nil && (len(ifaces) > 0 || len(inbound) > 0) {
+		m.syncFW4ForwardRules(ctx, ifaces)
 	}
 	m.mu.Unlock()
 
-	if _, err := m.exec.RunStdin(ctx, b.String(), "nft", "-f", "-"); err != nil {
+	if err != nil {
 		return fmt.Errorf("nftfw: apply s2s rules: %w", err)
 	}
 	if applied > 0 {
 		m.log.Info("applied nftables site-to-site subnet rules",
 			slog.String(logger.KeyOp, "firewall-apply"),
-			slog.Int(logger.KeyCount, applied))
+			slog.Int(logger.KeyCount, applied),
+			slog.Int(logger.KeyRuleCount, len(inbound)))
 	}
 	return nil
+}
+
+func (m *NFTFirewallManager) resolveS2SInboundLocked() []nftS2SInbound {
+	if len(m.s2sRules) == 0 {
+		return nil
+	}
+	tracked := make([]string, 0, len(m.masqIfaces))
+	for iface := range m.masqIfaces {
+		tracked = append(tracked, iface)
+	}
+	slices.Sort(tracked)
+	var out []nftS2SInbound
+	for _, r := range m.s2sRules {
+		if !r.AllowInbound || r.CIDR == "" {
+			continue
+		}
+		if iface := strings.TrimSpace(r.Iface); isValidIfaceName(iface) {
+			out = append(out, nftS2SInbound{iface: iface, cidr: r.CIDR})
+			continue
+		}
+		for _, iface := range tracked {
+			if isValidIfaceName(iface) {
+				out = append(out, nftS2SInbound{iface: iface, cidr: r.CIDR})
+			}
+		}
+	}
+	return out
+}
+
+func (m *NFTFirewallManager) writeS2SInboundForwardLocked(b *strings.Builder) {
+	anchor := strings.TrimSpace(m.anchorBridge)
+	if !isValidIfaceName(anchor) {
+		anchor = DefaultBridge
+	}
+	for _, in := range m.resolveS2SInboundLocked() {
+		fmt.Fprintf(b, "add rule inet %s %s iifname %q ip saddr %s oifname %q accept\n",
+			m.table, chainForward, in.iface, in.cidr, anchor)
+	}
 }
 
 // ApplyDeviceRules atomically refreshes `amnis_devices` using native nftables `ether saddr`

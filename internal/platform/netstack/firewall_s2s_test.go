@@ -37,6 +37,9 @@ func TestFirewallManager_ApplySubnetRules_And_Cleanup(t *testing.T) {
 		"-t mangle -A AMNIS_S2S -d 172.20.0.0/16 -j RETURN",
 		"-t mangle -C AMNIS_MANGLE -j AMNIS_S2S",
 		"-t mangle -I AMNIS_MANGLE 1 -j AMNIS_S2S",
+		"-t filter -D AMNIS_FORWARD -j AMNIS_S2S_IN",
+		"-t filter -F AMNIS_S2S_IN",
+		"-t filter -X AMNIS_S2S_IN",
 	}
 	if len(mc.calls) != len(expected) {
 		t.Fatalf("expected %d calls, got %d: %v", len(expected), len(mc.calls), mc.calls)
@@ -104,5 +107,61 @@ func TestFirewallManager_ApplySubnetRules_RetriesAfterNDMFlush_BUG08(t *testing.
 	}
 	if !fc.flushedOnce || fc.s2sCreates != 2 {
 		t.Fatalf("expected AMNIS_S2S recreated on retry (2 times), got flushed=%v creates=%d", fc.flushedOnce, fc.s2sCreates)
+	}
+}
+
+func TestFirewallManager_ApplySubnetRules_InboundNativeAndUserspace_BUG11(t *testing.T) {
+	t.Parallel()
+	mc := &mockCommander{}
+	mgr := &iptablesManager{log: logger.NewDiscard(), exec: mc, anchorBridge: "br0"}
+
+	rules := []SubnetRule{
+		{CIDR: "10.200.20.0/24", RouteID: 1, Fwmark: 0x64, AllowInbound: true, Iface: "nwg1"},
+		{CIDR: "10.8.1.0/24", RouteID: 1, Fwmark: 0x64, AllowInbound: false, Iface: "nwg1"},
+	}
+	if err := mgr.ApplySubnetRules(context.Background(), rules); err != nil {
+		t.Fatalf("ApplySubnetRules failed: %v", err)
+	}
+
+	var gotForwardJump, gotInboundAccept, gotS2SInJump, gotDisallowed bool
+	for _, call := range mc.calls {
+		cmd := strings.Join(call, " ")
+		switch cmd {
+		case "-t filter -I FORWARD 1 -j AMNIS_FORWARD":
+			gotForwardJump = true
+		case "-t filter -A AMNIS_S2S_IN -i nwg1 -s 10.200.20.0/24 -o br0 -j ACCEPT":
+			gotInboundAccept = true
+		case "-t filter -A AMNIS_FORWARD -j AMNIS_S2S_IN":
+			gotS2SInJump = true
+		case "-t filter -A AMNIS_S2S_IN -i nwg1 -s 10.8.1.0/24 -o br0 -j ACCEPT":
+			gotDisallowed = true
+		}
+	}
+	if !gotForwardJump || !gotInboundAccept || !gotS2SInJump {
+		t.Fatalf("missing inbound S2S rules: fwdJump=%v accept=%v s2sInJump=%v calls=%v",
+			gotForwardJump, gotInboundAccept, gotS2SInJump, mc.calls)
+	}
+	if gotDisallowed {
+		t.Fatalf("outbound-only S2S rule 10.8.1.0/24 must NOT get inbound ACCEPT")
+	}
+
+	// Clearing rules cleans up AMNIS_S2S_IN as well.
+	mc.calls = nil
+	if err := mgr.ApplySubnetRules(context.Background(), nil); err != nil {
+		t.Fatalf("ApplySubnetRules(nil) failed: %v", err)
+	}
+	var delInJump, flushIn, delIn bool
+	for _, call := range mc.calls {
+		switch strings.Join(call, " ") {
+		case "-t filter -D AMNIS_FORWARD -j AMNIS_S2S_IN":
+			delInJump = true
+		case "-t filter -F AMNIS_S2S_IN":
+			flushIn = true
+		case "-t filter -X AMNIS_S2S_IN":
+			delIn = true
+		}
+	}
+	if !delInJump || !flushIn || !delIn {
+		t.Fatalf("inbound S2S cleanup missing: delJump=%v flush=%v del=%v", delInJump, flushIn, delIn)
 	}
 }

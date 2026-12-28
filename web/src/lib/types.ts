@@ -132,6 +132,7 @@ export interface SubnetRoute {
   cidr: string;
   route_id: number;
   comment?: string;
+  allow_inbound?: boolean;
 }
 
 export interface SubnetsResponse {

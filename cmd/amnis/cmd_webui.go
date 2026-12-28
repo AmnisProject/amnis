@@ -81,6 +81,9 @@ func attachControlAPI(
 		Platform:      newKeeneticPlatformAPI(client),
 		NetMgr:        netMgr,
 		FailoverState: failoverStateFunc(orchestrator),
+		RouteIfaces: func() map[uint32]string {
+			return cli.ResolveRouteInterfaces(cfgMgr.Get(), orchestrator, "")
+		},
 		Updater: updater.NewService(&updater.Config{
 			CurrentVersion: version,
 			RepoURL:        updater.DefaultReleaseRepo,

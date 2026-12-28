@@ -125,3 +125,30 @@ func TestCheckSubnetLockoutAndFilter(t *testing.T) {
 		t.Fatalf("FilterSafeSubnetRoutes got safe=%+v skipped=%+v", safe, skipped)
 	}
 }
+
+func TestSubnetRoute_AllowInboundDefaultsTrueAndClones(t *testing.T) {
+	t.Parallel()
+	rDefault, err := NormalizeSubnetRoute(SubnetRoute{CIDR: "10.200.20.0/24"})
+	if err != nil {
+		t.Fatalf("NormalizeSubnetRoute: %v", err)
+	}
+	if !rDefault.IsInboundAllowed() {
+		t.Fatal("expected AllowInbound to default to true when omitted")
+	}
+
+	rFalse, err := NormalizeSubnetRoute(SubnetRoute{CIDR: "10.8.1.0/24", AllowInbound: new(false)})
+	if err != nil {
+		t.Fatalf("NormalizeSubnetRoute(false): %v", err)
+	}
+	if rFalse.IsInboundAllowed() {
+		t.Fatal("expected explicit AllowInbound=false to disable inbound")
+	}
+
+	cfg := Default()
+	cfg.Network.SiteToSiteSubnets = []SubnetRoute{rFalse}
+	cp := cfg.Clone()
+	*cp.Network.SiteToSiteSubnets[0].AllowInbound = true
+	if cfg.Network.SiteToSiteSubnets[0].IsInboundAllowed() {
+		t.Fatal("Clone() aliased AllowInbound pointer")
+	}
+}
