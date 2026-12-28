@@ -89,6 +89,9 @@ func runDaemon(ctx context.Context, app *App) error {
 		l.Warn("failed to write pid file", slog.Any(logger.KeyError, err))
 	}
 	defer func() { _ = os.Remove(pidFile) }()
+	readyFile := platform.DefaultPaths().ReadyFile
+	_ = os.Remove(readyFile)
+	defer func() { _ = os.Remove(readyFile) }()
 
 	runCtx, stopSignals := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stopSignals()
@@ -178,9 +181,13 @@ func runDaemon(ctx context.Context, app *App) error {
 	}
 
 	go hub.TickLoop(runCtx, 60*time.Second)
+	if err := atomicfs.WriteFile(readyFile, []byte(strconv.Itoa(os.Getpid())+"\n"), 0o644); err != nil {
+		l.Warn("failed to write readiness marker", slog.Any(logger.KeyError, err))
+	}
 	l.Info("amnis-wrt daemon is fully operational", slog.String(logger.KeyOp, logger.OpStateChange), slog.String(logger.KeyBridge, anchorBridge), slog.Int(logger.KeyPort, listenPort))
 
 	<-runCtx.Done()
+	_ = os.Remove(readyFile)
 	stopSignals()
 	tearCtx, tearCancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer tearCancel()

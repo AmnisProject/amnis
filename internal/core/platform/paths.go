@@ -27,6 +27,7 @@ type Paths struct {
 	LogFile           string
 	QueryLogFile      string
 	PIDFile           string
+	ReadyFile         string
 	AmnisBin          string
 	AmnisLink         string
 	AWGBin            string
@@ -53,6 +54,7 @@ func KeeneticEntwarePaths() *Paths {
 		LogFile:           "/opt/var/log/amnis.log",
 		QueryLogFile:      "/opt/var/log/amnis-queries.log",
 		PIDFile:           "/var/run/amnis.pid",
+		ReadyFile:         "/var/run/amnis.ready",
 		AmnisBin:          "/opt/sbin/amnis",
 		AmnisLink:         "/opt/bin/amnis",
 		AWGBin:            "/opt/bin/amneziawg-go",
@@ -80,6 +82,7 @@ func OpenWrtPaths() *Paths {
 		LogFile:           "/var/log/amnis.log",
 		QueryLogFile:      "/var/log/amnis-queries.log",
 		PIDFile:           "/var/run/amnis.pid",
+		ReadyFile:         "/var/run/amnis.ready",
 		AmnisBin:          "/usr/sbin/amnis",
 		AmnisLink:         "/usr/bin/amnis",
 		AWGBin:            "/usr/bin/amneziawg-go",

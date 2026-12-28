@@ -17,6 +17,7 @@ import (
 	"github.com/AmnisProject/amnis/internal/cli"
 	"github.com/AmnisProject/amnis/internal/core/config"
 	"github.com/AmnisProject/amnis/internal/core/diag"
+	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/platform/tui"
 )
 
@@ -88,10 +89,11 @@ func renderServiceLogs(args []string) error {
 	return cli.RenderServiceLogs(args)
 }
 
-const daemonReadyTimeout = 8 * time.Second
+const daemonReadyTimeout = 12 * time.Second
 
 func restartIfDaemonRunning() {
 	if isProcessAlive(resolvePIDFile()) {
+		_ = os.Remove(platform.DefaultPaths().ReadyFile)
 		if err := execServiceCommand("restart"); err == nil {
 			_ = waitDaemonReady(context.Background(), daemonReadyTimeout)
 		}
@@ -104,6 +106,7 @@ func restartIfDaemonRunning() {
 
 func restartOrStartDaemon() {
 	if isProcessAlive(resolvePIDFile()) {
+		_ = os.Remove(platform.DefaultPaths().ReadyFile)
 		if err := execServiceCommand("restart"); err == nil {
 			_ = waitDaemonReady(context.Background(), daemonReadyTimeout)
 		}
@@ -116,6 +119,7 @@ func restartOrStartDaemon() {
 		renderLines("  " + tui.BadgeWarn("Service is PAUSED; run 'amnis resume' to activate the new VPN profile."))
 		return
 	}
+	_ = os.Remove(platform.DefaultPaths().ReadyFile)
 	if err := execServiceCommand("start"); err != nil {
 		renderLines("  " + tui.BadgeWarn("Saved config, but failed to start daemon: "+err.Error()))
 		return

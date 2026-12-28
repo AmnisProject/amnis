@@ -131,13 +131,14 @@ func RunUpdate(ctx context.Context, args []string, l *logger.Logger, opts *Updat
 
 	l.Info("OTA binary update completed", "op", "update")
 	termui.Writef(out, "  • Restarting service (%s)...\n", termui.Cyan(eff.ServiceScript))
+	_ = os.Remove(paths.ReadyFile)
 	if restartErr := svc.RestartWithRollback(ctx, stage.Backup); restartErr != nil {
 		return restartErr
 	}
-	if eff.WaitDaemonReady(ctx, 5*time.Second) {
-		termui.Writef(out, "  • Service ready:  %s\n", termui.BadgeOK("DNS proxy listening"))
+	if eff.WaitDaemonReady(ctx, 12*time.Second) {
+		termui.Writef(out, "  • Service ready:  %s\n", termui.BadgeOK("daemon & data plane operational"))
 	} else {
-		termui.Writef(out, "  • Service ready:  %s\n", termui.BadgeWarn("DNS proxy did not respond within 5s (verify with 'amnis doctor')"))
+		termui.Writef(out, "  • Service ready:  %s\n", termui.BadgeWarn("daemon did not become ready within 12s (verify with 'amnis doctor')"))
 	}
 	termui.Writef(out, "\n  %s\n\n", termui.BadgeOK("Amnis successfully updated to "+stage.TargetVersion))
 	return nil

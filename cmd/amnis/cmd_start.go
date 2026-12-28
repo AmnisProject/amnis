@@ -18,6 +18,7 @@ import (
 	"github.com/AmnisProject/amnis/internal/cli"
 	"github.com/AmnisProject/amnis/internal/core/config"
 	"github.com/AmnisProject/amnis/internal/core/dns"
+	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/core/supervisor"
 	"github.com/AmnisProject/amnis/internal/core/telemetry"
 	"github.com/AmnisProject/amnis/internal/core/ulm"
@@ -49,6 +50,9 @@ func runStart(ctx context.Context, client rci.KeeneticClient, l *logger.Logger, 
 
 	cleanupPID := manageDaemonPID(l)
 	defer cleanupPID()
+	readyFile := platform.DefaultPaths().ReadyFile
+	_ = os.Remove(readyFile)
+	defer func() { _ = os.Remove(readyFile) }()
 
 	runCtx, stopSignals := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stopSignals()
@@ -156,11 +160,15 @@ func runStart(ctx context.Context, client rci.KeeneticClient, l *logger.Logger, 
 	// Start telemetry tick loop after orchestrator + providers are fully active so the initial snapshot is live.
 	go hub.TickLoop(runCtx, 60*time.Second)
 
+	if err := atomicfs.WriteFile(readyFile, []byte(strconv.Itoa(os.Getpid())+"\n"), 0o644); err != nil {
+		l.Warn("failed to write readiness marker", logger.KeyError, err)
+	}
 	l.Info("amnis daemon is fully operational",
 		slog.String(logger.KeyOp, logger.OpStateChange),
 		slog.String("mode", config.DefaultDNSMode))
 
 	<-runCtx.Done()
+	_ = os.Remove(readyFile)
 	// Cancel background goroutines (heartbeat, reconciler, maintenance) BEFORE teardown.
 	stopSignals()
 

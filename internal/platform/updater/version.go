@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"os"
 	"os/exec"
 	"regexp"
 	"strconv"
@@ -14,6 +15,8 @@ import (
 	"time"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
+	"github.com/AmnisProject/amnis/internal/core/diag"
+	"github.com/AmnisProject/amnis/internal/core/platform"
 )
 
 var releaseVersionPattern = regexp.MustCompile(`^v?\d+\.\d+\.\d+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$`)
@@ -175,24 +178,61 @@ func DefaultVerifyNewBinary(ctx context.Context, binPath string) error {
 	return nil
 }
 
-// DefaultWaitDaemonReady polls the local DNS proxy TCP port until it accepts connections or times out.
+// DefaultWaitDaemonReady waits until the daemon publishes a live readiness marker (data plane
+// fully initialized) and, unless PAUSED, its local DNS proxy TCP port accepts connections.
 func DefaultWaitDaemonReady(ctx context.Context, timeout time.Duration) bool {
+	paths := platform.DefaultPaths()
 	addr := fmt.Sprintf("127.0.0.1:%d", config.DefaultListenPort)
+	return waitDaemonReadyWith(ctx, timeout, addr, paths.ReadyFile, paths.PIDFile, paths.EnvFile)
+}
+
+func waitDaemonReadyWith(ctx context.Context, timeout time.Duration, addr, readyFile, pidFile, envFile string) bool {
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
 		if ctx.Err() != nil {
 			return false
 		}
-		conn, err := net.DialTimeout("tcp", addr, 250*time.Millisecond)
-		if err == nil {
-			_ = conn.Close()
+		if isDaemonReady(addr, readyFile, pidFile, envFile) {
 			return true
 		}
 		select {
 		case <-ctx.Done():
 			return false
-		case <-time.After(200 * time.Millisecond):
+		case <-time.After(100 * time.Millisecond):
 		}
 	}
 	return false
+}
+
+func isDaemonReady(addr, readyFile, pidFile, envFile string) bool {
+	readyPID, readyAlive := diag.IsProcessAlive(readyFile)
+	if !readyAlive {
+		return false
+	}
+	if pidFile != "" {
+		if pid, pidAlive := diag.IsProcessAlive(pidFile); pidAlive && pid != readyPID {
+			return false
+		}
+	}
+	if isPausedEnv(envFile) {
+		return true
+	}
+	conn, err := net.DialTimeout("tcp", addr, 250*time.Millisecond)
+	if err != nil {
+		return false
+	}
+	_ = conn.Close()
+	return true
+}
+
+func isPausedEnv(envFile string) bool {
+	if envFile == "" {
+		return false
+	}
+	//nolint:gosec // G304: envFile comes from platform.DefaultPaths()
+	data, err := os.ReadFile(envFile)
+	if err != nil {
+		return false
+	}
+	return strings.Contains(string(data), "AMNIS_STATE=paused")
 }

@@ -5,8 +5,12 @@ package updater
 
 import (
 	"context"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strconv"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -83,5 +87,66 @@ func TestResolveArchAndReleaseAssetNames(t *testing.T) {
 	wrtTar, wrtSum := ReleaseAssetNames("amnis-wrt", "checksums-openwrt.txt", "v1.2.0-beta.1", "linux_armv7", "armv7")
 	if wrtTar != "amnis-wrt_1.2.0-beta.1_linux_armv7.tar.gz" || wrtSum != "checksums-openwrt.txt" {
 		t.Fatalf("openwrt asset names = (%q, %q)", wrtTar, wrtSum)
+	}
+}
+
+func TestWaitDaemonReadyWith_RequiresReadyMarkerAndPort(t *testing.T) {
+	t.Parallel()
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			_ = c.Close()
+		}
+	}()
+
+	dir := t.TempDir()
+	readyFile := filepath.Join(dir, "amnis.ready")
+	pidFile := filepath.Join(dir, "amnis.pid")
+	envFile := filepath.Join(dir, "amnis.env")
+	myPID := strconv.Itoa(os.Getpid()) + "\n"
+
+	// Port open, but no ready marker yet (BUG-14 window): must NOT report ready.
+	if isDaemonReady(ln.Addr().String(), readyFile, pidFile, envFile) {
+		t.Fatal("expected not ready when readyFile is missing even though port is listening")
+	}
+
+	// Ready marker with dead/stale PID: must NOT report ready.
+	if err := os.WriteFile(readyFile, []byte("99999999\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if isDaemonReady(ln.Addr().String(), readyFile, pidFile, envFile) {
+		t.Fatal("expected not ready for stale PID")
+	}
+
+	// Ready marker matches live PID and port is open: must report ready.
+	if err := os.WriteFile(pidFile, []byte(myPID), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(readyFile, []byte(myPID), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !waitDaemonReadyWith(context.Background(), time.Second, ln.Addr().String(), readyFile, pidFile, envFile) {
+		t.Fatal("expected ready when live PID marker and TCP port are both present")
+	}
+
+	// PAUSED state with closed TCP port still becomes ready once marker is written.
+	_ = ln.Close()
+	if isDaemonReady(ln.Addr().String(), readyFile, pidFile, envFile) {
+		t.Fatal("expected not ready when TCP port is closed in running mode")
+	}
+	if err := os.WriteFile(envFile, []byte("AMNIS_STATE=paused\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !isDaemonReady(ln.Addr().String(), readyFile, pidFile, envFile) {
+		t.Fatal("expected ready in PAUSED mode once readyFile has live PID")
 	}
 }

@@ -22,7 +22,7 @@ import (
 	"github.com/AmnisProject/amnis/internal/platform/updater"
 )
 
-const daemonReadyTimeout = 8 * time.Second
+const daemonReadyTimeout = 12 * time.Second
 
 var (
 	pkgLookPath     = exec.LookPath
@@ -68,6 +68,7 @@ func restartIfDaemonRunning(ctx context.Context, app *App) {
 	}
 	if _, alive := diag.IsProcessAlive(cli.ResolvePIDFile()); !alive {
 		if !isServicePaused() {
+			_ = os.Remove(platform.DefaultPaths().ReadyFile)
 			if err := procd.Action(ctx, "start"); err != nil {
 				cli.RenderLines("  " + termui.BadgeWarn("Daemon is not running; start with 'amnis service start' to apply."))
 				return
@@ -78,6 +79,7 @@ func restartIfDaemonRunning(ctx context.Context, app *App) {
 		}
 		return
 	}
+	_ = os.Remove(platform.DefaultPaths().ReadyFile)
 	if err := procd.Restart(ctx); err == nil {
 		_ = waitDaemonReady(ctx, daemonReadyTimeout)
 	}
@@ -186,6 +188,7 @@ func runUninstall(ctx context.Context, args []string, app *App) error {
 
 	paths := platform.DefaultPaths()
 	_ = os.Remove(paths.PIDFile)
+	_ = os.Remove(paths.ReadyFile)
 	for _, bin := range paths.UninstallBins() {
 		_ = os.Remove(bin)
 	}
