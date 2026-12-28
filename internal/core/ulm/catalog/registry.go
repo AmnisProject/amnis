@@ -125,14 +125,26 @@ func (c *Catalog) ByID(id string) (Entry, bool) {
 	return e, ok
 }
 
-// ByLocalPath looks up an entry by its canonical or active-platform on-disk path.
+// ByLocalPath looks up an entry by its canonical, active-platform, or legacy `/lists/` on-disk path.
 func (c *Catalog) ByLocalPath(path string) (Entry, bool) {
 	trimmed := strings.TrimSpace(path)
+	if trimmed == "" {
+		return Entry{}, false
+	}
 	if e, ok := c.byLocalPath[trimmed]; ok {
 		return e, true
 	}
+	base := filepath.Base(trimmed)
+	dir := filepath.Clean(filepath.Dir(trimmed))
+	isLegacyListsDir := filepath.Base(dir) == "lists"
 	for i := range c.Lists {
+		if c.Lists[i].LocalPath == "" {
+			continue
+		}
 		if c.Lists[i].ResolvedLocalPath() == trimmed {
+			return c.Lists[i], true
+		}
+		if isLegacyListsDir && filepath.Base(c.Lists[i].LocalPath) == base {
 			return c.Lists[i], true
 		}
 	}

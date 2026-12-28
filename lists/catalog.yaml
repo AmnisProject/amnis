@@ -23,7 +23,7 @@ lists:
     route_id: 1
     has_cidr: false
     file: builtin/dev/amnis-dev-tools.list
-    local_path: /opt/etc/amnis/lists/amnis-dev-tools.list
+    local_path: /opt/etc/amnis/amnis-dev-tools.list
 
   - id: amnis-youtube
     name: "Amnis YouTube Full"
@@ -45,7 +45,7 @@ lists:
     route_id: 1
     has_cidr: false
     file: builtin/media/amnis-music.list
-    local_path: /opt/etc/amnis/lists/amnis-music.list
+    local_path: /opt/etc/amnis/amnis-music.list
 
   - id: amnis-telegram
     name: "Amnis Telegram Full (L7 + L3)"
@@ -67,7 +67,7 @@ lists:
     route_id: 1
     has_cidr: false
     file: builtin/messengers/amnis-discord.list
-    local_path: /opt/etc/amnis/lists/amnis-discord.list
+    local_path: /opt/etc/amnis/amnis-discord.list
 
   - id: amnis-meta
     name: "Amnis Meta (Instagram & Facebook)"
@@ -78,7 +78,7 @@ lists:
     route_id: 1
     has_cidr: false
     file: builtin/social/amnis-meta.list
-    local_path: /opt/etc/amnis/lists/amnis-meta.list
+    local_path: /opt/etc/amnis/amnis-meta.list
 
   - id: amnis-x
     name: "Amnis X (Twitter) & Grok"
@@ -89,7 +89,7 @@ lists:
     route_id: 1
     has_cidr: false
     file: builtin/social/amnis-x.list
-    local_path: /opt/etc/amnis/lists/amnis-x.list
+    local_path: /opt/etc/amnis/amnis-x.list
 
   - id: amnis-ru-bypass
     name: "Amnis RU Direct Bypass (Banks & Gov)"
@@ -100,7 +100,7 @@ lists:
     route_id: 0
     has_cidr: false
     file: builtin/bypass/amnis-ru-bypass.list
-    local_path: /opt/etc/amnis/lists/amnis-ru-bypass.list
+    local_path: /opt/etc/amnis/amnis-ru-bypass.list
 
   # --- Built-in Curated Lists (Optional, Off by Default) ---
   - id: amnis-streaming
@@ -112,7 +112,7 @@ lists:
     route_id: 1
     has_cidr: false
     file: builtin/media/amnis-streaming.list
-    local_path: /opt/etc/amnis/lists/amnis-streaming.list
+    local_path: /opt/etc/amnis/amnis-streaming.list
 
   - id: amnis-calls
     name: "Amnis Voice & Messaging (Signal / WhatsApp)"
@@ -123,7 +123,7 @@ lists:
     route_id: 1
     has_cidr: false
     file: builtin/messengers/amnis-calls.list
-    local_path: /opt/etc/amnis/lists/amnis-calls.list
+    local_path: /opt/etc/amnis/amnis-calls.list
 
   - id: amnis-social-other
     name: "Amnis Social & Publishing"
@@ -134,7 +134,7 @@ lists:
     route_id: 1
     has_cidr: false
     file: builtin/social/amnis-social-other.list
-    local_path: /opt/etc/amnis/lists/amnis-social-other.list
+    local_path: /opt/etc/amnis/amnis-social-other.list
 
   - id: amnis-gaming
     name: "Amnis Gaming Platforms (Optional)"
@@ -145,7 +145,7 @@ lists:
     route_id: 1
     has_cidr: false
     file: builtin/gaming/amnis-gaming.list
-    local_path: /opt/etc/amnis/lists/amnis-gaming.list
+    local_path: /opt/etc/amnis/amnis-gaming.list
 
   # --- External Community Lists (Optional) ---
   - id: itdog-inside

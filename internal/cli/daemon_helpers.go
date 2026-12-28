@@ -127,6 +127,16 @@ func SyncBuiltInLists(ctx context.Context, cfg *config.AmnisConfig, l *logger.Lo
 	catalog.MustLoad().SyncConfigured(ctx, cfg.ULM.Providers, l)
 }
 
+// MigrateAndSyncBuiltInLists rewrites legacy split-path built-in provider URLs in amnis.json
+// to canonical ConfigDir paths and deploys any missing embedded lists.
+func MigrateAndSyncBuiltInLists(ctx context.Context, cfgMgr *config.Manager, cfg *config.AmnisConfig, l *logger.Logger) *config.AmnisConfig {
+	if catalog.MustLoad().MigrateBuiltinProviderPaths(cfgMgr, l) && cfgMgr != nil {
+		cfg = cfgMgr.Get()
+	}
+	SyncBuiltInLists(ctx, cfg, l)
+	return cfg
+}
+
 // ConfigureDNSBridge applies DNS, IPv6, Built-in DoH, and Split-DNS settings to AmnisDNSBridge.
 // When autoDoHOnForce is true (OpenWrt, where stock dnsmasq lacks DoH), Built-in Go DoH activates
 // automatically whenever ForceDoH is enabled without a custom LocalUpstream.

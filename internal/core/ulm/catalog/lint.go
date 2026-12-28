@@ -6,6 +6,7 @@ package catalog
 import (
 	"fmt"
 	"net/netip"
+	"path/filepath"
 	"strings"
 )
 
@@ -58,6 +59,9 @@ func ValidateCatalog(c *Catalog) []string {
 		}
 		if e.EffectiveSource() == "" {
 			issues = append(issues, e.ID+": missing both local_path and url")
+		}
+		if e.LocalPath != "" && strings.Contains(filepath.Dir(e.LocalPath), "/lists") {
+			issues = append(issues, fmt.Sprintf("%s: local_path %q must be flat under ConfigDir (no /lists/ subdir)", e.ID, e.LocalPath))
 		}
 
 		if e.Kind != KindBuiltin {

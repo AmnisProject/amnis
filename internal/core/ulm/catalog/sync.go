@@ -53,9 +53,71 @@ func (c *Catalog) SyncBuiltin(_ context.Context, id, dstOverride string) error {
 	return err
 }
 
+// NormalizeBuiltinProviderPaths rewrites legacy split-path built-in provider URLs
+// (e.g. `/opt/etc/amnis/lists/amnis-ru-bypass.list`) in-place to the canonical
+// platform path returned by Entry.ResolvedLocalPath(). Returns true if any entry changed.
+func (c *Catalog) NormalizeBuiltinProviderPaths(providers []config.ProviderConfig) bool {
+	changed := false
+	for i := range providers {
+		entry, ok := c.ByID(providers[i].ID)
+		if !ok {
+			entry, ok = c.ByLocalPath(providers[i].URL)
+		}
+		if !ok || entry.Kind != KindBuiltin {
+			continue
+		}
+		dst := entry.ResolvedLocalPath()
+		if dst != "" && providers[i].URL != dst {
+			providers[i].URL = dst
+			changed = true
+		}
+	}
+	return changed
+}
+
+// MigrateBuiltinProviderPaths persists normalized built-in provider paths to disk
+// when legacy paths (such as `/opt/etc/amnis/lists/*.list`) are detected in amnis.json.
+func (c *Catalog) MigrateBuiltinProviderPaths(mgr *config.Manager, l *logger.Logger) bool {
+	if mgr == nil || mgr.Get() == nil {
+		return false
+	}
+	cur := mgr.Get().ULM.Providers
+	needsMigration := false
+	for i := range cur {
+		entry, ok := c.ByID(cur[i].ID)
+		if !ok {
+			entry, ok = c.ByLocalPath(cur[i].URL)
+		}
+		if ok && entry.Kind == KindBuiltin {
+			if dst := entry.ResolvedLocalPath(); dst != "" && cur[i].URL != dst {
+				needsMigration = true
+				break
+			}
+		}
+	}
+	if !needsMigration {
+		return false
+	}
+	if err := mgr.Update(func(cfg *config.AmnisConfig) error {
+		c.NormalizeBuiltinProviderPaths(cfg.ULM.Providers)
+		return nil
+	}); err != nil {
+		if l != nil {
+			l.Warn("failed to persist normalized built-in list paths", slog.Any(logger.KeyError, err))
+		}
+		return false
+	}
+	if l != nil {
+		l.Info("migrated legacy built-in ULM list paths to canonical ConfigDir",
+			slog.String(logger.KeyOp, logger.OpBootstrap))
+	}
+	return true
+}
+
 // SyncConfigured ensures every built-in list referenced by cfg.ULM.Providers exists on disk.
 // Files previously updated by a verified SHA-256 OTA feed (marked via <path>.ota) are preserved.
 func (c *Catalog) SyncConfigured(ctx context.Context, providers []config.ProviderConfig, l *logger.Logger) {
+	c.NormalizeBuiltinProviderPaths(providers)
 	seen := make(map[string]bool, len(providers))
 	for _, p := range providers {
 		entry, ok := c.ByID(p.ID)

@@ -16,6 +16,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/AmnisProject/amnis/internal/core/config"
 )
 
 type stubStreamFetcher struct {
@@ -153,5 +155,47 @@ func TestBuildManifest(t *testing.T) {
 	}
 	if m.Lists["amnis-telegram"].Entries < 30 || len(m.Lists["amnis-telegram"].SHA256) != 64 {
 		t.Fatalf("unexpected amnis-telegram manifest entry: %+v", m.Lists["amnis-telegram"])
+	}
+}
+
+func TestNormalizeBuiltinProviderPaths_FixesLegacyListsSubdir(t *testing.T) {
+	t.Parallel()
+	cat := MustLoad()
+
+	// All built-in entries must resolve to the exact same path declared in catalog.yaml.
+	for _, e := range cat.All() {
+		if e.Kind != KindBuiltin {
+			continue
+		}
+		if strings.Contains(filepath.Dir(e.LocalPath), "/lists") {
+			t.Fatalf("built-in %s has legacy /lists/ subdir in LocalPath: %s", e.ID, e.LocalPath)
+		}
+	}
+
+	// Legacy config pointing to /opt/etc/amnis/lists/amnis-ru-bypass.list must normalize in-place.
+	providers := []config.ProviderConfig{
+		{ID: "amnis-ru-bypass", Name: "Amnis RU Direct Bypass", URL: "/opt/etc/amnis/lists/amnis-ru-bypass.list", RouteID: 0},
+		{ID: "amnis-meta", Name: "Amnis Meta", URL: "/etc/amnis/lists/amnis-meta.list", RouteID: 1},
+		{ID: "custom-local", Name: "Custom", URL: "/opt/etc/amnis/custom_domains.list", RouteID: 1},
+	}
+	if !cat.NormalizeBuiltinProviderPaths(providers) {
+		t.Fatal("expected legacy /lists/ paths to be normalized")
+	}
+	ruEntry, _ := cat.ByID("amnis-ru-bypass")
+	metaEntry, _ := cat.ByID("amnis-meta")
+	if providers[0].URL != ruEntry.ResolvedLocalPath() {
+		t.Fatalf("amnis-ru-bypass URL = %q, want %q", providers[0].URL, ruEntry.ResolvedLocalPath())
+	}
+	if providers[1].URL != metaEntry.ResolvedLocalPath() {
+		t.Fatalf("amnis-meta URL = %q, want %q", providers[1].URL, metaEntry.ResolvedLocalPath())
+	}
+	if providers[2].URL != "/opt/etc/amnis/custom_domains.list" {
+		t.Fatalf("custom-local URL unexpectedly modified: %q", providers[2].URL)
+	}
+	if cat.NormalizeBuiltinProviderPaths(providers) {
+		t.Fatal("second normalization pass must be idempotent")
+	}
+	if e, ok := cat.ByLocalPath("/opt/etc/amnis/lists/amnis-ru-bypass.list"); !ok || e.ID != "amnis-ru-bypass" {
+		t.Fatalf("ByLocalPath failed to match legacy /lists/ path: ok=%v entry=%+v", ok, e)
 	}
 }

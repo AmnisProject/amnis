@@ -14,6 +14,7 @@ import (
 	"github.com/AmnisProject/amnis/internal/core/config"
 	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/core/ulm"
+	"github.com/AmnisProject/amnis/internal/core/ulm/catalog"
 	"github.com/AmnisProject/amnis/internal/platform/atomicfs"
 	"github.com/AmnisProject/amnis/internal/platform/logger"
 	"github.com/AmnisProject/amnis/internal/platform/termui"
@@ -73,10 +74,13 @@ func RunULM(
 	case "add-list":
 		return runULMAddList(ctx, args[1:], mgr, ulmGuard, l, opts.OnReload)
 	case "update":
-		return runULMUpdate(ctx, args[1:], cfg, ulmGuard, l, opts.OnReload)
+		return runULMUpdate(ctx, args[1:], cfg, mgr, ulmGuard, l, opts.OnReload)
 	case "remove-list", "rm-list", "del-list":
 		return runULMRemoveList(ctx, args[1:], mgr, ulmGuard, l, opts.OnReload)
 	case "sync":
+		if catalog.MustLoad().MigrateBuiltinProviderPaths(mgr, l) && mgr != nil {
+			cfg = mgr.Get()
+		}
 		if err := syncULMProviders(ctx, cfg, ulmGuard, l); err != nil {
 			return err
 		}

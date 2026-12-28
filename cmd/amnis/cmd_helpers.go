@@ -219,11 +219,6 @@ func hasUserspaceBinary() bool {
 	return err == nil
 }
 
-// ensureBuiltInAIList keeps all configured built-in curated catalog lists synchronized on disk.
-func ensureBuiltInAIList(ctx context.Context, cfg *config.AmnisConfig, l *logger.Logger) {
-	cli.SyncBuiltInLists(ctx, cfg, l)
-}
-
 // ensureInitScriptSynced keeps an already-installed /opt/etc/init.d/S96amnis script
 // in sync with the running binary after OTA or install.sh upgrades.
 func ensureInitScriptSynced(ctx context.Context, l *logger.Logger) {

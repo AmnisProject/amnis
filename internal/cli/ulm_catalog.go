@@ -114,7 +114,7 @@ func resolveULMAddListArgs(args []string) (id, name, source string, routeID uint
 	return id, id, ulm.NormalizeListURL(strings.TrimSpace(pos[1])), rid, nil
 }
 
-func runULMUpdate(ctx context.Context, args []string, cfg *config.AmnisConfig, ulmGuard ulm.StreamFetcher, l *logger.Logger, onReload func()) error {
+func runULMUpdate(ctx context.Context, args []string, cfg *config.AmnisConfig, mgr *config.Manager, ulmGuard ulm.StreamFetcher, l *logger.Logger, onReload func()) error {
 	fs := flag.NewFlagSet("ulm update", flag.ContinueOnError)
 	var feedURL string
 	fs.StringVar(&feedURL, "feed-url", "", "Custom OTA list feed manifest URL")
@@ -126,6 +126,9 @@ func runULMUpdate(ctx context.Context, args []string, cfg *config.AmnisConfig, u
 	}
 
 	cat := catalog.MustLoad()
+	if cat.MigrateBuiltinProviderPaths(mgr, l) && mgr != nil {
+		cfg = mgr.Get()
+	}
 	var targetIDs []string
 	if cfg != nil {
 		for _, p := range cfg.ULM.Providers {
