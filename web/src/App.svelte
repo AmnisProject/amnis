@@ -372,11 +372,17 @@
 <style>
   .loading { min-height: 100dvh; display: grid; place-items: center; }
   .shell { min-height: 100dvh; display: flex; flex-direction: column; }
+  @media (display-mode: standalone), (display-mode: fullscreen) {
+    .loading, .shell { min-height: 100vh; }
+  }
+  :global(html.pwa-standalone) .loading,
+  :global(html.pwa-standalone) .shell { min-height: 100vh; }
   .topbar {
     position: sticky; top: 0; z-index: 40;
     padding-top: env(safe-area-inset-top, 0px);
     background: color-mix(in srgb, var(--bg-card) 92%, transparent);
     backdrop-filter: blur(12px) saturate(1.2);
+    -webkit-backdrop-filter: blur(12px) saturate(1.2);
     border-bottom: 1px solid var(--border);
   }
   .topbar-inner {
@@ -410,11 +416,34 @@
     .ver { display: none; }
   }
   @media (max-width: 860px) {
+    .topbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 45;
+      background: var(--bg-card);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+    .topbar::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 100%;
+      height: 120px;
+      background: var(--bg-card);
+      pointer-events: none;
+    }
     .topbar-inner {
       flex-wrap: nowrap;
-      min-height: 52px;
+      min-height: 50px;
       padding: 8px max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px));
       gap: 8px;
+    }
+    :global(html.pwa-standalone) .topbar {
+      padding-top: calc(env(safe-area-inset-top, 0px) + 4px);
     }
     .nav-strip { display: none; }
     .mobile-section-sep { display: inline; color: var(--border); font-weight: 500; font-size: 15px; flex: 0 0 auto; }
@@ -430,10 +459,10 @@
     .controls { gap: 2px; }
     .controls :global(button.sm) { min-width: 36px; min-height: 36px; padding: 6px 8px; }
     .content {
-      padding: 12px max(12px, env(safe-area-inset-right, 0px)) 16px max(12px, env(safe-area-inset-left, 0px));
+      padding: calc(64px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 16px max(12px, env(safe-area-inset-left, 0px));
     }
     .app-footer {
-      padding: 10px 12px calc(76px + env(safe-area-inset-bottom, 0px));
+      padding: 10px 12px calc(68px + max(6px, env(safe-area-inset-bottom, 0px)));
       font-size: 10.5px;
       opacity: 0.8;
     }
@@ -446,12 +475,19 @@
       display: grid;
       grid-template-columns: repeat(6, minmax(0, 1fr));
       gap: 2px;
-      padding: 6px max(6px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px));
-      background: color-mix(in srgb, var(--bg-card) 88%, transparent);
-      backdrop-filter: blur(18px) saturate(1.4);
-      -webkit-backdrop-filter: blur(18px) saturate(1.4);
+      padding: 6px max(4px, env(safe-area-inset-right, 0px)) max(6px, env(safe-area-inset-bottom, 0px)) max(4px, env(safe-area-inset-left, 0px));
+      background: var(--bg-card);
       border-top: 1px solid var(--border);
-      box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.22);
+    }
+    .mobile-tabbar::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 100%;
+      height: 120px;
+      background: var(--bg-card);
+      pointer-events: none;
     }
     .tabbar-btn {
       display: flex;
@@ -459,8 +495,8 @@
       align-items: center;
       justify-content: center;
       gap: 2px;
-      min-height: 50px;
-      padding: 3px 2px;
+      min-height: 46px;
+      padding: 2px;
       border: 0;
       border-radius: 10px;
       background: transparent;
@@ -473,8 +509,8 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 40px;
-      height: 26px;
+      width: 38px;
+      height: 24px;
       border-radius: 999px;
       transition: background 0.16s ease, color 0.16s ease;
     }

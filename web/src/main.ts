@@ -15,3 +15,20 @@ if ('serviceWorker' in navigator) {
     void navigator.serviceWorker.register('/sw.js').catch(() => {});
   });
 }
+
+// iOS standalone PWA: mark root and re-anchor fixed bottom bars after virtual keyboard dismissal.
+const isStandalonePWA =
+  window.matchMedia?.('(display-mode: standalone)').matches ||
+  (navigator as Navigator & { standalone?: boolean }).standalone === true;
+if (isStandalonePWA) {
+  document.documentElement.classList.add('pwa-standalone');
+  document.addEventListener('focusout', (e) => {
+    const el = e.target as HTMLElement | null;
+    if (!el || !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+    window.setTimeout(() => {
+      const active = document.activeElement as HTMLElement | null;
+      if (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return;
+      window.scrollTo(window.scrollX, window.scrollY);
+    }, 60);
+  });
+}

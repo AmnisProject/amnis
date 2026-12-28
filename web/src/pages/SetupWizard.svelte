@@ -563,7 +563,15 @@
 </main>
 
 <style>
-  .setup-wrap { min-height: 100vh; display: grid; place-items: center; padding: 20px 16px; }
+  .setup-wrap {
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: calc(20px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  }
+  @media (display-mode: standalone), (display-mode: fullscreen) {
+    .setup-wrap { min-height: 100vh; }
+  }
   .setup-shell { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; max-width: 700px; }
   .wiz-hero { display: flex; justify-content: center; filter: drop-shadow(0 8px 24px rgba(251, 178, 106, 0.16)); }
   .setup-card { width: 100%; box-shadow: var(--shadow); }
@@ -608,7 +616,9 @@
     border-radius: var(--radius-sm); background: var(--bg-inset); max-height: 210px; overflow-y: auto;
   }
   @media (max-width: 600px) {
-    .setup-wrap { padding: 10px; }
+    .setup-wrap {
+      padding: calc(12px + env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+    }
     .stepper { grid-template-columns: repeat(2, 1fr); }
     .wiz-titles h1 { font-size: 16px; }
   }

@@ -10,7 +10,7 @@
     "client_mode": ["navigate-existing", "auto"]
   },
   "background_color": "#0e0f12",
-  "theme_color": "#0e0f12",
+  "theme_color": "#16181d",
   "icons": [
     {
       "src": "/icon-192.png",

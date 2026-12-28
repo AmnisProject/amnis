@@ -30,22 +30,27 @@ function readTheme(): ThemeMode {
 }
 
 function syncThemeColorMeta(mode: ThemeMode): void {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return;
   const isLight =
     mode === 'light' ||
     (mode === 'auto' && window.matchMedia('(prefers-color-scheme: light)').matches);
-  const color = isLight ? '#f6f5f2' : '#0e0f12';
+  // Match --bg-card so iOS standalone status bar tint aligns seamlessly with the solid fixed header.
+  const color = isLight ? '#ffffff' : '#16181d';
   document.querySelectorAll('meta[name="theme-color"]').forEach((el) => {
     el.setAttribute('content', color);
   });
 }
 
-function applyTheme(mode: ThemeMode): void {
-  if (mode === 'auto') {
-    delete document.documentElement.dataset.theme;
-  } else {
-    document.documentElement.dataset.theme = mode;
+function applyTheme(mode: ThemeMode, persist = true): void {
+  if (typeof document !== 'undefined') {
+    if (mode === 'auto') {
+      delete document.documentElement.dataset.theme;
+    } else {
+      document.documentElement.dataset.theme = mode;
+    }
   }
   syncThemeColorMeta(mode);
+  if (!persist) return;
   try {
     localStorage.setItem('amnis_theme', mode);
   } catch {
@@ -53,7 +58,14 @@ function applyTheme(mode: ThemeMode): void {
   }
 }
 
-let themeMode = $state<ThemeMode>(readTheme());
+const initialTheme = readTheme();
+let themeMode = $state<ThemeMode>(initialTheme);
+if (typeof document !== 'undefined') {
+  applyTheme(initialTheme, false);
+  window.matchMedia?.('(prefers-color-scheme: light)').addEventListener?.('change', () => {
+    if (themeMode === 'auto') syncThemeColorMeta('auto');
+  });
+}
 let toasts = $state<ToastItem[]>([]);
 let nextToastID = 1;
 

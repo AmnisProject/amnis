@@ -87,9 +87,9 @@
 
   @media (max-width: 860px) {
     .toast-stack {
-      left: 12px;
-      right: 12px;
-      bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+      left: max(12px, env(safe-area-inset-left, 0px));
+      right: max(12px, env(safe-area-inset-right, 0px));
+      bottom: calc(64px + max(6px, env(safe-area-inset-bottom, 0px)));
       max-width: none;
     }
   }
@@ -99,11 +99,22 @@
       padding: 0;
     }
     .modal {
+      position: relative;
       max-width: none;
       border-radius: 18px 18px 0 0;
       border-bottom: 0;
-      padding: 18px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+      padding: 18px max(16px, env(safe-area-inset-right, 0px)) max(20px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
       animation: amnis-sheet-up 0.18s ease-out;
+    }
+    .modal::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 100%;
+      height: 120px;
+      background: var(--bg-card);
+      pointer-events: none;
     }
     .modal-actions {
       display: grid;

@@ -87,10 +87,15 @@ html {
 }
 html, body {
   margin: 0; padding: 0;
+  max-width: 100%; overflow-x: clip; min-height: 100%;
   background: var(--bg); color: var(--text);
   font-family: var(--font); font-size: 15px; line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html, body { min-height: 100vh; }
+}
+html.pwa-standalone, html.pwa-standalone body { min-height: 100vh; }
 button, .btn, a {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;

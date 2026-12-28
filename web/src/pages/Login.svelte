@@ -106,10 +106,14 @@
     min-height: 100dvh;
     display: grid;
     place-items: center;
-    padding: calc(24px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px));
+    padding: calc(24px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
     position: relative;
   }
-  .top-actions { position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); right: 16px; }
+  @media (display-mode: standalone), (display-mode: fullscreen) {
+    .login-wrap { min-height: 100vh; }
+  }
+  :global(html.pwa-standalone) .login-wrap { min-height: 100vh; }
+  .top-actions { position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); }
   .login-stack {
     width: 100%;
     max-width: 400px;
