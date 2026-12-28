@@ -72,6 +72,11 @@ func isolateServiceGlobals(t *testing.T, tmp string) {
 func TestCmdPauseResume_WritesStateFlags(t *testing.T) {
 	tmp := t.TempDir()
 	isolateServiceGlobals(t, tmp)
+	readyWaits := 0
+	waitDaemonReady = func(context.Context, time.Duration) bool {
+		readyWaits++
+		return true
+	}
 
 	if err := runService(context.Background(), []string{"pause"}, nil, logger.NewDiscard()); err != nil {
 		t.Fatalf("pause failed: %v", err)
@@ -85,6 +90,13 @@ func TestCmdPauseResume_WritesStateFlags(t *testing.T) {
 	}
 	if isServicePaused() {
 		t.Fatal("expected isServicePaused()=false after resume")
+	}
+
+	if err := runService(context.Background(), []string{"restart"}, nil, logger.NewDiscard()); err != nil {
+		t.Fatalf("restart failed: %v", err)
+	}
+	if readyWaits != 3 {
+		t.Fatalf("expected waitDaemonReady to be called for pause, resume, and restart (BUG-16), got %d", readyWaits)
 	}
 }
 

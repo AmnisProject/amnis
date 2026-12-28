@@ -56,7 +56,9 @@ func runService(ctx context.Context, args []string, mgr *config.Manager, l *logg
 	l.Info("service command requested", "op", "service", "command", args[0])
 
 	switch args[0] {
-	case "start", "stop", "restart", "status":
+	case "start", "restart":
+		return execServiceAndWait(ctx, args[0])
+	case "stop", "status":
 		return execServiceCommand(args[0])
 	case "logs":
 		return renderServiceLogs(args[1:])
@@ -68,7 +70,7 @@ func runService(ctx context.Context, args []string, mgr *config.Manager, l *logg
 		bridge, port, vpnIface := resolveHookParams(mgr)
 		_ = installHook(ctx, keenetic.HookConfig{Bridge: bridge, Port: port, Mode: "paused", VPNIface: vpnIface})
 		flushKernelRules(ctx, config.DefaultFwmarkHex, parseBridgeID(bridge), config.DefaultTableID, port)
-		return execServiceCommand("restart")
+		return execServiceAndWait(ctx, "restart")
 	case "resume":
 		l.Info("resuming service", "op", "service")
 		if err := atomicfs.WriteFile(amnisEnvPath, []byte("AMNIS_MODE=standalone\nAMNIS_STATE=active\n"), 0o644); err != nil {
@@ -76,7 +78,7 @@ func runService(ctx context.Context, args []string, mgr *config.Manager, l *logg
 		}
 		bridge, port, vpnIface := resolveHookParams(mgr)
 		_ = installHook(ctx, keenetic.HookConfig{Bridge: bridge, Port: port, Mode: modeStandalone, VPNIface: vpnIface})
-		return execServiceCommand("restart")
+		return execServiceAndWait(ctx, "restart")
 	case "uninstall":
 		return runUninstall(ctx, args[1:], mgr, l)
 	default:
@@ -197,6 +199,7 @@ func uninstallService(ctx context.Context, mgr *config.Manager, l *logger.Logger
 	_ = os.Remove(amnisEnvPath)
 	_ = os.Remove(resolvePIDFile())
 	_ = os.Remove(platform.DefaultPaths().PIDFile)
+	_ = os.Remove(platform.DefaultPaths().ReadyFile)
 
 	for _, p := range uninstallBinPaths {
 		_ = os.Remove(p)

@@ -36,6 +36,7 @@ type Deps struct {
 	ConfigMgr        *config.Manager
 	Hub              *telemetry.Hub
 	ULMCoord         *ulm.Coordinator
+	ULMFetcher       ulm.StreamFetcher
 	DevTracker       *devices.Tracker
 	DNSBridge        *dns.AmnisDNSBridge
 	VPNStore         *vpn.Store

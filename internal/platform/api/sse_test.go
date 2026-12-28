@@ -18,7 +18,7 @@ func TestHydrateRecentDNSFromLog(t *testing.T) {
 	logPath := filepath.Join(dir, "amnis-queries.log")
 	content := "" +
 		`time=2026-12-28T15:05:31.100Z level=INFO msg="ignored system line" component=dns-bridge` + "\n" +
-		`time=2026-12-28T15:05:32.200Z level=INFO msg="dns query processed" component=dns-query op=dns-snoop client=192.168.22.13 domain=youtube.com. status=HIT took=24.5ms` + "\n" +
+		`time=2026-12-28T15:05:32.200Z level=INFO msg="dns query processed" component=dns-query op=dns-snoop client=192.168.22.13 device="iPhone 16" domain=youtube.com. status=HIT list="Amnis YouTube Full" upstream=127.0.0.1:53 ips=142.250.74.14,142.250.74.46 route_id=2 took=24.5ms` + "\n" +
 		`time=2026-12-28T15:05:33.300Z level=INFO msg="dns query processed" component=dns-query op=dns-snoop-tcp client=192.168.22.14 domain=chatgpt.com. status=PASS took=1.2ms` + "\n"
 	if err := os.WriteFile(logPath, []byte(content), 0o600); err != nil {
 		t.Fatalf("write query log: %v", err)
@@ -30,6 +30,9 @@ func TestHydrateRecentDNSFromLog(t *testing.T) {
 	}
 	if events[0].Domain != "youtube.com" || events[0].Proto != "udp" || events[0].Status != "HIT" || events[0].TookUs != 24500 {
 		t.Errorf("unexpected event[0]: %+v", events[0])
+	}
+	if events[0].DeviceName != "iPhone 16" || events[0].ListName != "Amnis YouTube Full" || events[0].Upstream != "127.0.0.1:53" || events[0].RouteID != 2 || len(events[0].IPs) != 2 || events[0].IPs[0] != "142.250.74.14" {
+		t.Errorf("expected full hydrated metadata (BUG-17), got %+v", events[0])
 	}
 	if events[1].Domain != "chatgpt.com" || events[1].Proto != "tcp" || events[1].Status != "PASS" || events[1].TookUs != 1200 {
 		t.Errorf("unexpected event[1]: %+v", events[1])

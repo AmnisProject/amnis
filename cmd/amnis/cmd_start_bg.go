@@ -59,7 +59,7 @@ func runStartCommand(ctx context.Context, args []string, app *App) error {
 				renderLines("  " + tui.BadgeOK("Amnis daemon is already running (run 'amnis status' or 'amnis logs')"))
 				return nil
 			}
-			if err := execServiceCommand("start"); err != nil {
+			if err := execServiceAndWait(ctx, "start"); err != nil {
 				return err
 			}
 			renderLines("  " + tui.BadgeOK("Amnis daemon started in background (run 'amnis status' or 'amnis logs')"))

@@ -7,12 +7,14 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"os"
 	"time"
 
 	"github.com/AmnisProject/amnis/internal/cli"
 	"github.com/AmnisProject/amnis/internal/core/config"
 	"github.com/AmnisProject/amnis/internal/core/devices"
 	"github.com/AmnisProject/amnis/internal/core/dns"
+	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/core/supervisor"
 	"github.com/AmnisProject/amnis/internal/core/telemetry"
 	"github.com/AmnisProject/amnis/internal/core/ulm"
@@ -36,7 +38,7 @@ func attachOpenWrtControlAPI(
 	}
 	hub.EnableHistory(120)
 	srv := api.NewServer(&api.Deps{
-		ConfigMgr: cfgMgr, Hub: hub, ULMCoord: ulmCoord, DevTracker: devTracker,
+		ConfigMgr: cfgMgr, Hub: hub, ULMCoord: ulmCoord, ULMFetcher: app.astGuard(), DevTracker: devTracker,
 		DNSBridge: dnsBridge, VPNStore: app.vpnStoreInstance(),
 		Platform: openwrt.NewAPIController(app.netstack(), anchorBridge),
 		NetMgr:   app.netstack(),
@@ -55,8 +57,11 @@ func attachOpenWrtControlAPI(
 		Updater: updater.NewService(&updater.Config{
 			CurrentVersion: version, RepoURL: updater.DefaultReleaseRepo,
 			ArchivePrefix: "amnis-wrt", ChecksumName: "checksums-openwrt.txt",
-			RestartService: func(rCtx context.Context) error { return app.procdService().Restart(rCtx) },
-			Log:            app.log,
+			RestartService: func(rCtx context.Context) error {
+				_ = os.Remove(platform.DefaultPaths().ReadyFile)
+				return app.procdService().Restart(rCtx)
+			},
+			Log: app.log,
 		}),
 		StaticHandler: webui.Handler(),
 		ServiceAction: func(sCtx context.Context, action string) error { return runService(sCtx, []string{action}, app) },

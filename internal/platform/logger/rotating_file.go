@@ -36,6 +36,7 @@ func NewRotatingFile(path string, maxBytes int64) (*RotatingWriter, error) {
 	if err != nil {
 		return nil, fmt.Errorf("logger: open log %s: %w", path, err)
 	}
+	_ = f.Chmod(0o600)
 	var curSize int64
 	if info, statErr := f.Stat(); statErr == nil {
 		curSize = info.Size()
@@ -90,10 +91,12 @@ func (w *RotatingWriter) rotateLocked() error {
 		w.file = nil
 	}
 	_ = os.Rename(w.path, w.path+".1")
+	_ = os.Chmod(w.path+".1", 0o600)
 	f, err := os.OpenFile(w.path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 	if err != nil {
 		return fmt.Errorf("logger: reopen rotated log %s: %w", w.path, err)
 	}
+	_ = f.Chmod(0o600)
 	w.file = f
 	w.size = 0
 	return nil

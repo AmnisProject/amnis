@@ -254,6 +254,7 @@
 
   function formatCompactUpstream(raw?: string): string {
     if (!raw || raw === '127.0.0.1:53') return '';
+    if (raw === 'builtin-doh') return t('dnsUpstreamBuiltinDoh');
     return raw.replace(/^https?:\/\//i, '').replace(/\/dns-query.*$/i, '');
   }
 

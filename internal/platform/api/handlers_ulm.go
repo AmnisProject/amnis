@@ -5,11 +5,13 @@ package api
 
 import (
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
 	"github.com/AmnisProject/amnis/internal/core/ulm/catalog"
+	"github.com/AmnisProject/amnis/internal/platform/logger"
 )
 
 func (s *Server) handleULMCatalog(w http.ResponseWriter, _ *http.Request) {
@@ -197,6 +199,27 @@ func (s *Server) handleULMCustomDelete(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleULMUpdate(w http.ResponseWriter, r *http.Request) {
+	cat := catalog.MustLoad()
+	cat.MigrateBuiltinProviderPaths(s.deps.ConfigMgr, s.log)
+
+	updated := 0
+	if s.deps.ULMFetcher != nil && s.deps.ConfigMgr != nil && s.deps.ConfigMgr.Get() != nil {
+		var targetIDs []string
+		for _, p := range s.deps.ConfigMgr.Get().ULM.Providers {
+			if e, ok := cat.ByID(p.ID); ok && e.Kind == catalog.KindBuiltin {
+				targetIDs = append(targetIDs, e.ID)
+			}
+		}
+		if len(targetIDs) > 0 {
+			n, err := cat.UpdateFromFeed(r.Context(), s.deps.ULMFetcher, "", targetIDs, nil)
+			if err != nil {
+				s.log.Warn("WebUI OTA catalog feed check failed", slog.Any(logger.KeyError, err))
+				writeError(w, http.StatusBadGateway, err.Error())
+				return
+			}
+			updated = n
+		}
+	}
 	s.hotReloadULM(r.Context())
-	writeJSON(w, http.StatusOK, map[string]string{jsonKeyStatus: jsonStatusOK})
+	writeJSON(w, http.StatusOK, map[string]any{jsonKeyStatus: jsonStatusOK, "updated": updated})
 }

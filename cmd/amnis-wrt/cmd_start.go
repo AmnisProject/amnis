@@ -104,7 +104,7 @@ func runDaemon(ctx context.Context, app *App) error {
 	if err := procd.InstallLuCI(runCtx); err != nil {
 		l.Warn("failed to sync OpenWrt LuCI launcher", slog.Any(logger.KeyError, err))
 	}
-	cli.SyncBuiltInLists(runCtx, cfg, l)
+	cfg = cli.MigrateAndSyncBuiltInLists(runCtx, cfgMgr, cfg, l)
 
 	ulmCoord := cli.NewULMCoordinator(cfg, app.astGuard(), l)
 	ulmCoord.SetIPSetSink(netMgr.IPSet(), config.DefaultIPSetName)

@@ -4,9 +4,14 @@
 package dns
 
 import (
+	"context"
+	"log/slog"
 	"math"
+	"strings"
 	"sync/atomic"
 	"time"
+
+	"github.com/AmnisProject/amnis/internal/platform/logger"
 )
 
 // QueryEvent captures a single DNS snooping decision for the Live DNS Inspector SSE feed.
@@ -162,11 +167,8 @@ func (b *AmnisDNSBridge) recordBlockedAAAA() {
 }
 
 func (b *AmnisDNSBridge) recordQueryEvent(
-	proto, clientIP, deviceName, domain, status string,
-	routeID uint32,
-	listName, upstreamUsed, primaryAddr string,
-	ips []string,
-	took time.Duration,
+	proto, clientIP, deviceName, domain, status string, routeID uint32,
+	listName, upstreamUsed, primaryAddr string, ips []string, took time.Duration,
 ) {
 	if b.stats == nil {
 		return
@@ -175,7 +177,6 @@ func (b *AmnisDNSBridge) recordQueryEvent(
 	b.stats.queriesTotal.Add(1)
 	b.stats.latencySumUs.Add(tookUs)
 	b.stats.latencyCount.Add(1)
-
 	switch {
 	case upstreamUsed == plaintextFallback && primaryAddr != plaintextFallback:
 		b.stats.fallbackTotal.Add(1)
@@ -187,7 +188,6 @@ func (b *AmnisDNSBridge) recordQueryEvent(
 		b.stats.primaryUpTotal.Add(1)
 		b.stats.primaryUpSumUs.Add(tookUs)
 	}
-
 	switch status {
 	case "HIT":
 		b.stats.hitsTotal.Add(1)
@@ -196,22 +196,41 @@ func (b *AmnisDNSBridge) recordQueryEvent(
 	case "DIRECT_DEV":
 		b.stats.directDevTotal.Add(1)
 	}
-
 	sinkPtr := b.stats.sink.Load()
 	if sinkPtr == nil || *sinkPtr == nil {
 		return
 	}
 	(*sinkPtr)(&QueryEvent{
-		Timestamp:  time.Now(),
-		TookUs:     took.Microseconds(),
-		ClientIP:   clientIP,
-		DeviceName: deviceName,
-		Domain:     domain,
-		Proto:      proto,
-		Status:     status,
-		RouteID:    routeID,
-		ListName:   listName,
-		Upstream:   upstreamUsed,
-		IPs:        ips,
+		Timestamp: time.Now(), TookUs: took.Microseconds(), ClientIP: clientIP, DeviceName: deviceName,
+		Domain: domain, Proto: proto, Status: status, RouteID: routeID,
+		ListName: listName, Upstream: upstreamUsed, IPs: ips,
 	})
+}
+
+func (b *AmnisDNSBridge) logProcessedQuery(
+	op, clientIP, devName, domain, status string, routeID uint32,
+	listName, upstreamUsed string, ips []string, took time.Duration,
+) {
+	attrs := make([]slog.Attr, 0, 10)
+	attrs = append(attrs,
+		slog.String(logger.KeyOp, op), slog.String(logger.KeyClient, clientIP),
+		slog.String(logger.KeyDomain, domain), slog.String(logger.KeyStatus, status),
+		slog.Duration(logger.KeyTook, took),
+	)
+	if devName != "" {
+		attrs = append(attrs, slog.String(logger.KeyDevice, devName))
+	}
+	if listName != "" {
+		attrs = append(attrs, slog.String(logger.KeyList, listName))
+	}
+	if routeID > 1 {
+		attrs = append(attrs, slog.Uint64(logger.KeyRouteID, uint64(routeID)))
+	}
+	if upstreamUsed != "" {
+		attrs = append(attrs, slog.String(logger.KeyUpstream, upstreamUsed))
+	}
+	if len(ips) > 0 {
+		attrs = append(attrs, slog.String(logger.KeyIPs, strings.Join(ips[:min(len(ips), 4)], ",")))
+	}
+	b.qlog.LogAttrs(context.Background(), slog.LevelInfo, "dns query processed", attrs...)
 }

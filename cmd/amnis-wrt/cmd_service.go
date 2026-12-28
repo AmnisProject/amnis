@@ -140,10 +140,17 @@ func runService(ctx context.Context, args []string, app *App) error {
 			}
 			return fmt.Errorf("procd init script %s not installed (run 'amnis setup' first)", procd.InitPath())
 		}
+		if action == "start" || action == "restart" {
+			_ = os.Remove(platform.DefaultPaths().ReadyFile)
+		}
 		if err := procd.Action(ctx, action); err != nil {
 			return err
 		}
+		if action == "start" || action == "restart" {
+			_ = waitDaemonReady(ctx, daemonReadyTimeout)
+		}
 		if action == "stop" {
+			_ = os.Remove(platform.DefaultPaths().ReadyFile)
 			_ = app.dnsInterceptor().RemoveHook(ctx)
 			_ = app.netstack().Firewall().Cleanup(ctx)
 		}

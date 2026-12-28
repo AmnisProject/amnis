@@ -67,7 +67,7 @@ func runStart(ctx context.Context, client rci.KeeneticClient, l *logger.Logger, 
 
 	// 2. Intelligence Layer (ULM) with L3 CIDR sink wired directly into amnis_unlock.
 	ensureInitScriptSynced(runCtx, l)
-	ensureBuiltInAIList(runCtx, cfg, l)
+	cfg = cli.MigrateAndSyncBuiltInLists(runCtx, cfgMgr, cfg, l)
 	ulmCoord := newULMCoordinator(cfg, ulmGuard, l)
 	ulmCoord.SetIPSetSink(netMgr.IPSet(), config.DefaultIPSetName)
 
@@ -120,7 +120,7 @@ func runStart(ctx context.Context, client rci.KeeneticClient, l *logger.Logger, 
 	configureDNSBridge(dnsBridge, cfg, listenPort)
 	orchestrator.Register(dnsBridge)
 	hub.Register(newDNSTelemetryProvider(dnsBridge))
-	apiSrv := attachControlAPI(cfg, cfgMgr, hub, ulmCoord, devTracker, dnsBridge, client, netMgr, guard, orchestrator, l)
+	apiSrv := attachControlAPI(cfg, cfgMgr, hub, ulmCoord, devTracker, dnsBridge, client, netMgr, guard, ulmGuard, orchestrator, l)
 	vpnIface := registerVPNPayloads(runCtx, cfg, guard, l, client, netMgr, orchestrator)
 
 	if isPaused {

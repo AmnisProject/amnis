@@ -102,13 +102,7 @@ func (b *AmnisDNSBridge) handleTCPConn(client *net.TCPConn) {
 	_ = writeTCPDNSFrame(client, resp)
 	took := time.Since(start)
 	b.recordQueryEvent("tcp", clientIP, devName, strings.TrimSuffix(info.domain, "."), status, uint32(info.routeID), info.listName, usedUpstream, snap.upstreamAddr, ips, took)
-
-	b.qlog.Info("dns query processed",
-		slog.String(logger.KeyOp, "dns-snoop-tcp"),
-		slog.String("client", clientIP),
-		slog.String("domain", info.domain),
-		slog.String("status", status),
-		slog.Duration(logger.KeyTook, took))
+	b.logProcessedQuery("dns-snoop-tcp", clientIP, devName, info.domain, status, uint32(info.routeID), info.listName, usedUpstream, ips, took)
 }
 
 func (b *AmnisDNSBridge) relayTCP(query []byte, domain string, expectedID uint16, snap dnsSettingsSnapshot) (resp []byte, usedUpstream string, err error) {

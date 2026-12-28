@@ -91,12 +91,18 @@ func renderServiceLogs(args []string) error {
 
 const daemonReadyTimeout = 12 * time.Second
 
+func execServiceAndWait(ctx context.Context, action string) error {
+	_ = os.Remove(platform.DefaultPaths().ReadyFile)
+	if err := execServiceCommand(action); err != nil {
+		return err
+	}
+	_ = waitDaemonReady(ctx, daemonReadyTimeout)
+	return nil
+}
+
 func restartIfDaemonRunning() {
 	if isProcessAlive(resolvePIDFile()) {
-		_ = os.Remove(platform.DefaultPaths().ReadyFile)
-		if err := execServiceCommand("restart"); err == nil {
-			_ = waitDaemonReady(context.Background(), daemonReadyTimeout)
-		}
+		_ = execServiceAndWait(context.Background(), "restart")
 		return
 	}
 	if _, err := os.Stat(serviceScriptPath); err == nil {
@@ -106,10 +112,7 @@ func restartIfDaemonRunning() {
 
 func restartOrStartDaemon() {
 	if isProcessAlive(resolvePIDFile()) {
-		_ = os.Remove(platform.DefaultPaths().ReadyFile)
-		if err := execServiceCommand("restart"); err == nil {
-			_ = waitDaemonReady(context.Background(), daemonReadyTimeout)
-		}
+		_ = execServiceAndWait(context.Background(), "restart")
 		return
 	}
 	if _, err := os.Stat(serviceScriptPath); err != nil {
@@ -119,10 +122,8 @@ func restartOrStartDaemon() {
 		renderLines("  " + tui.BadgeWarn("Service is PAUSED; run 'amnis resume' to activate the new VPN profile."))
 		return
 	}
-	_ = os.Remove(platform.DefaultPaths().ReadyFile)
-	if err := execServiceCommand("start"); err != nil {
+	if err := execServiceAndWait(context.Background(), "start"); err != nil {
 		renderLines("  " + tui.BadgeWarn("Saved config, but failed to start daemon: "+err.Error()))
 		return
 	}
-	_ = waitDaemonReady(context.Background(), daemonReadyTimeout)
 }

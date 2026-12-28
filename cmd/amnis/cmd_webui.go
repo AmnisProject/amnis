@@ -13,6 +13,7 @@ import (
 	"github.com/AmnisProject/amnis/internal/core/config"
 	"github.com/AmnisProject/amnis/internal/core/devices"
 	"github.com/AmnisProject/amnis/internal/core/dns"
+	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/core/setup"
 	"github.com/AmnisProject/amnis/internal/core/supervisor"
 	"github.com/AmnisProject/amnis/internal/core/telemetry"
@@ -64,6 +65,7 @@ func attachControlAPI(
 	client rci.KeeneticClient,
 	netMgr netstack.Manager,
 	guard vpn.DataFetcher,
+	ulmGuard ulm.StreamFetcher,
 	orchestrator *supervisor.Manager,
 	l *logger.Logger,
 ) *api.Server {
@@ -75,6 +77,7 @@ func attachControlAPI(
 		ConfigMgr:     cfgMgr,
 		Hub:           hub,
 		ULMCoord:      ulmCoord,
+		ULMFetcher:    ulmGuard,
 		DevTracker:    devTracker,
 		DNSBridge:     dnsBridge,
 		VPNStore:      vpn.NewStore(cfg.Payload.VPNProfilesDir, guard, l),
@@ -88,6 +91,7 @@ func attachControlAPI(
 			CurrentVersion: version,
 			RepoURL:        updater.DefaultReleaseRepo,
 			RestartService: func(_ context.Context) error {
+				_ = os.Remove(platform.DefaultPaths().ReadyFile)
 				return execServiceCommand("restart")
 			},
 			Log: l,

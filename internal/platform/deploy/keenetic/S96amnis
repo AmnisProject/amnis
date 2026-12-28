@@ -8,6 +8,7 @@ export PATH="/opt/sbin:/opt/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 APP_BIN="/opt/bin/amnis"
 LOG_FILE="/opt/var/log/amnis.log"
 PID_FILE="/var/run/amnis.pid"
+READY_FILE="/var/run/amnis.ready"
 LOCK_FILE="/var/run/amnis.lock"
 
 start() {
@@ -43,11 +44,12 @@ start() {
 }
 
 stop() {
+	rm -f "$READY_FILE"
 	start-stop-daemon -K -q -p "$PID_FILE" >/dev/null 2>&1 || true
 	i=0
 	while [ "$i" -lt 16 ]; do
 		if ! status >/dev/null 2>&1; then
-			rm -f "$PID_FILE"
+			rm -f "$PID_FILE" "$READY_FILE"
 			cleanup_managed_awg
 			flush_dns_dnat
 			return 0
@@ -57,7 +59,7 @@ stop() {
 	done
 	start-stop-daemon -K -q -s 9 -p "$PID_FILE" >/dev/null 2>&1 || true
 	cleanup_managed_awg
-	rm -f "$PID_FILE"
+	rm -f "$PID_FILE" "$READY_FILE"
 	flush_dns_dnat
 }
 

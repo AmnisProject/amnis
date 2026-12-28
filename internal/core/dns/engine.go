@@ -84,13 +84,7 @@ func (b *AmnisDNSBridge) handleUDPPacket(
 	_, _ = conn.WriteToUDP(respBuf[:rn], clientAddr)
 	took := time.Since(start)
 	b.recordQueryEvent("udp", clientIP, devName, strings.TrimSuffix(info.domain, "."), status, uint32(info.routeID), info.listName, usedUpstream, snap.upstreamAddr, ips, took)
-
-	b.qlog.Info("dns query processed",
-		slog.String(logger.KeyOp, "dns-snoop"),
-		slog.String("client", clientIP),
-		slog.String("domain", info.domain),
-		slog.String("status", status),
-		slog.Duration(logger.KeyTook, took))
+	b.logProcessedQuery("dns-snoop", clientIP, devName, info.domain, status, uint32(info.routeID), info.listName, usedUpstream, ips, took)
 }
 
 func (b *AmnisDNSBridge) inspectQuery(data []byte, disableIPv6 bool) (queryInspection, bool) {

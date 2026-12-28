@@ -74,7 +74,6 @@ func hydrateRecentDNSFromLog(path string, maxEvents int) []dns.QueryEvent {
 			raw = raw[idx+1:]
 		}
 	}
-
 	lines := bytes.Split(raw, []byte{'\n'})
 	events := make([]dns.QueryEvent, 0, min(len(lines), maxEvents))
 	for _, line := range lines {
@@ -110,13 +109,17 @@ func parseDNSQueryLogLine(line string) (dns.QueryEvent, bool) {
 	if fields["op"] == "dns-snoop-tcp" {
 		proto = "tcp"
 	}
+	var ips []string
+	for ip := range strings.SplitSeq(strings.TrimSpace(fields["ips"]), ",") {
+		if t := strings.TrimSpace(ip); t != "" {
+			ips = append(ips, t)
+		}
+	}
+	rid, _ := strconv.ParseUint(fields["route_id"], 10, 32)
 	return dns.QueryEvent{
-		Timestamp: ts,
-		TookUs:    tookUs,
-		ClientIP:  fields["client"],
-		Domain:    domain,
-		Proto:     proto,
-		Status:    fields["status"],
+		Timestamp: ts, TookUs: tookUs, ClientIP: fields["client"], DeviceName: fields["device"],
+		Domain: domain, Proto: proto, Status: fields["status"], RouteID: uint32(rid),
+		ListName: fields["list"], Upstream: fields["upstream"], IPs: ips,
 	}, true
 }
 
@@ -157,12 +160,12 @@ func parseLogfmtLine(line string) map[string]string {
 			} else {
 				out[key] = strings.Trim(line[vStart:i], `"`)
 			}
-		} else {
-			for i < n && line[i] != ' ' {
-				i++
-			}
-			out[key] = line[vStart:i]
+			continue
 		}
+		for i < n && line[i] != ' ' {
+			i++
+		}
+		out[key] = line[vStart:i]
 	}
 	return out
 }
@@ -172,10 +175,8 @@ func (s *Server) buildDNSContext(r *http.Request) DNSInspectorContext {
 	if s.broker != nil {
 		ctx.Hydrated = s.broker.IsHydratedOnly()
 	}
-	if s.deps.ConfigMgr != nil {
-		if cfg := s.deps.ConfigMgr.Get(); cfg != nil {
-			ctx.AnchorInterface = strings.TrimSpace(cfg.Network.AnchorInterface)
-		}
+	if s.deps.ConfigMgr != nil && s.deps.ConfigMgr.Get() != nil {
+		ctx.AnchorInterface = strings.TrimSpace(s.deps.ConfigMgr.Get().Network.AnchorInterface)
 	}
 	if r != nil && r.RemoteAddr != "" {
 		if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
@@ -184,7 +185,6 @@ func (s *Server) buildDNSContext(r *http.Request) DNSInspectorContext {
 			ctx.ClientRemoteIP = r.RemoteAddr
 		}
 	}
-
 	var nets []*net.IPNet
 	if ctx.AnchorInterface != "" {
 		ctx.AnchorCIDRs, nets = interfaceIPv4Subnets(ctx.AnchorInterface)
@@ -231,9 +231,8 @@ func interfaceIPv4Subnets(ifaceName string) ([]string, []*net.IPNet) {
 			continue
 		}
 		if v4 := ipNet.IP.To4(); v4 != nil && !v4.IsLoopback() {
-			masked := &net.IPNet{IP: v4.Mask(ipNet.Mask), Mask: ipNet.Mask}
-			cidrs = append(cidrs, masked.String())
-			nets = append(nets, masked)
+			m := &net.IPNet{IP: v4.Mask(ipNet.Mask), Mask: ipNet.Mask}
+			cidrs, nets = append(cidrs, m.String()), append(nets, m)
 		}
 	}
 	return cidrs, nets
