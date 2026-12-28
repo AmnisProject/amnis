@@ -4,6 +4,16 @@ All notable changes to **Amnis** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.14] - 2026-12-28
+
+### Fixed
+- **iOS Standalone PWA Layout, Dynamic Island & Bottom Edge Hardening (`web/`, `86.4 KB gzip`)**:
+  - Switched mobile (`<= 860px`) `.topbar` and `.mobile-tabbar` in `App.svelte` from translucent `sticky`/`backdrop-filter` chrome to solid opaque `position: fixed` bars (`--bg-card`) with `::before`/`::after` bleed aprons (`120px`) to eliminate Dynamic Island scroll-edge blur and bottom chin-gap/overscroll seams on iPhone Pro Max while keeping desktop (`> 860px`) unchanged.
+  - Added `max-width: 100%; overflow-x: clip` on `html, body` and forced `min-height: 100vh` under `@media (display-mode: standalone)` / `html.pwa-standalone` (`App.svelte`, `Login.svelte`, `SetupWizard.svelte`) plus a `focusout` viewport re-anchor in `main.ts` after virtual keyboard dismissal.
+  - Aligned `<meta name="theme-color">` and `manifest.webmanifest` with `--bg-card` (`#16181d` dark / `#ffffff` light), removed the CSP-blocked inline theme `<script>` from `index.html`, initialized saved theme & `prefers-color-scheme` sync in `ui.svelte.ts` on startup, added safe-area insets to `SetupWizard.svelte` / `Overlays.svelte`, and bumped `sw.js` cache to `amnis-shell-v4`.
+
+---
+
 ## [1.2.13] - 2026-12-28
 
 ### Fixed
