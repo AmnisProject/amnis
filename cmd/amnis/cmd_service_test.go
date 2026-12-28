@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
 	"github.com/AmnisProject/amnis/internal/core/diag"
@@ -35,6 +36,7 @@ func isolateServiceGlobals(t *testing.T, tmp string) {
 	origFlush := flushKernelRules
 	origFW := cleanupFirewall
 	origRCI := newRCIClient
+	origWait := waitDaemonReady
 
 	serviceScriptPath = filepath.Join(tmp, "S96amnis")
 	netfilterHookPath = filepath.Join(tmp, "100-amnis-dns")
@@ -48,6 +50,7 @@ func isolateServiceGlobals(t *testing.T, tmp string) {
 	flushKernelRules = func(_ context.Context, _ string, _, _, _ int) {}
 	cleanupFirewall = func(_ context.Context, _ *logger.Logger) error { return nil }
 	newRCIClient = func(_ *logger.Logger) rci.KeeneticClient { return rcitest.NewMockClient() }
+	waitDaemonReady = func(context.Context, time.Duration) bool { return true }
 
 	t.Cleanup(func() {
 		serviceScriptPath = origScript
@@ -62,6 +65,7 @@ func isolateServiceGlobals(t *testing.T, tmp string) {
 		flushKernelRules = origFlush
 		cleanupFirewall = origFW
 		newRCIClient = origRCI
+		waitDaemonReady = origWait
 	})
 }
 

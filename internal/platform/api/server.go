@@ -51,6 +51,7 @@ type Deps struct {
 	OnSetupDone      func()
 	CustomListPath   string
 	CustomBypassPath string
+	QueryLogPath     string
 	PIDFile          string
 	Version          string
 	BindAddrOverride string
@@ -100,7 +101,7 @@ func NewServer(deps *Deps) *Server {
 		log:     cfg.Log.WithComponent("control-api"),
 		auth:    NewAuthManager(),
 		limiter: newRateLimiter(),
-		broker:  NewSSEBroker(),
+		broker:  newHydratedBroker(&cfg, paths.QueryLogFile),
 	}
 }
 

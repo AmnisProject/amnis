@@ -88,9 +88,13 @@ func renderServiceLogs(args []string) error {
 	return cli.RenderServiceLogs(args)
 }
 
+const daemonReadyTimeout = 8 * time.Second
+
 func restartIfDaemonRunning() {
 	if isProcessAlive(resolvePIDFile()) {
-		_ = execServiceCommand("restart")
+		if err := execServiceCommand("restart"); err == nil {
+			_ = waitDaemonReady(context.Background(), daemonReadyTimeout)
+		}
 		return
 	}
 	if _, err := os.Stat(serviceScriptPath); err == nil {
@@ -100,7 +104,9 @@ func restartIfDaemonRunning() {
 
 func restartOrStartDaemon() {
 	if isProcessAlive(resolvePIDFile()) {
-		_ = execServiceCommand("restart")
+		if err := execServiceCommand("restart"); err == nil {
+			_ = waitDaemonReady(context.Background(), daemonReadyTimeout)
+		}
 		return
 	}
 	if _, err := os.Stat(serviceScriptPath); err != nil {
@@ -112,5 +118,7 @@ func restartOrStartDaemon() {
 	}
 	if err := execServiceCommand("start"); err != nil {
 		renderLines("  " + tui.BadgeWarn("Saved config, but failed to start daemon: "+err.Error()))
+		return
 	}
+	_ = waitDaemonReady(context.Background(), daemonReadyTimeout)
 }

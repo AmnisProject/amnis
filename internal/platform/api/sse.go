@@ -15,27 +15,65 @@ import (
 
 const (
 	recentDNSCap   = 100
-	maxSSESubs     = 4
+	maxSSESubs     = 8
 	sseSubBufSize  = 64
 	sseMetricsTick = 5 * time.Second
 	ssePingTick    = 15 * time.Second
 )
 
+type sseSubscriber struct {
+	seq  uint64
+	ch   chan *dns.QueryEvent
+	done chan struct{}
+}
+
 // SSEBroker fans out live DNS query events to up to maxSSESubs clients without ever blocking DNS workers.
 type SSEBroker struct {
-	mu     sync.RWMutex
-	recent []dns.QueryEvent
-	head   int
-	count  int
-	subs   map[chan *dns.QueryEvent]struct{}
+	mu           sync.RWMutex
+	recent       []dns.QueryEvent
+	head         int
+	count        int
+	hydratedOnly bool
+	nextSeq      uint64
+	subs         map[uint64]*sseSubscriber
 }
 
 // NewSSEBroker initializes a bounded Live DNS event ring buffer and pub/sub broker.
 func NewSSEBroker() *SSEBroker {
 	return &SSEBroker{
 		recent: make([]dns.QueryEvent, recentDNSCap),
-		subs:   make(map[chan *dns.QueryEvent]struct{}),
+		subs:   make(map[uint64]*sseSubscriber),
 	}
+}
+
+// Hydrate seeds the recent ring buffer with historical query events loaded from disk on startup.
+func (b *SSEBroker) Hydrate(events []dns.QueryEvent) {
+	if len(events) == 0 {
+		return
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.count > 0 {
+		return
+	}
+	if len(events) > len(b.recent) {
+		events = events[len(events)-len(b.recent):]
+	}
+	for i := range events {
+		b.recent[b.head] = events[i]
+		b.head = (b.head + 1) % len(b.recent)
+		if b.count < len(b.recent) {
+			b.count++
+		}
+	}
+	b.hydratedOnly = true
+}
+
+// IsHydratedOnly reports whether the ring buffer currently holds only disk-hydrated history.
+func (b *SSEBroker) IsHydratedOnly() bool {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	return b.hydratedOnly && b.count > 0
 }
 
 // PublishDNS stores ev in the recent ring buffer and broadcasts non-blockingly to active subscribers.
@@ -49,9 +87,10 @@ func (b *SSEBroker) PublishDNS(ev *dns.QueryEvent) {
 	if b.count < len(b.recent) {
 		b.count++
 	}
-	for ch := range b.subs {
+	b.hydratedOnly = false
+	for _, sub := range b.subs {
 		select {
-		case ch <- ev:
+		case sub.ch <- ev:
 		default:
 			// Drop on full channel to guarantee zero backpressure on the DNS hot path.
 		}
@@ -72,30 +111,57 @@ func (b *SSEBroker) RecentDNS() []dns.QueryEvent {
 	return out
 }
 
-// Subscribe registers a new SSE listener unless maxSSESubs is reached.
+// Subscribe registers a new SSE listener, evicting the oldest subscriber when maxSSESubs is reached.
 func (b *SSEBroker) Subscribe() (events <-chan *dns.QueryEvent, unsub func(), ok bool) {
+	evCh, _, unsubFn := b.subscribeWithEvict()
+	return evCh, unsubFn, true
+}
+
+func (b *SSEBroker) subscribeWithEvict() (events <-chan *dns.QueryEvent, evicted <-chan struct{}, unsub func()) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 
 	if len(b.subs) >= maxSSESubs {
-		return nil, nil, false
+		var oldestID uint64
+		var oldest *sseSubscriber
+		for id, sub := range b.subs {
+			if oldest == nil || sub.seq < oldest.seq {
+				oldestID = id
+				oldest = sub
+			}
+		}
+		if oldest != nil {
+			delete(b.subs, oldestID)
+			close(oldest.done)
+		}
 	}
-	ch := make(chan *dns.QueryEvent, sseSubBufSize)
-	b.subs[ch] = struct{}{}
+	b.nextSeq++
+	id := b.nextSeq
+	sub := &sseSubscriber{
+		seq:  id,
+		ch:   make(chan *dns.QueryEvent, sseSubBufSize),
+		done: make(chan struct{}),
+	}
+	b.subs[id] = sub
 	unsub = func() {
 		b.mu.Lock()
-		delete(b.subs, ch)
+		if cur, exists := b.subs[id]; exists && cur == sub {
+			delete(b.subs, id)
+		}
 		b.mu.Unlock()
 	}
-	return ch, unsub, true
+	return sub.ch, sub.done, unsub
 }
 
-func (s *Server) handleDNSRecent(w http.ResponseWriter, _ *http.Request) {
-	if s.broker == nil {
-		writeJSON(w, http.StatusOK, map[string]any{"events": []dns.QueryEvent{}})
-		return
+func (s *Server) handleDNSRecent(w http.ResponseWriter, r *http.Request) {
+	events := []dns.QueryEvent{}
+	if s.broker != nil {
+		events = s.broker.RecentDNS()
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"events": s.broker.RecentDNS()})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"events":  events,
+		"context": s.buildDNSContext(r),
+	})
 }
 
 func (s *Server) handleDNSStream(w http.ResponseWriter, r *http.Request) {
@@ -109,11 +175,7 @@ func (s *Server) handleDNSStream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	evCh, unsub, allowed := s.broker.Subscribe()
-	if !allowed {
-		writeError(w, http.StatusTooManyRequests, "too many active SSE streams (max 4)")
-		return
-	}
+	evCh, evicted, unsub := s.broker.subscribeWithEvict()
 	defer unsub()
 
 	w.Header().Set("Content-Type", "text/event-stream")
@@ -140,6 +202,8 @@ func (s *Server) handleDNSStream(w http.ResponseWriter, r *http.Request) {
 	for {
 		select {
 		case <-ctx.Done():
+			return
+		case <-evicted:
 			return
 		case ev := <-evCh:
 			if !isSessionValid() {

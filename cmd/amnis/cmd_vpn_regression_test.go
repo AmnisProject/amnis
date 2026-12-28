@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/AmnisProject/amnis/internal/cli"
 	"github.com/AmnisProject/amnis/internal/core/config"
@@ -74,11 +75,16 @@ func TestCmdVPN_SetAutoStartsStoppedDaemon_BUG03(t *testing.T) {
 		t.Fatal(err)
 	}
 	var actions []string
+	readyWaits := 0
 	serviceRunner = func(_ string, args ...string) *exec.Cmd {
 		if len(args) > 0 {
 			actions = append(actions, args[0])
 		}
 		return exec.Command("sh", "-c", "true")
+	}
+	waitDaemonReady = func(context.Context, time.Duration) bool {
+		readyWaits++
+		return true
 	}
 
 	l := logger.NewDiscard()
@@ -93,6 +99,9 @@ func TestCmdVPN_SetAutoStartsStoppedDaemon_BUG03(t *testing.T) {
 	}
 	if len(actions) != 1 || actions[0] != "start" {
 		t.Fatalf("expected service 'start' when daemon was stopped, got %v", actions)
+	}
+	if readyWaits != 1 {
+		t.Fatalf("expected waitDaemonReady to be called once after start (BUG-14), got %d", readyWaits)
 	}
 }
 

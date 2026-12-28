@@ -12,17 +12,22 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/AmnisProject/amnis/internal/cli"
 	"github.com/AmnisProject/amnis/internal/core/diag"
 	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/platform/atomicfs"
 	"github.com/AmnisProject/amnis/internal/platform/termui"
+	"github.com/AmnisProject/amnis/internal/platform/updater"
 )
 
+const daemonReadyTimeout = 8 * time.Second
+
 var (
-	pkgLookPath = exec.LookPath
-	pkgExec     = exec.CommandContext
+	pkgLookPath     = exec.LookPath
+	pkgExec         = exec.CommandContext
+	waitDaemonReady = updater.DefaultWaitDaemonReady
 )
 
 func unregisterOpenWrtPackage(ctx context.Context) {
@@ -65,13 +70,17 @@ func restartIfDaemonRunning(ctx context.Context, app *App) {
 		if !isServicePaused() {
 			if err := procd.Action(ctx, "start"); err != nil {
 				cli.RenderLines("  " + termui.BadgeWarn("Daemon is not running; start with 'amnis service start' to apply."))
+				return
 			}
+			_ = waitDaemonReady(ctx, daemonReadyTimeout)
 		} else {
 			cli.RenderLines("  " + termui.BadgeWarn("Service is PAUSED; run 'amnis resume' to apply."))
 		}
 		return
 	}
-	_ = procd.Restart(ctx)
+	if err := procd.Restart(ctx); err == nil {
+		_ = waitDaemonReady(ctx, daemonReadyTimeout)
+	}
 }
 
 func runService(ctx context.Context, args []string, app *App) error {
