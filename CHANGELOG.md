@@ -4,6 +4,28 @@ All notable changes to **Amnis** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.16] - 2026-12-28
+
+### Fixed
+- **Full Data-Plane Readiness Marker (`BUG-14` Follow-up, `internal/core/platform/paths.go`, `internal/platform/updater/version.go`, `cmd/amnis/`, `cmd/amnis-wrt/`, `internal/cli/update.go`)**:
+  - Added `/var/run/amnis.ready` (`Paths.ReadyFile`), cleared on daemon bootstrap/teardown and before service restarts/OTA upgrades, and written atomically with the daemon PID only after the entire data plane (`awg0`/`nwg*`, `AMNIS_MANGLE`, `AMNIS_S2S`, `BlockQUIC`, device rules, and netfilter hooks) is operational.
+  - Updated `DefaultWaitDaemonReady` to verify both a live matching PID in `ReadyFile` and TCP `:9753` responsiveness (or `ReadyFile` alone in `PAUSED` mode) and raised the restart/OTA readiness timeout to `12s`, eliminating the `1–2.2s` post-reload race in `amnis ulm sync && amnis doctor`.
+- **Android PWA Manifest & Service Worker Cache (`web/public/manifest.webmanifest`, `web/public/sw.js`)**:
+  - Removed the `sizes: "any"` SVG icon entry (`/favicon.svg`) from `manifest.webmanifest` (kept in `index.html` for browser tabs) to prevent Android WebAPK icon rasterization failures (`"Unable to install app"`), keeping clean PNG `192×192`, `512×512`, and `maskable 512×512` icons.
+  - Bumped `sw.js` `CACHE_NAME` to `amnis-shell-v5` and added a `NetworkFirst` navigation handler for `/`.
+- **Built-in Go DoH Telemetry Label (`internal/core/dns/events.go`)**:
+  - Reported `Target: "builtin-doh"` (`Role: "doh"`) in `ExtendedStats()` when built-in Go DoH is active instead of `127.0.0.1:53`.
+
+### Changed
+- **Dashboard Symmetry & Human-Readable DNS Resolver (`web/src/pages/Dashboard.svelte`, `web/src/lib/i18n.svelte.ts`, `91.2 KB gzip`)**:
+  - Removed the redundant full-width cyan VPN split bar inside the `DNS Latency` card and displayed `Via VPN` / `Direct` counts compactly beside average latency.
+  - Mapped loopback `127.0.0.1:53` to human-readable EN/RU labels (`Router DNS (DoH)` / `Router DNS` / `Built-in DoH`) while preserving raw addresses for custom local upstreams.
+  - Aligned `VPN Traffic` and `DNS Latency` into matching 4-layer cards (`header → KPI row → 58px Sparkline → bottom inset box`) so both desktop charts sit horizontally symmetrical.
+- **Native Mobile Query Cards (`web/src/pages/DnsInspector.svelte`)**:
+  - Replaced the table-grid mobile layout (`<= 720px`) with dedicated native cards featuring a status-colored left accent border, domain + route badge header, full-width non-truncating matched list pill, clean `device · time · ms · proto` metadata row (hiding noisy `127.0.0.1:53`), dedicated IP line, and aligned single-row action buttons.
+
+---
+
 ## [1.2.15] - 2026-12-28
 
 ### Fixed
