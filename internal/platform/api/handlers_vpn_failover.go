@@ -6,6 +6,7 @@ package api
 import (
 	"errors"
 	"net/http"
+	"path/filepath"
 	"strings"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
@@ -51,6 +52,24 @@ func (s *Server) handleVPNFailoverPut(w http.ResponseWriter, r *http.Request) {
 	}
 	req.Mode = strings.ToLower(strings.TrimSpace(req.Mode))
 	req.BackupProfile = strings.TrimSpace(req.BackupProfile)
+	if req.BackupProfile != "" && s.deps.VPNStore != nil {
+		if _, err := s.deps.VPNStore.Get(req.BackupProfile); err != nil {
+			if filepath.Ext(req.BackupProfile) == "" {
+				withExt := filepath.Base(req.BackupProfile) + ".conf"
+				if _, err2 := s.deps.VPNStore.Get(withExt); err2 == nil {
+					req.BackupProfile = withExt
+				} else {
+					writeError(w, http.StatusBadRequest, "backup VPN profile not found in store: "+req.BackupProfile)
+					return
+				}
+			} else {
+				writeError(w, http.StatusBadRequest, "backup VPN profile not found in store: "+req.BackupProfile)
+				return
+			}
+		} else {
+			req.BackupProfile = filepath.Base(req.BackupProfile)
+		}
+	}
 
 	if err := s.deps.ConfigMgr.Update(func(c *config.AmnisConfig) error {
 		if len(c.Connections) == 0 {

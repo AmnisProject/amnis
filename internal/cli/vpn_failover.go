@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
+	"github.com/AmnisProject/amnis/internal/core/vpn"
+	"github.com/AmnisProject/amnis/internal/platform/logger"
 	"github.com/AmnisProject/amnis/internal/platform/termui"
 )
 
@@ -95,6 +97,19 @@ func runVPNFailoverSet(args []string, mgr *config.Manager, onReload func()) erro
 	if err := mgr.Update(func(c *config.AmnisConfig) error {
 		if len(c.Connections) == 0 {
 			return errors.New("no active VPN connection configured")
+		}
+		if next.BackupProfile != "" {
+			primary := c.Connections[0].Profile
+			if strings.EqualFold(next.BackupProfile, primary) || strings.EqualFold(next.BackupProfile+".conf", primary) {
+				next.BackupProfile = primary
+			} else if c.Payload.VPNProfilesDir != "" {
+				store := vpn.NewStore(c.Payload.VPNProfilesDir, nil, logger.NewDiscard())
+				resolved, err := ResolveStoredProfile(store, next.BackupProfile)
+				if err != nil {
+					return fmt.Errorf("failover backup: %w", err)
+				}
+				next.BackupProfile = resolved
+			}
 		}
 		if err := next.Validate(c.Connections[0].Profile, c.Connections[0].Relay); err != nil {
 			return err

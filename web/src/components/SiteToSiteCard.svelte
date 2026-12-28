@@ -4,6 +4,7 @@
   import { api, APIError } from '../lib/api';
   import { t } from '../lib/i18n.svelte';
   import { toast } from '../lib/ui.svelte';
+  import HelpTip from './HelpTip.svelte';
   import Icon from './Icon.svelte';
   import type { SubnetRoute, SubnetsResponse } from '../lib/types';
 
@@ -82,8 +83,11 @@
 
 <section class="card stack">
   <div>
-    <h2 style="margin: 0;">{t('s2sTitle')}</h2>
-    <p class="muted" style="margin: 2px 0 0; font-size: 12.5px;">{t('s2sSub')}</p>
+    <h2 class="field-label" style="margin: 0;">
+      <span>{t('s2sTitle')}</span>
+      <HelpTip text={t('s2sHint')} label={t('s2sTitle')} />
+    </h2>
+    <p class="hint-block">{t('s2sSub')}</p>
   </div>
 
   {#if localLan.length > 0}

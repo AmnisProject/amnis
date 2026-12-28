@@ -249,6 +249,7 @@ export interface VPNCapabilities {
 }
 
 export interface VPNProfileDetails {
+  description?: string;
   iface?: string;
   address?: string;
   mtu?: number;

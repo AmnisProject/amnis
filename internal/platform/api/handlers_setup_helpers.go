@@ -87,7 +87,9 @@ func (s *Server) collectSetupDiscovery(ctx context.Context) setupDiscovery {
 
 	if s.deps.Platform != nil {
 		out.Segments = append(out.Segments, s.deps.Platform.ListLANSegments(ctx)...)
-		for _, tun := range s.deps.Platform.ListSystemTunnels(ctx) {
+		tunnels := s.deps.Platform.ListSystemTunnels(ctx)
+		for i := range tunnels {
+			tun := &tunnels[i]
 			ep := tun.Endpoint
 			if ep == "" {
 				ep = "SYSTEM"

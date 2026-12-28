@@ -114,13 +114,6 @@ type InterfaceSecurityLevel struct {
 	Public bool `json:"public,omitempty"`
 }
 
-// RunningInterfaceConfig decodes the persisted NDM configuration from GET /rci/show/rc/interface/<name>.
-type RunningInterfaceConfig struct {
-	Description string    `json:"description,omitempty"`
-	Up          bool      `json:"up,omitempty"`
-	Wireguard   *WGConfig `json:"wireguard,omitempty"`
-}
-
 // InterfaceIPConf handles IP-specific settings.
 type InterfaceIPConf struct {
 	Global  *InterfaceGlobalConf `json:"global,omitempty"`

@@ -4,6 +4,7 @@
   import { api, APIError, formatBytes } from '../lib/api';
   import { t } from '../lib/i18n.svelte';
   import { toast } from '../lib/ui.svelte';
+  import HelpTip from '../components/HelpTip.svelte';
   import Icon from '../components/Icon.svelte';
   import type { DeviceInfo, DevicesResponse, StatusResponse } from '../lib/types';
 
@@ -152,7 +153,10 @@
 <div class="stack">
   <div class="page-head">
     <div>
-      <h1>{t('devicesTitle')}</h1>
+      <h1 class="field-label">
+        <span>{t('devicesTitle')}</span>
+        <HelpTip text={t('devicesPolicyTip')} label={t('devicesTitle')} />
+      </h1>
       <p>{t('devicesSub')}</p>
     </div>
     <div class="row">

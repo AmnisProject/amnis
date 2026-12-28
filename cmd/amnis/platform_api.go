@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -97,25 +98,37 @@ func (k *keeneticPlatformAPI) ListSystemTunnels(ctx context.Context) []api.Syste
 	if err != nil {
 		return nil
 	}
+	type rcReader interface {
+		GetInterfaceConfig(ctx context.Context, name string) (*rci.RunningInterfaceConfig, error)
+	}
+	reader, hasRC := k.client.(rcReader)
+
 	out := make([]api.SystemTunnelInfo, 0)
 	for i := range ifaces {
 		iface := &ifaces[i]
 		if iface.Type != keeneticvpn.TypeWireguard || keeneticvpn.IsAmnisOwned(iface) {
 			continue
 		}
-		out = append(out, rciInterfaceToTunnelInfo(iface))
+		info := rciInterfaceToTunnelInfo(iface)
+		if hasRC {
+			if rc, rcErr := reader.GetInterfaceConfig(ctx, iface.ID); rcErr == nil && rc != nil {
+				mergeRunningTunnelConfig(&info, rc)
+			}
+		}
+		out = append(out, info)
 	}
 	return out
 }
 
 func rciInterfaceToTunnelInfo(iface *rci.InterfaceStatus) api.SystemTunnelInfo {
 	info := api.SystemTunnelInfo{
-		Name:      iface.ID,
-		Endpoint:  "SYSTEM",
-		Iface:     fmt.Sprintf("nwg%d", iface.Index),
-		Address:   strings.TrimSpace(iface.Address),
-		MTU:       iface.MTU,
-		Connected: iface.Link.Value() && iface.Connected.Value(),
+		Name:        iface.ID,
+		Description: strings.TrimSpace(iface.Description),
+		Endpoint:    "SYSTEM",
+		Iface:       fmt.Sprintf("nwg%d", iface.Index),
+		Address:     strings.TrimSpace(iface.Address),
+		MTU:         iface.MTU,
+		Connected:   iface.Link.Value() && iface.Connected.Value(),
 	}
 	if iface.Wireguard == nil {
 		return info
@@ -146,6 +159,70 @@ func rciInterfaceToTunnelInfo(iface *rci.InterfaceStatus) api.SystemTunnelInfo {
 		}
 	}
 	return info
+}
+
+func mergeRunningTunnelConfig(info *api.SystemTunnelInfo, rc *rci.RunningInterfaceConfig) {
+	if info.Description == "" {
+		info.Description = strings.TrimSpace(rc.Description)
+	}
+	if rc.IP != nil {
+		if info.Address == "" {
+			info.Address = rc.IP.PrimaryAddress()
+		}
+		if info.MTU <= 0 {
+			if v, err := strconv.Atoi(strings.TrimSpace(string(rc.IP.MTU))); err == nil && v > 0 {
+				info.MTU = v
+			}
+		}
+	}
+	if rc.Wireguard == nil {
+		return
+	}
+	if len(rc.Wireguard.Peer) > 0 {
+		p := &rc.Wireguard.Peer[0]
+		if (info.Endpoint == "" || info.Endpoint == "SYSTEM") && p.Endpoint != nil && strings.TrimSpace(p.Endpoint.Address) != "" {
+			info.Endpoint = strings.TrimSpace(p.Endpoint.Address)
+		}
+		if info.PublicKey == "" && strings.TrimSpace(p.Key) != "" {
+			info.PublicKey = strings.TrimSpace(p.Key)
+		}
+		if p.KeepaliveInterval != nil && p.KeepaliveInterval.Interval > 0 {
+			info.Keepalive = p.KeepaliveInterval.Interval
+		}
+	}
+	if asc := rc.Wireguard.ASC; asc != nil {
+		obfs := make(map[string]string)
+		addInt := func(k string, v *int) {
+			if v != nil {
+				obfs[k] = strconv.Itoa(*v)
+			}
+		}
+		addInt("Jc", asc.Jc)
+		addInt("Jmin", asc.Jmin)
+		addInt("Jmax", asc.Jmax)
+		addInt("S1", asc.S1)
+		addInt("S2", asc.S2)
+		addInt("S3", asc.S3)
+		addInt("S4", asc.S4)
+		for k, v := range map[string]string{
+			"H1": string(asc.H1), "H2": string(asc.H2),
+			"H3": string(asc.H3), "H4": string(asc.H4),
+		} {
+			if s := strings.TrimSpace(v); s != "" {
+				obfs[k] = s
+			}
+		}
+		if len(obfs) > 0 {
+			info.ObfsParams = obfs
+		}
+		info.HeaderProtection = strings.TrimSpace(asc.HeaderProtectionKey) != ""
+		info.DisableCookies = asc.DisableCookies != nil && *asc.DisableCookies != 0
+		for _, cps := range []string{string(asc.I1), string(asc.I2), string(asc.I3), string(asc.I4), string(asc.I5)} {
+			if strings.TrimSpace(cps) != "" {
+				info.CPSCount++
+			}
+		}
+	}
 }
 
 func (k *keeneticPlatformAPI) ApplySystemRelay(ctx context.Context, profile string, prev, next *config.RelayConfig) (*config.RelayConfig, error) {

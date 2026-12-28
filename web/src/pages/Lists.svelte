@@ -4,6 +4,7 @@
   import { api, APIError } from '../lib/api';
   import { t } from '../lib/i18n.svelte';
   import { confirmAction, toast } from '../lib/ui.svelte';
+  import HelpTip from '../components/HelpTip.svelte';
   import Icon from '../components/Icon.svelte';
   import ListEditorCard from '../components/ListEditorCard.svelte';
   import type { CatalogEntry, CatalogResponse, ProbeTraceResult, ProviderConfig } from '../lib/types';
@@ -249,7 +250,10 @@
 <div class="stack">
   <div class="page-head">
     <div>
-      <h1>{t('listsTitle')}</h1>
+      <h1 class="field-label">
+        <span>{t('listsTitle')}</span>
+        <HelpTip text={t('listsSyncTip')} label={t('listsTitle')} />
+      </h1>
       <p>{t('listsSub')}</p>
     </div>
     <div class="row">
@@ -304,7 +308,10 @@
 
   <section class="card stack">
     <div class="between">
-      <h2 style="margin: 0;">{t('userListsTitle')} ({userLists.length})</h2>
+      <h2 class="field-label" style="margin: 0;">
+        <span>{t('userListsTitle')} ({userLists.length})</span>
+        <HelpTip text={t('listsRouteTip')} label="Route ID" />
+      </h2>
       <button class="primary sm" onclick={() => { editingList = null; showEditor = !showEditor; }}>
         <Icon name="plus" size={14} /> {t('createListBtn')}
       </button>
@@ -407,7 +414,10 @@
 
   <section class="card stack">
     <div class="between">
-      <h2 style="margin: 0;">{t('customTitle')}</h2>
+      <h2 class="field-label" style="margin: 0;">
+        <span>{t('customTitle')}</span>
+        <HelpTip text={t('listsCustomTip')} label={t('customTitle')} />
+      </h2>
       {#if customUnlock.length + customBypass.length > 6}
         <input
           aria-label={t('filterEntries')}

@@ -4,6 +4,7 @@
   import { api, APIError } from '../lib/api';
   import { t } from '../lib/i18n.svelte';
   import { toast } from '../lib/ui.svelte';
+  import HelpTip from '../components/HelpTip.svelte';
   import Icon from '../components/Icon.svelte';
   import type { DNSConfigResponse, DoHServer, SplitDNSZone } from '../lib/types';
 
@@ -129,35 +130,57 @@
 {:else}
   <div class="stack">
     <div class="row">
-      <span class="badge accent mono">Micro-Proxy 127.0.0.1:{listenPort}</span>
+      <span class="badge accent mono">
+        Micro-Proxy 127.0.0.1:{listenPort}
+        <HelpTip text={t('dnsProxyTip')} label="DNS Micro-Proxy" />
+      </span>
     </div>
 
     <div class="panel stack" style="gap: 10px;">
-      <label class="check">
-        <input type="checkbox" bind:checked={disableIPv6} />
-        <span>{t('dnsDisableIPv6')}</span>
-      </label>
-      <label class="check">
-        <input type="checkbox" bind:checked={blockQuic} />
-        <span>{t('dnsBlockQuic')}</span>
-      </label>
-      <label class="check">
-        <input type="checkbox" bind:checked={forceDoH} />
-        <span>{t('dnsForceDoH')}</span>
-      </label>
-      <label class="check">
-        <input type="checkbox" bind:checked={builtInDoH} />
-        <span>{t('dnsBuiltInDoH')}</span>
-      </label>
-      <label class="check">
-        <input type="checkbox" bind:checked={allowFallback} />
-        <span>{t('dnsPlainFallback')}</span>
-      </label>
+      <div>
+        <label class="check">
+          <input type="checkbox" bind:checked={disableIPv6} />
+          <span>{t('dnsDisableIPv6')}</span>
+        </label>
+        <div class="hint" style="margin-left: 24px;">{t('dnsIPv6Hint')}</div>
+      </div>
+      <div>
+        <label class="check">
+          <input type="checkbox" bind:checked={blockQuic} />
+          <span>{t('dnsBlockQuic')}</span>
+        </label>
+        <div class="hint" style="margin-left: 24px;">{t('dnsQuicHint')}</div>
+      </div>
+      <div>
+        <label class="check">
+          <input type="checkbox" bind:checked={forceDoH} />
+          <span>{t('dnsForceDoH')}</span>
+        </label>
+        <div class="hint" style="margin-left: 24px;">{t('dnsForceDoHHint')}</div>
+      </div>
+      <div>
+        <label class="check">
+          <input type="checkbox" bind:checked={builtInDoH} />
+          <span>{t('dnsBuiltInDoH')}</span>
+        </label>
+        <div class="hint" style="margin-left: 24px;">{t('dnsBuiltInDoHHint')}</div>
+      </div>
+      <div>
+        <label class="check">
+          <input type="checkbox" bind:checked={allowFallback} />
+          <span>{t('dnsPlainFallback')}</span>
+        </label>
+        <div class="hint" style="margin-left: 24px;">{t('dnsPlainFallbackHint')}</div>
+      </div>
     </div>
 
     <label class="field">
-      <span>{t('dnsLocalLabel')}</span>
+      <span class="field-label">
+        <span>{t('dnsLocalLabel')}</span>
+        <HelpTip text={t('dnsLocalHint')} label={t('dnsLocalLabel')} />
+      </span>
       <input class="mono" bind:value={localUpstream} placeholder={t('dnsLocalPlaceholder')} />
+      <span class="hint">{t('dnsLocalHint')}</span>
     </label>
 
     <div class="stack" style="gap: 10px;">

@@ -4,6 +4,7 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -47,6 +48,34 @@ func TestRunVPNFailoverCLI(t *testing.T) {
 		"set", "--mode", "backup_profile", "--backup", "primary.conf",
 	}, mgr.Get(), mgr); err == nil || !strings.Contains(err.Error(), "cannot match primary") {
 		t.Fatalf("expected primary match error, got %v", err)
+	}
+
+	// Normalize backup profile name without .conf suffix and fail fast when missing.
+	vpnDir := filepath.Join(t.TempDir(), "vpn")
+	if err := os.MkdirAll(vpnDir, 0o700); err != nil {
+		t.Fatalf("mkdir vpn dir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(vpnDir, "nl-exit-1-bak.conf"), []byte("[Interface]\n"), 0o600); err != nil {
+		t.Fatalf("seed backup conf: %v", err)
+	}
+	if err := mgr.Update(func(c *config.AmnisConfig) error {
+		c.Payload.VPNProfilesDir = vpnDir
+		return nil
+	}); err != nil {
+		t.Fatalf("set vpn dir: %v", err)
+	}
+	if err := runVPNFailover([]string{
+		"set", "--mode", "backup_profile", "--backup", "nl-exit-1-bak",
+	}, mgr.Get(), mgr); err != nil {
+		t.Fatalf("failover set without .conf failed: %v", err)
+	}
+	if got := mgr.Get().Connections[0].Failover.BackupProfile; got != "nl-exit-1-bak.conf" {
+		t.Fatalf("BackupProfile = %q, want nl-exit-1-bak.conf", got)
+	}
+	if err := runVPNFailover([]string{
+		"set", "--mode", "backup_profile", "--backup", "nonexistent",
+	}, mgr.Get(), mgr); err == nil || !strings.Contains(err.Error(), "not found in store") {
+		t.Fatalf("expected missing backup error, got %v", err)
 	}
 
 	// Disable and clear.

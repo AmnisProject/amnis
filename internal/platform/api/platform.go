@@ -30,16 +30,22 @@ type SetupSegment struct {
 // SystemTunnelInfo describes a router-managed WireGuard/AmneziaWG interface
 // (e.g. KeeneticOS Wireguard0/nwg0 or OpenWrt kmod-amneziawg).
 type SystemTunnelInfo struct {
-	Name            string
-	Endpoint        string
-	Iface           string
-	Address         string
-	MTU             int
-	PublicKey       string
-	Connected       bool
-	HandshakeAgeSec int
-	RxBytes         uint64
-	TxBytes         uint64
+	Name             string
+	Description      string
+	Endpoint         string
+	Iface            string
+	Address          string
+	MTU              int
+	Keepalive        int
+	PublicKey        string
+	Connected        bool
+	HandshakeAgeSec  int
+	RxBytes          uint64
+	TxBytes          uint64
+	HeaderProtection bool
+	DisableCookies   bool
+	CPSCount         int
+	ObfsParams       map[string]string
 }
 
 // SplitWiFiSpec holds validated Split Wi-Fi provisioning parameters.

@@ -6,6 +6,7 @@ package api
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -29,6 +30,7 @@ type vpnCapabilities struct {
 
 // vpnProfileDetails exposes non-secret transport, routing, and AWG 3.1+ obfuscation parameters.
 type vpnProfileDetails struct {
+	Description      string            `json:"description,omitempty"`
 	Iface            string            `json:"iface,omitempty"`
 	Address          string            `json:"address,omitempty"`
 	MTU              int               `json:"mtu,omitempty"`
@@ -118,21 +120,18 @@ func inspectSystemTunnel(tun *SystemTunnelInfo, routeID uint32) (endpoint string
 	}
 	pol := config.ResolveRoutePolicy(routeID)
 	connected := tun.Connected
-	d := &vpnProfileDetails{
-		Iface:           tun.Iface,
-		Address:         strings.TrimSpace(tun.Address),
-		MTU:             tun.MTU,
-		PublicKeyShort:  shortKeyFingerprint(tun.PublicKey),
-		Connected:       &connected,
-		HandshakeAgeSec: tun.HandshakeAgeSec,
-		RxBytes:         tun.RxBytes,
-		TxBytes:         tun.TxBytes,
-		ObfsParams:      make(map[string]string),
-		TableID:         pol.TableID,
-		Fwmark:          fmt.Sprintf("0x%x", pol.Fwmark),
+	obfs := maps.Clone(tun.ObfsParams)
+	if obfs == nil {
+		obfs = make(map[string]string)
 	}
-	endpoint = strings.TrimSpace(tun.Endpoint)
-	if endpoint == "" {
+	d := &vpnProfileDetails{
+		Description: tun.Description, Iface: tun.Iface, Address: strings.TrimSpace(tun.Address),
+		MTU: tun.MTU, Keepalive: tun.Keepalive, PublicKeyShort: shortKeyFingerprint(tun.PublicKey),
+		Connected: &connected, HandshakeAgeSec: tun.HandshakeAgeSec, RxBytes: tun.RxBytes, TxBytes: tun.TxBytes,
+		HeaderProtection: tun.HeaderProtection, DisableCookies: tun.DisableCookies, CPSCount: tun.CPSCount,
+		ObfsParams: obfs, TableID: pol.TableID, Fwmark: fmt.Sprintf("0x%x", pol.Fwmark),
+	}
+	if endpoint = strings.TrimSpace(tun.Endpoint); endpoint == "" {
 		endpoint = "SYSTEM"
 	}
 	return endpoint, d
