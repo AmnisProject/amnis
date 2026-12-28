@@ -245,6 +245,18 @@
     return '';
   }
 
+  function cardStatusClass(status: string): string {
+    if (status === 'HIT') return 'qcard-hit';
+    if (status === 'BYPASS' || status === 'DIRECT_DEV') return 'qcard-bypass';
+    if (status === 'FULL_VPN') return 'qcard-fullvpn';
+    return 'qcard-pass';
+  }
+
+  function formatCompactUpstream(raw?: string): string {
+    if (!raw || raw === '127.0.0.1:53') return '';
+    return raw.replace(/^https?:\/\//i, '').replace(/\/dns-query.*$/i, '');
+  }
+
   function statusLabel(st: string): string {
     switch (st) {
       case 'HIT': return t('statusHit');
@@ -419,20 +431,21 @@
       {:else if filtered.length === 0}
         <div class="empty">{t('dnsEmpty')}</div>
       {:else}
+        <!-- Desktop table view (> 720px) -->
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div
-          class="table-wrap dns-log-wrap"
+          class="table-wrap dns-log-wrap dns-desktop-view"
           onmouseenter={() => { hovering = true; }}
           onmouseleave={() => { hovering = false; if (live) flushPending(); }}
         >
           <table class="dns-table">
             <thead>
               <tr>
-                <th class="hide-sm">{t('colTime')}</th>
+                <th>{t('colTime')}</th>
                 <th>{t('colClient')}</th>
                 <th>{t('colDomain')}</th>
                 <th>{t('colStatus')}</th>
-                <th class="hide-sm">IPs</th>
+                <th>IPs</th>
                 <th>{t('colAction')}</th>
               </tr>
             </thead>
@@ -441,8 +454,9 @@
                 {const root = $derived(extractRootDomain(ev.domain))}
                 {const isSub = $derived(root !== ev.domain.toLowerCase())}
                 {const ips = $derived(ev.ips ?? [])}
+                {const up = $derived(formatCompactUpstream(ev.upstream))}
                 <tr>
-                  <td class="col-time mono muted hide-sm">{formatTime(ev.ts)}</td>
+                  <td class="col-time mono muted">{formatTime(ev.ts)}</td>
                   <td class="col-client mono">
                     <span class="client-name">{ev.device_name || ev.client_ip}</span>
                     {#if ev.device_name}
@@ -452,16 +466,10 @@
                   <td class="col-domain mono">
                     <div class="domain-name">{ev.domain}</div>
                     <div class="domain-chips">
-                      <span class="meta-chip show-sm-chip">{formatTime(ev.ts)}</span>
                       <span class="meta-chip">{(ev.took_us / 1000).toFixed(1)} ms</span>
-                      <span class="meta-chip">{ev.proto}{#if ev.upstream} · {ev.upstream}{/if}</span>
+                      <span class="meta-chip">{ev.proto.toUpperCase()}{#if up} · {up}{/if}</span>
                       {#if ev.list_name}
                         <span class="meta-chip list-chip">{ev.list_name}</span>
-                      {/if}
-                      {#if ips.length > 0}
-                        <span class="meta-chip ip-chip show-sm-chip">
-                          {ips.slice(0, 2).join(', ')}{#if ips.length > 2} +{ips.length - 2}{/if}
-                        </span>
                       {/if}
                     </div>
                   </td>
@@ -470,7 +478,7 @@
                       {statusLabel(ev.status)}{ev.status === 'HIT' && ev.route_id > 1 ? ` #${ev.route_id}` : ''}
                     </span>
                   </td>
-                  <td class="col-ips mono muted hide-sm">
+                  <td class="col-ips mono muted">
                     {ips.slice(0, 2).join(', ') || '—'}{#if ips.length > 2} <span class="muted">+{ips.length - 2}</span>{/if}
                   </td>
                   <td class="col-action">
@@ -522,6 +530,97 @@
               {/each}
             </tbody>
           </table>
+        </div>
+
+        <!-- Mobile native card list (<= 720px) -->
+        <div class="dns-mobile-list">
+          {#each filtered as ev, idx (`m-${ev.ts}-${ev.domain}-${idx}`)}
+            {const root = $derived(extractRootDomain(ev.domain))}
+            {const isSub = $derived(root !== ev.domain.toLowerCase())}
+            {const ips = $derived(ev.ips ?? [])}
+            {const up = $derived(formatCompactUpstream(ev.upstream))}
+            <article class="qcard {cardStatusClass(ev.status)}">
+              <div class="qcard-head">
+                <div class="qcard-domain mono">{ev.domain}</div>
+                <span class="badge {badgeClass(ev.status)} qcard-badge">
+                  {statusLabel(ev.status)}{ev.status === 'HIT' && ev.route_id > 1 ? ` #${ev.route_id}` : ''}
+                </span>
+              </div>
+
+              {#if ev.list_name}
+                <div class="qcard-list-row">
+                  <span class="qcard-list-pill">{ev.list_name}</span>
+                </div>
+              {/if}
+
+              <div class="qcard-meta">
+                <span class="qcard-client">
+                  <span class="qcard-client-name">{ev.device_name || ev.client_ip}</span>
+                  {#if ev.device_name}
+                    <span class="mono muted">· {ev.client_ip}</span>
+                  {/if}
+                </span>
+                <span class="qcard-tech mono muted">
+                  {formatTime(ev.ts)} · {(ev.took_us / 1000).toFixed(1)} ms · {ev.proto.toUpperCase()}{#if up} · {up}{/if}
+                </span>
+              </div>
+
+              {#if ips.length > 0}
+                <div class="qcard-ips mono">
+                  <span class="qcard-ip-lbl">IP</span>
+                  <span class="qcard-ip-vals">
+                    {ips.slice(0, 2).join(', ')}{#if ips.length > 2} <span class="muted">+{ips.length - 2}</span>{/if}
+                  </span>
+                </div>
+              {/if}
+
+              <div class="qcard-actions">
+                {#if ev.status === 'PASS' || ev.status === 'BYPASS'}
+                  <button
+                    class="sm qbtn-main"
+                    title={isSub ? `${t('unlockRoot')}: ${root}` : ev.domain}
+                    disabled={busyDomain !== ''}
+                    onclick={() => quickFix(ev, root, 'unlock')}
+                  >
+                    <span class="qbtn-lbl">+ {t('unlockRoot')}</span>
+                    {#if isSub}<span class="mono qbtn-root">.{root}</span>{/if}
+                  </button>
+                  {#if isSub}
+                    <button
+                      class="sm qbtn-exact"
+                      title={ev.domain}
+                      disabled={busyDomain !== ''}
+                      onclick={() => quickFix(ev, ev.domain, 'unlock')}
+                    >
+                      {t('unlockExact')}
+                    </button>
+                  {/if}
+                {:else if ev.status === 'HIT'}
+                  <button
+                    class="sm qbtn-main"
+                    title={`${t('bypassBtn')}: ${root}`}
+                    disabled={busyDomain !== ''}
+                    onclick={() => quickFix(ev, root, 'bypass')}
+                  >
+                    <span class="qbtn-lbl">{t('bypassBtn')}</span>
+                    {#if isSub}<span class="mono qbtn-root">.{root}</span>{/if}
+                  </button>
+                  {#if isSub}
+                    <button
+                      class="sm qbtn-exact"
+                      title={`${t('bypassBtn')}: ${ev.domain}`}
+                      disabled={busyDomain !== ''}
+                      onclick={() => quickFix(ev, ev.domain, 'bypass')}
+                    >
+                      {t('unlockExact')}
+                    </button>
+                  {/if}
+                {:else}
+                  <span class="muted qcard-managed">{t('managedByDevice')}</span>
+                {/if}
+              </div>
+            </article>
+          {/each}
         </div>
       {/if}
     </section>
@@ -585,9 +684,8 @@
     white-space: nowrap;
   }
   .list-chip { color: var(--stream); background: var(--stream-dim); border-color: transparent; font-weight: 500; }
-  .ip-chip { color: var(--text); }
-  .show-sm-chip { display: none; }
   .action-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .dns-mobile-list { display: none; }
 
   @media (max-width: 720px) {
     .dns-card { gap: 10px; }
@@ -608,46 +706,113 @@
     }
     .status-strip::-webkit-scrollbar { display: none; }
     .status-pill { min-height: 32px; padding: 4px 10px; font-size: 12px; }
-    .show-sm-chip { display: inline-flex; }
-    .dns-table, .dns-table tbody { display: block; width: 100%; }
-    .dns-table thead { display: none; }
-    .dns-table tr {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 7px 10px;
-      padding: 11px 12px;
-      margin-bottom: 9px;
+
+    .dns-desktop-view { display: none; }
+    .dns-mobile-list { display: flex; flex-direction: column; gap: 10px; }
+    .qcard {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 11px 12px 10px;
       background: var(--bg-inset);
       border: 1px solid var(--border-subtle);
+      border-left: 3px solid var(--border);
       border-radius: 10px;
+      min-width: 0;
     }
-    .dns-table td { display: block; padding: 0; border: 0; width: auto; min-width: 0; }
-    .col-domain { grid-column: 1; grid-row: 1; }
-    .domain-name { font-size: 14px; font-weight: 600; line-height: 1.3; }
-    .domain-chips { gap: 4px; margin-top: 6px; }
-    .col-status { grid-column: 2; grid-row: 1; align-self: start; justify-self: end; }
-    .col-client {
-      grid-column: 1 / -1;
-      grid-row: 2;
-      white-space: normal;
+    .qcard-hit { border-left-color: var(--stream); }
+    .qcard-bypass { border-left-color: var(--warn); }
+    .qcard-fullvpn { border-left-color: var(--accent); }
+    .qcard-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      min-width: 0;
+    }
+    .qcard-domain {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-size: 14.5px;
+      font-weight: 600;
+      line-height: 1.3;
+      overflow-wrap: anywhere;
+      color: var(--text);
+    }
+    .qcard-badge { flex: 0 0 auto; white-space: nowrap; margin-top: 1px; }
+    .qcard-list-row { display: flex; width: 100%; min-width: 0; }
+    .qcard-list-pill {
+      display: inline-block;
+      max-width: 100%;
       font-size: 12px;
+      font-weight: 500;
+      line-height: 1.35;
+      color: var(--stream);
+      background: var(--stream-dim);
+      border-radius: 6px;
+      padding: 3px 8px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .qcard-meta {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 4px 10px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+    .qcard-client { display: inline-flex; align-items: baseline; gap: 5px; flex-wrap: wrap; min-width: 0; }
+    .qcard-client-name { color: var(--text); font-weight: 500; }
+    .qcard-tech { font-size: 11.5px; white-space: nowrap; }
+    .qcard-ips {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      font-size: 11.5px;
+      line-height: 1.35;
+      color: var(--text);
+      min-width: 0;
+    }
+    .qcard-ip-lbl {
+      flex: 0 0 auto;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
       color: var(--muted);
+      background: var(--bg-elev);
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
+      padding: 1px 4px;
+    }
+    .qcard-ip-vals { min-width: 0; overflow-wrap: anywhere; }
+    .qcard-actions {
       display: flex;
       align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-    .client-name { color: var(--text); font-weight: 500; }
-    .client-ip { display: inline; font-size: 11.5px; }
-    .col-action {
-      grid-column: 1 / -1;
-      grid-row: 3;
+      gap: 7px;
       padding-top: 8px;
       margin-top: 1px;
       border-top: 1px solid var(--border-subtle);
     }
-    .action-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; }
-    .col-action button.sm { min-height: 34px; font-size: 12.5px; width: 100%; }
+    .qbtn-main {
+      flex: 1 1 0;
+      min-width: 0;
+      min-height: 34px;
+      font-size: 12.5px;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .qbtn-lbl { flex: 0 0 auto; white-space: nowrap; }
+    .qbtn-root {
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+    .qbtn-exact { flex: 0 0 auto; min-height: 34px; padding: 0 12px; font-size: 12.5px; white-space: nowrap; }
+    .qcard-managed { font-size: 12px; }
   }
   @media (max-width: 420px) {
     .hide-xs { display: none; }

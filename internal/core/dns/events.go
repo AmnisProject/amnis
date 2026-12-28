@@ -95,9 +95,16 @@ func (b *AmnisDNSBridge) ExtendedStats() ExtendedStats {
 	}
 	b.mu.RLock()
 	primaryAddr := b.upstreamAddr
+	builtInDoH := b.builtInDoH
 	b.mu.RUnlock()
 	if primaryAddr == "" {
 		primaryAddr = defaultLocalUpstream
+	}
+	primaryTarget := primaryAddr
+	primaryRole := "primary"
+	if builtInDoH && primaryAddr == defaultLocalUpstream {
+		primaryTarget = "builtin-doh"
+		primaryRole = "doh"
 	}
 
 	q := b.stats.queriesTotal.Load()
@@ -108,8 +115,8 @@ func (b *AmnisDNSBridge) ExtendedStats() ExtendedStats {
 	upstreams := make([]UpstreamStat, 0, 3)
 	pCnt := b.stats.primaryUpTotal.Load()
 	upstreams = append(upstreams, UpstreamStat{
-		Target:       primaryAddr,
-		Role:         "primary",
+		Target:       primaryTarget,
+		Role:         primaryRole,
 		Queries:      pCnt,
 		AvgLatencyMs: avgUsToMs(b.stats.primaryUpSumUs.Load(), pCnt),
 	})
