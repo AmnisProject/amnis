@@ -6,6 +6,8 @@ package ulm
 import (
 	"fmt"
 	"net"
+	"net/netip"
+	"slices"
 	"sync"
 )
 
@@ -50,7 +52,8 @@ func (e *L3Engine) AddWithSource(cidr string, id RouteID, source string) error {
 	if ones < 8 {
 		return fmt.Errorf("ulm-l3: refusing overly broad CIDR (/%d < /8): %s", ones, cidr)
 	}
-	if isDisallowedL3IPv4(ipNet.IP.To4()) {
+	addr, ok := netip.AddrFromSlice(ipNet.IP.To4())
+	if !ok || isDisallowedL3Prefix(netip.PrefixFrom(addr, ones).Masked()) {
 		return fmt.Errorf("ulm-l3: refusing private or reserved CIDR: %s", cidr)
 	}
 
@@ -76,16 +79,23 @@ func (e *L3Engine) AddWithSource(cidr string, id RouteID, source string) error {
 	return nil
 }
 
-func isDisallowedL3IPv4(ip4 net.IP) bool {
-	if ip4 == nil {
+var disallowedL3Prefixes = []netip.Prefix{
+	netip.MustParsePrefix("0.0.0.0/8"),
+	netip.MustParsePrefix("10.0.0.0/8"),
+	netip.MustParsePrefix("100.64.0.0/10"),
+	netip.MustParsePrefix("127.0.0.0/8"),
+	netip.MustParsePrefix("169.254.0.0/16"),
+	netip.MustParsePrefix("172.16.0.0/12"),
+	netip.MustParsePrefix("192.168.0.0/16"),
+	netip.MustParsePrefix("224.0.0.0/4"),
+	netip.MustParsePrefix("240.0.0.0/4"),
+}
+
+func isDisallowedL3Prefix(p netip.Prefix) bool {
+	if !p.IsValid() || !p.Addr().Is4() {
 		return true
 	}
-	if ip4.IsUnspecified() || ip4.IsLoopback() || ip4.IsPrivate() ||
-		ip4.IsLinkLocalUnicast() || ip4.IsLinkLocalMulticast() || ip4.IsMulticast() {
-		return true
-	}
-	// Reject RFC 6598 CGNAT (100.64.0.0/10) and reserved 240.0.0.0/4.
-	return (ip4[0] == 100 && ip4[1]&0xc0 == 64) || ip4[0] >= 240
+	return slices.ContainsFunc(disallowedL3Prefixes, p.Overlaps)
 }
 
 // MatchIP finds the most specific (longest-prefix) CIDR entry containing ip.

@@ -37,15 +37,17 @@ type dohEndpoint struct {
 // It uses HTTP/2 connection pooling and prefers bootstrap IP URLs (1.1.1.1, 8.8.8.8, 9.9.9.9)
 // so DNS resolution never depends on an external plaintext resolver.
 type DoHClient struct {
-	mu        sync.RWMutex
-	endpoints []dohEndpoint
-	preferred int
-	httpCli   *http.Client
+	mu             sync.RWMutex
+	endpoints      []dohEndpoint
+	preferred      int
+	httpCli        *http.Client
+	allowLocalTest bool
 }
 
 // NewDoHClient constructs a DoHClient for the given trusted upstream servers.
 // Pass a custom httpClient in tests (e.g. httptest.NewTLSServer().Client()); nil uses a tuned HTTP/2 pool.
 func NewDoHClient(upstreams []config.DoHServer, httpClient *http.Client) *DoHClient {
+	allowLocal := httpClient != nil
 	cli := httpClient
 	if cli == nil {
 		cli = &http.Client{
@@ -70,9 +72,29 @@ func NewDoHClient(upstreams []config.DoHServer, httpClient *http.Client) *DoHCli
 			},
 		}
 	}
-	c := &DoHClient{httpCli: cli}
+	c := &DoHClient{httpCli: cli, allowLocalTest: allowLocal}
 	c.SetUpstreams(upstreams)
 	return c
+}
+
+func isDisallowedDoHHost(host string) bool {
+	h := strings.ToLower(strings.TrimSpace(host))
+	if h == "" || h == "localhost" || strings.HasSuffix(h, ".localhost") {
+		return true
+	}
+	if ip := net.ParseIP(h); ip != nil {
+		return ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified()
+	}
+	return false
+}
+
+// isRetryableDNSRCode reports whether a wire DNS response carries SERVFAIL (2) or REFUSED (5).
+func isRetryableDNSRCode(pkt []byte) bool {
+	if len(pkt) < 4 {
+		return false
+	}
+	rcode := pkt[3] & 0x0f
+	return rcode == 2 || rcode == 5
 }
 
 // SetUpstreams replaces the configured DoH endpoints atomically.
@@ -88,6 +110,9 @@ func (c *DoHClient) SetUpstreams(upstreams []config.DoHServer) {
 		}
 		parsed, err := url.Parse(raw)
 		if err != nil || parsed.Scheme != "https" || parsed.Host == "" {
+			continue
+		}
+		if !c.allowLocalTest && isDisallowedDoHHost(parsed.Hostname()) {
 			continue
 		}
 		name := strings.TrimSpace(u.Name)
@@ -120,12 +145,24 @@ func (c *DoHClient) Exchange(ctx context.Context, query []byte, expectedID uint1
 		startIdx = 0
 	}
 
-	var lastErr error
+	var (
+		lastErr       error
+		fallbackResp  []byte
+		fallbackLabel string
+	)
 	for i := range eps {
 		idx := (startIdx + i) % len(eps)
 		ep := eps[idx]
 		out, exErr := exchangeDoHOnce(ctx, cli, ep.url, query, expectedID)
 		if exErr == nil {
+			if isRetryableDNSRCode(out) {
+				if fallbackResp == nil {
+					fallbackResp = out
+					fallbackLabel = "doh:" + ep.name
+				}
+				lastErr = fmt.Errorf("%s: dns rcode %d", ep.name, out[3]&0x0f)
+				continue
+			}
 			if idx != startIdx {
 				c.mu.Lock()
 				if idx < len(c.endpoints) {
@@ -136,6 +173,9 @@ func (c *DoHClient) Exchange(ctx context.Context, query []byte, expectedID uint1
 			return out, "doh:" + ep.name, nil
 		}
 		lastErr = fmt.Errorf("%s: %w", ep.name, exErr)
+	}
+	if fallbackResp != nil {
+		return fallbackResp, fallbackLabel, nil
 	}
 	return nil, "", fmt.Errorf("doh: all upstreams failed: %w", lastErr)
 }

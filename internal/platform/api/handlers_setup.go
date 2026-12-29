@@ -5,6 +5,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -153,10 +154,12 @@ func (s *Server) handleSetupApply(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "invalid AmneziaWG 3.1+ profile: "+pErr.Error())
 			return
 		}
-		if profileName == "" {
-			profileName = "amnis-awg.conf"
+		var nErr error
+		profileName, nErr = validateProfileFilename(profileName)
+		if nErr != nil {
+			writeError(w, http.StatusBadRequest, nErr.Error())
+			return
 		}
-		profileName = sanitizeProfileFilename(profileName)
 		if s.deps.ConfigMgr != nil {
 			dir := s.deps.ConfigMgr.Get().Payload.VPNProfilesDir
 			if dir != "" {
@@ -227,13 +230,21 @@ func (s *Server) handleSetupApply(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func sanitizeProfileFilename(name string) string {
-	base := filepath.Base(strings.TrimSpace(name))
-	if base == "" || base == "." || base == "/" {
-		return "amnis-awg.conf"
+func validateProfileFilename(raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "amnis-awg.conf", nil
 	}
-	if !strings.HasSuffix(base, ".conf") && !strings.HasSuffix(base, ".vpn") {
-		base += ".conf"
+	if strings.Contains(trimmed, "..") || strings.ContainsAny(trimmed, `/\`) || strings.HasPrefix(trimmed, ".") {
+		return "", errors.New("invalid profile name: path separators and '..' are not allowed")
 	}
-	return base
+	for _, r := range trimmed {
+		if (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') && r != '-' && r != '_' && r != '.' {
+			return "", errors.New("invalid profile name: only letters, digits, '.', '-', '_' are allowed")
+		}
+	}
+	if !strings.HasSuffix(trimmed, ".conf") && !strings.HasSuffix(trimmed, ".vpn") {
+		trimmed += ".conf"
+	}
+	return trimmed, nil
 }

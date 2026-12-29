@@ -50,17 +50,15 @@ func (rl *rateLimiter) Allow(remoteAddr string) bool {
 	rl.mu.Lock()
 	defer rl.mu.Unlock()
 
-	if len(rl.buckets) >= rateLimitCap {
+	if _, exists := rl.buckets[ip]; !exists && len(rl.buckets) >= rateLimitCap {
 		for k, times := range rl.buckets {
 			if len(times) == 0 || times[len(times)-1].Before(cutoff) {
 				delete(rl.buckets, k)
 			}
 		}
 		if len(rl.buckets) >= rateLimitCap {
-			for k := range rl.buckets {
-				delete(rl.buckets, k)
-				break
-			}
+			// Fail-closed under bucket exhaustion so an attacker cannot evict active IP limits.
+			return false
 		}
 	}
 
@@ -80,10 +78,13 @@ func (rl *rateLimiter) Allow(remoteAddr string) bool {
 
 func clientIPFromAddr(addr string) string {
 	host, _, err := net.SplitHostPort(addr)
-	if err == nil && host != "" {
-		return host
+	if err != nil || host == "" {
+		host = addr
 	}
-	return addr
+	if ip := net.ParseIP(host); ip != nil && ip.To4() == nil {
+		return ip.Mask(net.CIDRMask(64, 128)).String() + "/64"
+	}
+	return host
 }
 
 func withSecurityHeaders(next http.Handler) http.Handler {
@@ -229,6 +230,9 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 			return errors.New("empty JSON body")
 		}
 		return err
+	}
+	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		return errors.New("unexpected trailing JSON data")
 	}
 	return nil
 }

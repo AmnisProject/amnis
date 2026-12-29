@@ -5,6 +5,8 @@ package api
 
 import (
 	"context"
+	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -35,7 +37,7 @@ func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 		Version string `json:"version"`
 	}
 	if r.Body != nil && r.ContentLength != 0 {
-		if err := decodeJSON(w, r, &req); err != nil {
+		if err := decodeJSON(w, r, &req); err != nil && !errors.Is(err, io.EOF) && err.Error() != "empty JSON body" {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}

@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/AmnisProject/amnis/internal/core/config"
 	"golang.org/x/sys/unix"
 )
 
@@ -99,6 +100,8 @@ func boundTunnelDialer(ifaceName string, timeout time.Duration) *net.Dialer {
 		Control: func(_, _ string, c syscall.RawConn) error {
 			var bindErr error
 			if err := c.Control(func(fd uintptr) {
+				// Mark probe sockets with Amnis fwmark so strict Table=off PBR rules route via the tunnel table.
+				_ = unix.SetsockoptInt(int(fd), unix.SOL_SOCKET, unix.SO_MARK, int(config.DefaultFwmark))
 				bindErr = unix.SetsockoptString(int(fd), unix.SOL_SOCKET, unix.SO_BINDTODEVICE, ifaceName)
 			}); err != nil {
 				return err

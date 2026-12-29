@@ -11,13 +11,11 @@ import (
 	"net"
 	"net/http"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
 	"github.com/AmnisProject/amnis/internal/core/ulm"
 	"golang.org/x/net/dns/dnsmessage"
-	"golang.org/x/sys/unix"
 )
 
 // ProbeTraceResult captures a full end-to-end routing trace for a single domain.
@@ -167,18 +165,7 @@ func ProbeTunnelTrace(ctx context.Context, ifaceName string) (string, error) {
 	cctx, cancel := context.WithTimeout(ctx, 6*time.Second)
 	defer cancel()
 
-	dialer := &net.Dialer{
-		Timeout: 4 * time.Second,
-		Control: func(_, _ string, c syscall.RawConn) error {
-			var bindErr error
-			if err := c.Control(func(fd uintptr) {
-				bindErr = unix.SetsockoptString(int(fd), unix.SOL_SOCKET, unix.SO_BINDTODEVICE, ifaceName)
-			}); err != nil {
-				return err
-			}
-			return bindErr
-		},
-	}
+	dialer := boundTunnelDialer(ifaceName, 4*time.Second)
 	transport := &http.Transport{
 		DialContext:         dialer.DialContext,
 		TLSHandshakeTimeout: 4 * time.Second,

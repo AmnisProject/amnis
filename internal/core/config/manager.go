@@ -25,6 +25,7 @@ type Manager struct {
 	cfg        *AmnisConfig
 	configPath string
 	lastMod    time.Time
+	lastSize   int64
 }
 
 // NewManager initializes the configuration orchestration layer.
@@ -64,30 +65,37 @@ func (m *Manager) Load(path string) (*AmnisConfig, error) {
 
 	m.log.Debug("loading system configuration", slog.String(logger.KeyPath, targetPath))
 
-	cfg, err := m.loadFromFile(targetPath)
-	if err == nil {
+	cfg, primaryErr := m.loadFromFile(targetPath)
+	if primaryErr == nil {
 		m.cfg = cfg
 		if info, sErr := os.Stat(targetPath); sErr == nil {
 			m.lastMod = info.ModTime()
+			m.lastSize = info.Size()
 		}
 		return cfg.Clone(), nil
 	}
 
 	m.log.Warn("primary configuration failed, attempting recovery from backup",
 		slog.String(logger.KeyPath, targetPath),
-		slog.Any(logger.KeyError, err))
+		slog.Any(logger.KeyError, primaryErr))
 
 	backupPath := targetPath + ".bak"
-	cfg, err = m.loadFromFile(backupPath)
-	if err == nil {
+	cfg, bakErr := m.loadFromFile(backupPath)
+	if bakErr == nil {
 		m.log.Info("emergency recovery successful: restored from backup", slog.String(logger.KeyPath, backupPath))
 		m.cfg = cfg
 		return cfg.Clone(), nil
 	}
 
-	m.log.Warn("all configuration sources exhausted, applying safe defaults")
-	m.cfg = Default()
-	return m.cfg.Clone(), nil
+	// Only initialize fresh defaults when neither primary nor backup exists on disk.
+	// Any I/O, permission, or JSON corruption error fails closed to prevent wiping PasswordHash/configs.
+	if errors.Is(primaryErr, os.ErrNotExist) && errors.Is(bakErr, os.ErrNotExist) {
+		m.log.Warn("no configuration file present, applying safe defaults")
+		m.cfg = Default()
+		return m.cfg.Clone(), nil
+	}
+
+	return nil, fmt.Errorf("config: failed to load %s (backup recovery also failed: %w): %w", targetPath, bakErr, primaryErr)
 }
 
 // Update performs a transactional Copy-on-Write mutation with deep cloning and atomic persistence.
@@ -115,6 +123,7 @@ func (m *Manager) Update(fn func(*AmnisConfig) error) error {
 	m.cfg = newCfg
 	if info, sErr := os.Stat(m.configPath); sErr == nil {
 		m.lastMod = info.ModTime()
+		m.lastSize = info.Size()
 	}
 	_ = saveConfigAtomic(m.configPath+".bak", newCfg)
 
@@ -132,7 +141,10 @@ func (m *Manager) ReloadIfModified() bool {
 		return false
 	}
 	info, err := os.Stat(m.configPath)
-	if err != nil || !info.ModTime().After(m.lastMod) {
+	if err != nil {
+		return false
+	}
+	if !info.ModTime().After(m.lastMod) && info.Size() == m.lastSize {
 		return false
 	}
 	cfg, err := m.loadFromFile(m.configPath)
@@ -141,6 +153,7 @@ func (m *Manager) ReloadIfModified() bool {
 	}
 	m.cfg = cfg
 	m.lastMod = info.ModTime()
+	m.lastSize = info.Size()
 	return true
 }
 

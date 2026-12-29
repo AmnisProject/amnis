@@ -95,8 +95,8 @@ func isBlockedIP(ip net.IP) bool {
 		return true
 	}
 	if ip4 := ip.To4(); ip4 != nil {
-		// RFC 6598 Shared Address Space (CGNAT 100.64.0.0/10) and reserved 240.0.0.0/4.
-		if (ip4[0] == 100 && ip4[1]&0xc0 == 64) || ip4[0] >= 240 {
+		// Reject "this network" 0.0.0.0/8, RFC 6598 CGNAT (100.64.0.0/10), and reserved 240.0.0.0/4.
+		if ip4[0] == 0 || (ip4[0] == 100 && ip4[1]&0xc0 == 64) || ip4[0] >= 240 {
 			return true
 		}
 	}

@@ -30,8 +30,16 @@ RUN apk add --no-cache \
     make \
     tar
 
-RUN curl --retry 5 -fsSL "https://github.com/goreleaser/goreleaser/releases/download/v${GORELEASER_VERSION}/goreleaser_Linux_x86_64.tar.gz" | tar -C /usr/bin -xz goreleaser
-RUN curl --retry 5 -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/bin "v${SYFT_VERSION}"
+RUN FILE="goreleaser_Linux_x86_64.tar.gz" && \
+    curl --retry 5 -fsSLO "https://github.com/goreleaser/goreleaser/releases/download/v${GORELEASER_VERSION}/${FILE}" && \
+    curl --retry 5 -fsSLO "https://github.com/goreleaser/goreleaser/releases/download/v${GORELEASER_VERSION}/checksums.txt" && \
+    grep " ${FILE}\$" checksums.txt | sha256sum -c - && \
+    tar -C /usr/bin -xzf "${FILE}" goreleaser && rm -f "${FILE}" checksums.txt
+RUN SYFT_FILE="syft_${SYFT_VERSION}_linux_amd64.tar.gz" && \
+    curl --retry 5 -fsSLO "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/${SYFT_FILE}" && \
+    curl --retry 5 -fsSLO "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_checksums.txt" && \
+    grep " ${SYFT_FILE}\$" "syft_${SYFT_VERSION}_checksums.txt" | sha256sum -c - && \
+    tar -C /usr/bin -xzf "${SYFT_FILE}" syft && rm -f "${SYFT_FILE}" "syft_${SYFT_VERSION}_checksums.txt"
 COPY --from=ghcr.io/sigstore/cosign/cosign:v2.4.3 /ko-app/cosign /usr/bin/cosign
 
 COPY --from=go-builder /ts-go /usr/local/ts-go

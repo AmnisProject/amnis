@@ -6,14 +6,11 @@ package api
 import (
 	"context"
 	"net/http"
-	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/AmnisProject/amnis/internal/core/config"
 	"github.com/AmnisProject/amnis/internal/core/setup"
-	"github.com/AmnisProject/amnis/internal/platform/atomicfs"
-	"github.com/AmnisProject/amnis/pkg/parsers"
 )
 
 type vpnProfileView struct {
@@ -117,49 +114,6 @@ func (s *Server) handleVPNProfilesList(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *Server) handleVPNProfileImport(w http.ResponseWriter, r *http.Request) {
-	if s.deps.ConfigMgr == nil {
-		writeError(w, http.StatusServiceUnavailable, "config manager unavailable")
-		return
-	}
-	var req struct {
-		Name string `json:"name"`
-		Raw  string `json:"raw"`
-	}
-	if err := decodeJSON(w, r, &req); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	raw := strings.TrimSpace(req.Raw)
-	tCfg, err := parsers.Parse(raw, s.log.Logger)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid AmneziaWG 3.1+ profile: "+err.Error())
-		return
-	}
-
-	name := sanitizeProfileFilename(req.Name)
-	dir := s.deps.ConfigMgr.Get().Payload.VPNProfilesDir
-	if dir == "" {
-		writeError(w, http.StatusInternalServerError, "vpn profiles dir not configured")
-		return
-	}
-	if err := atomicfs.WriteFile(filepath.Join(dir, name), []byte(raw+"\n"), 0o600); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-
-	resp := map[string]any{
-		jsonKeyStatus: jsonStatusOK,
-		"name":        name,
-		"endpoint":    tCfg.Endpoint,
-	}
-	if tCfg.RelayHost != "" && tCfg.RelayPort > 0 {
-		resp["relay_host"] = tCfg.RelayHost
-		resp["relay_port"] = tCfg.RelayPort
-	}
-	writeJSON(w, http.StatusCreated, resp)
-}
-
 func (s *Server) handleVPNActivePut(w http.ResponseWriter, r *http.Request) {
 	if s.deps.ConfigMgr == nil {
 		writeError(w, http.StatusServiceUnavailable, "config manager unavailable")
@@ -182,6 +136,9 @@ func (s *Server) handleVPNActivePut(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.RouteID == 0 {
 		req.RouteID = 1
+	} else if req.RouteID > config.MaxRouteID {
+		writeError(w, http.StatusBadRequest, "route_id exceeds maximum allowed (1..16)")
+		return
 	}
 	backend := strings.ToLower(strings.TrimSpace(req.Backend))
 	if backend != "" && backend != "auto" && backend != "native" && backend != "userspace" {

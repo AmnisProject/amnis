@@ -5,6 +5,8 @@ package api
 
 import (
 	"context"
+	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -67,29 +69,10 @@ func (s *Server) handleDNSConfigPut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cleaned := make([]config.DoHServer, 0, len(req.Upstreams))
-	for _, u := range req.Upstreams {
-		rawURL := strings.TrimSpace(u.URL)
-		if rawURL == "" {
-			continue
-		}
-		parsed, err := url.Parse(rawURL)
-		if err != nil || parsed.Scheme != "https" || parsed.Host == "" {
-			writeError(w, http.StatusBadRequest, "invalid DoH upstream URL (expected https://...): "+rawURL)
-			return
-		}
-		name := strings.TrimSpace(u.Name)
-		if name == "" {
-			name = parsed.Hostname()
-		}
-		cleaned = append(cleaned, config.DoHServer{
-			Name: name,
-			Host: parsed.Hostname(),
-			URL:  rawURL,
-		})
-	}
-	if req.ForceDoH && len(cleaned) == 0 {
-		cleaned = config.DefaultDoHUpstreams()
+	cleaned, err := parseDoHUpstreams(req.Upstreams, req.ForceDoH)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
 	}
 
 	var cleanedZones []config.SplitDNSZone
@@ -161,4 +144,34 @@ func (s *Server) handleDNSConfigPut(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, map[string]string{jsonKeyStatus: jsonStatusOK})
+}
+
+func parseDoHUpstreams(raw []config.DoHServer, forceDoH bool) ([]config.DoHServer, error) {
+	cleaned := make([]config.DoHServer, 0, len(raw))
+	for _, u := range raw {
+		rawURL := strings.TrimSpace(u.URL)
+		if rawURL == "" {
+			continue
+		}
+		parsed, err := url.Parse(rawURL)
+		if err != nil || parsed.Scheme != "https" || parsed.Host == "" {
+			return nil, fmt.Errorf("invalid DoH upstream URL (expected https://...): %s", rawURL)
+		}
+		h := strings.ToLower(strings.TrimSpace(parsed.Hostname()))
+		if h == "" || h == "localhost" || strings.HasSuffix(h, ".localhost") {
+			return nil, fmt.Errorf("loopback DoH upstream host is not allowed: %s", rawURL)
+		}
+		if ip := net.ParseIP(h); ip != nil && (ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified()) {
+			return nil, fmt.Errorf("loopback or link-local DoH upstream IP is not allowed: %s", rawURL)
+		}
+		name := strings.TrimSpace(u.Name)
+		if name == "" {
+			name = parsed.Hostname()
+		}
+		cleaned = append(cleaned, config.DoHServer{Name: name, Host: parsed.Hostname(), URL: rawURL})
+	}
+	if forceDoH && len(cleaned) == 0 {
+		cleaned = config.DefaultDoHUpstreams()
+	}
+	return cleaned, nil
 }

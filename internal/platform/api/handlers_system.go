@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/AmnisProject/amnis/internal/core/diag"
 	"github.com/AmnisProject/amnis/internal/core/platform"
 	"github.com/AmnisProject/amnis/internal/core/setup"
 )
@@ -129,6 +130,7 @@ func readLogTail(path string, limit int, levelFilter string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	buf = diag.SanitizeSecrets(buf)
 	rawLines := strings.Split(string(buf), "\n")
 	if offset > 0 && len(rawLines) > 0 {
 		// Drop partial leading line after seeking into the middle of the file.

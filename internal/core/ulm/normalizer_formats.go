@@ -14,9 +14,9 @@ func parseDnsmasqLine(line string) (string, bool) {
 		if strings.HasPrefix(lower, pref) {
 			rest := line[len(pref):]
 			if slash := strings.IndexByte(rest, '/'); slash > 0 {
-				return rest[:slash], true
+				return strings.TrimLeft(rest[:slash], "."), true
 			}
-			return rest, true
+			return strings.TrimLeft(rest, "."), true
 		}
 	}
 	return "", false

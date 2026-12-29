@@ -5,7 +5,6 @@ package dns
 
 import (
 	"context"
-	"encoding/binary"
 	"errors"
 	"log/slog"
 	"net"
@@ -184,55 +183,48 @@ func (b *AmnisDNSBridge) relayUDP(
 		}
 	}
 
+	var (
+		errResp     []byte
+		errUpstream string
+	)
 	if *cached != nil {
 		n, err := exchangeUDP(*cached, data, respBuf, expectedID, upstreamReadTimeout)
-		if err == nil {
+		if err == nil && !isRetryableDNSRCode(respBuf[:n]) {
 			return n, upstreamAddr, nil
 		}
-		// Reset socket on error/timeout so late replies cannot poison subsequent queries.
-		_ = (*cached).Close()
-		*cached = nil
-		*cachedAddr = ""
+		if err == nil {
+			errResp = append([]byte(nil), respBuf[:n]...)
+			errUpstream = upstreamAddr
+		} else {
+			// Reset socket on error/timeout so late replies cannot poison subsequent queries.
+			_ = (*cached).Close()
+			*cached = nil
+			*cachedAddr = ""
+		}
 	}
 
 	// If a custom local upstream (e.g. AdGuard Home) failed, fail over to NDM DoH first.
 	if upstreamAddr != defaultLocalUpstream {
 		if n, err := dialAndExchangeUDP(defaultLocalUpstream, data, respBuf, expectedID); err == nil {
-			return n, defaultLocalUpstream, nil
+			if !isRetryableDNSRCode(respBuf[:n]) {
+				return n, defaultLocalUpstream, nil
+			}
+			if errResp == nil {
+				errResp = append([]byte(nil), respBuf[:n]...)
+				errUpstream = defaultLocalUpstream
+			}
 		}
 	}
 
 	if snap.allowFallback {
-		n, err := dialAndExchangeUDP(plaintextFallback, data, respBuf, expectedID)
-		return n, plaintextFallback, err
+		if n, err := dialAndExchangeUDP(plaintextFallback, data, respBuf, expectedID); err == nil {
+			return n, plaintextFallback, nil
+		}
+	}
+	if len(errResp) > 0 {
+		copy(respBuf, errResp)
+		return len(errResp), errUpstream, nil
 	}
 
 	return 0, "", errors.New("all configured DNS upstreams timed out")
-}
-
-func dialAndExchangeUDP(addr string, data, respBuf []byte, expectedID uint16) (int, error) {
-	conn, err := net.DialTimeout("udp", addr, fallbackDialTimeout)
-	if err != nil {
-		return 0, err
-	}
-	defer func() { _ = conn.Close() }()
-	return exchangeUDP(conn, data, respBuf, expectedID, fallbackReadTimeout)
-}
-
-func exchangeUDP(conn net.Conn, data, respBuf []byte, expectedID uint16, timeout time.Duration) (int, error) {
-	deadline := time.Now().Add(timeout)
-	_ = conn.SetDeadline(deadline)
-	if _, err := conn.Write(data); err != nil {
-		return 0, err
-	}
-	for range 4 {
-		n, err := conn.Read(respBuf)
-		if err != nil {
-			return 0, err
-		}
-		if n >= 2 && binary.BigEndian.Uint16(respBuf[:2]) == expectedID {
-			return n, nil
-		}
-	}
-	return 0, errors.New("dns: upstream transaction ID mismatch")
 }

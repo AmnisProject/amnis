@@ -86,17 +86,25 @@ func (s *Server) handleULMListCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := s.deps.ConfigMgr.Update(func(c *config.AmnisConfig) error {
-		for i, existing := range c.ULM.Providers {
+	if cfg := s.deps.ConfigMgr.Get(); cfg != nil {
+		for _, existing := range cfg.ULM.Providers {
 			if existing.ID == prov.ID {
-				c.ULM.Providers[i] = prov
-				return nil
+				writeError(w, http.StatusConflict, "list already exists: "+prov.ID)
+				return
+			}
+		}
+	}
+
+	if err := s.deps.ConfigMgr.Update(func(c *config.AmnisConfig) error {
+		for _, existing := range c.ULM.Providers {
+			if existing.ID == prov.ID {
+				return fmt.Errorf("list %q already exists", prov.ID)
 			}
 		}
 		c.ULM.Providers = append(c.ULM.Providers, prov)
 		return nil
 	}); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		writeError(w, http.StatusConflict, err.Error())
 		return
 	}
 	s.hotReloadULMLocal(r.Context())

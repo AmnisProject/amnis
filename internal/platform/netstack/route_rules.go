@@ -22,14 +22,20 @@ func (m *LinkMonitor) AddRule(cfg RuleConfig) error {
 	start := time.Now()
 	rule := buildNetlinkRule(cfg)
 
-	existing, _ := netlink.RuleList(netlink.FAMILY_V4)
+	existing, err := netlink.RuleList(netlink.FAMILY_V4)
+	if err != nil {
+		return fmt.Errorf("netlink: list rules before add: %w", err)
+	}
 	for i := range existing {
-		if existing[i].Mark == rule.Mark && existing[i].Table == rule.Table && existing[i].Priority == rule.Priority {
+		if existing[i].Mark == rule.Mark &&
+			existing[i].Table == rule.Table &&
+			existing[i].Priority == rule.Priority &&
+			ruleMasksEqual(existing[i].Mask, rule.Mask) {
 			return nil
 		}
 	}
 
-	err := netlink.RuleAdd(rule)
+	err = netlink.RuleAdd(rule)
 	m.log.Info("added kernel routing rule",
 		slog.String(logger.KeyOp, logger.OpNetlinkSync),
 		slog.Int(logger.KeyMark, int(cfg.Mark)),
@@ -37,6 +43,16 @@ func (m *LinkMonitor) AddRule(cfg RuleConfig) error {
 		slog.Duration(logger.KeyTook, time.Since(start)),
 		slog.Any(logger.KeyError, err))
 	return err
+}
+
+func ruleMasksEqual(a, b *uint32) bool {
+	if a == nil && b == nil {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return *a == *b
 }
 
 // DeleteRule removes a PBR ip rule from the kernel (ignores ENOENT).

@@ -43,6 +43,17 @@ func (b *AmnisDNSBridge) tcpAcceptLoop(stopCh <-chan struct{}) {
 		_ = ln.SetDeadline(time.Now().Add(1 * time.Second))
 		conn, err := ln.AcceptTCP()
 		if err != nil {
+			var ne net.Error
+			if errors.As(err, &ne) && ne.Timeout() {
+				continue
+			}
+			t := time.NewTimer(50 * time.Millisecond)
+			select {
+			case <-stopCh:
+				t.Stop()
+				return
+			case <-t.C:
+			}
 			continue
 		}
 
@@ -120,17 +131,33 @@ func (b *AmnisDNSBridge) relayTCP(query []byte, domain string, expectedID uint16
 		}
 	}
 	upstreamAddr := snap.upstreamAddr
+	var (
+		errResp     []byte
+		errUpstream string
+	)
 	if resp, err := exchangeTCP(upstreamAddr, query, expectedID); err == nil {
-		return resp, upstreamAddr, nil
+		if !isRetryableDNSRCode(resp) {
+			return resp, upstreamAddr, nil
+		}
+		errResp, errUpstream = resp, upstreamAddr
 	}
 	if upstreamAddr != defaultLocalUpstream {
 		if resp, err := exchangeTCP(defaultLocalUpstream, query, expectedID); err == nil {
-			return resp, defaultLocalUpstream, nil
+			if !isRetryableDNSRCode(resp) {
+				return resp, defaultLocalUpstream, nil
+			}
+			if errResp == nil {
+				errResp, errUpstream = resp, defaultLocalUpstream
+			}
 		}
 	}
 	if snap.allowFallback {
-		resp, err := exchangeTCP(plaintextFallback, query, expectedID)
-		return resp, plaintextFallback, err
+		if resp, err := exchangeTCP(plaintextFallback, query, expectedID); err == nil {
+			return resp, plaintextFallback, nil
+		}
+	}
+	if len(errResp) > 0 {
+		return errResp, errUpstream, nil
 	}
 	return nil, "", errors.New("all configured TCP DNS upstreams failed")
 }

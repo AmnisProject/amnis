@@ -26,14 +26,18 @@ import (
 
 const maxCollectFileBytes = 4 * 1024 * 1024
 
-var secretLinePatterns = []*regexp.Regexp{
-	regexp.MustCompile(`(?i)("password_hash"\s*:\s*)"[^"]*"`),
-	regexp.MustCompile(`(?i)("(?:client_priv_key|psk_key|private_key|preshared_key|header_protection_key)"\s*:\s*)"[^"]*"`),
-	regexp.MustCompile(`(?i)((?:PrivateKey|PresharedKey|HeaderProtectionKey|private_key|preshared_key|header_protection_key)\s*=\s*)\S+`),
-	regexp.MustCompile(`(?i)((?:password|passwd|secret|token|api_key)\s*[=:]\s*)\S+`),
-	regexp.MustCompile(`(?i)(Authorization:\s*Bearer\s+)\S+`),
-	regexp.MustCompile(`(vpn://)[A-Za-z0-9+/_=-]+`),
-}
+var (
+	secretLinePatterns = []*regexp.Regexp{
+		regexp.MustCompile(`(?i)("password_hash"\s*:\s*)"[^"]*"`),
+		regexp.MustCompile(`(?i)("(?:client_priv_key|psk_key|private_key|preshared_key|header_protection_key|wpa[-_]?psk)"\s*:\s*)"[^"]*"`),
+		regexp.MustCompile(`(?i)((?:PrivateKey|PresharedKey|HeaderProtectionKey|private_key|preshared_key|header_protection_key)\s*=\s*)(?:"[^"]*"|'[^']*'|\S+)`),
+		regexp.MustCompile(`(?i)((?:password|passwd|secret|token|api_key|wpa[-_]?psk|amnis_sid)\s*[=:]\s*)(?:"[^"]*"|'[^']*'|\S+)`),
+		regexp.MustCompile(`(?i)(Authorization:\s*Bearer\s+)\S+`),
+		regexp.MustCompile(`(?i)(Cookie:\s*)[^\r\n]+`),
+		regexp.MustCompile(`(vpn://)[A-Za-z0-9+/_=-]+`),
+	}
+	urlCredentialsPattern = regexp.MustCompile(`(https?://)[^/\s:@]+:[^/\s@]+@`)
+)
 
 type limitedBuffer struct {
 	buf       bytes.Buffer
@@ -62,6 +66,7 @@ func SanitizeSecrets(raw []byte) []byte {
 	for _, re := range secretLinePatterns {
 		out = re.ReplaceAllString(out, `${1}"[REDACTED]"`)
 	}
+	out = urlCredentialsPattern.ReplaceAllString(out, `${1}[REDACTED]@`)
 	return []byte(out)
 }
 
@@ -80,7 +85,7 @@ func SanitizeAmnisJSON(raw []byte) []byte {
 	if err != nil {
 		return SanitizeSecrets(raw)
 	}
-	return cleaned
+	return SanitizeSecrets(cleaned)
 }
 
 // WriteSanitizedArchive writes a redacted diagnostic .tar.gz bundle to w.
