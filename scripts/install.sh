@@ -34,6 +34,11 @@ if [ -z "${AMNIS_VERSION:-}" ]; then
     fi
 fi
 
+if ! printf '%s\n' "${AMNIS_VERSION}" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+    echo "Error: Invalid AMNIS_VERSION '${AMNIS_VERSION}' (expected SemVer tag like v1.2.18)." >&2
+    exit 1
+fi
+
 IS_UPGRADE="n"
 if [ -f "/opt/etc/amnis/amnis.json" ] && [ -x "/opt/etc/init.d/S96amnis" ]; then
     IS_UPGRADE="y"
@@ -162,7 +167,7 @@ TARBALL_URL="${AMNIS_REPO}/releases/download/${AMNIS_VERSION}/${TAR_NAME}"
 CHECKSUM_URL="${AMNIS_REPO}/releases/download/${AMNIS_VERSION}/checksums-${CHECKSUM_ARCH}.txt"
 
 TMP_DIR="$(mktemp -d /opt/tmp/amnis-install.XXXXXX)"
-trap 'rm -rf "$TMP_DIR"' EXIT
+trap 'rm -rf "$TMP_DIR"' EXIT INT TERM HUP
 
 if ! curl -fsSL "${TARBALL_URL}" -o "${TMP_DIR}/${TAR_NAME}"; then
     echo "Error: Failed to download ${TARBALL_URL}" >&2
@@ -187,6 +192,11 @@ fi
 
 chmod 0755 "${install_src}"
 mv -f "${install_src}" "${AMNIS_BIN}.new"
+if ! "${AMNIS_BIN}.new" version >/dev/null 2>&1; then
+    rm -f "${AMNIS_BIN}.new"
+    echo "Error: Downloaded amnis binary failed smoke-check ('version'). Aborting upgrade." >&2
+    exit 1
+fi
 mv -f "${AMNIS_BIN}.new" "${AMNIS_BIN}"
 ln -sf "${AMNIS_BIN}" /opt/bin/amnis
 

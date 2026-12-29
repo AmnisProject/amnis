@@ -5,30 +5,64 @@ package updater
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"strings"
 	"time"
+
+	"github.com/AmnisProject/amnis/internal/platform/network"
 )
 
+// DefaultHTTPClient returns the hardened OTA HTTP client with TLS 1.2+, SSRF-safe dialing,
+// proxy disabled, and HTTPS-downgrade + GitHub host redirect protection.
+func DefaultHTTPClient() *http.Client {
+	return newDefaultHTTPClient()
+}
+
 func newDefaultHTTPClient() *http.Client {
+	dialer := &net.Dialer{Timeout: 15 * time.Second, KeepAlive: 30 * time.Second}
+	policy := &network.TrustPolicy{}
 	return &http.Client{
 		Timeout: 95 * time.Second,
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) >= 5 {
-				return errors.New("update: too many redirects")
-			}
-			if len(via) > 0 && via[0].URL.Scheme == "https" && req.URL.Scheme != "https" {
-				return fmt.Errorf("update: blocked HTTPS-to-%s redirect", req.URL.Scheme)
-			}
-			return nil
+		Transport: &http.Transport{
+			Proxy:               nil,
+			DialContext:         policy.SafeDialContext(dialer),
+			TLSClientConfig:     &tls.Config{MinVersion: tls.VersionTLS12},
+			TLSHandshakeTimeout: 10 * time.Second,
 		},
+		CheckRedirect: checkOTARedirect,
 	}
+}
+
+func checkOTARedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 5 {
+		return errors.New("update: too many redirects")
+	}
+	if len(via) > 0 && via[0].URL.Scheme == "https" && req.URL.Scheme != "https" {
+		return fmt.Errorf("update: blocked HTTPS-to-%s redirect", req.URL.Scheme)
+	}
+	if len(via) > 0 && isGitHubOrigin(via[0].URL.Hostname()) && !isAllowedGitHubRedirectHost(req.URL.Hostname()) {
+		return fmt.Errorf("update: blocked redirect from GitHub to untrusted host %q", req.URL.Hostname())
+	}
+	return nil
+}
+
+func isGitHubOrigin(host string) bool {
+	h := strings.ToLower(strings.TrimSpace(host))
+	return h == "github.com" || h == "api.github.com"
+}
+
+func isAllowedGitHubRedirectHost(host string) bool {
+	h := strings.ToLower(strings.TrimSpace(host))
+	return h == "github.com" || h == "api.github.com" ||
+		h == "githubusercontent.com" || strings.HasSuffix(h, ".githubusercontent.com")
 }
 
 // DeriveReleaseAPIURL computes the GitHub or Gitea latest-release API endpoint for repoURL.

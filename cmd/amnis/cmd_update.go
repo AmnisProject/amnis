@@ -6,7 +6,6 @@ package main
 import (
 	"context"
 	"net/http"
-	"time"
 
 	"github.com/AmnisProject/amnis/internal/cli"
 	"github.com/AmnisProject/amnis/internal/core/platform"
@@ -19,7 +18,7 @@ var (
 	targetAmnisLink = platform.DefaultPaths().AmnisLink
 	targetAWGBin    = platform.DefaultPaths().AWGBin
 	githubAPIBase   = "https://api.github.com"
-	otaHTTPClient   = &http.Client{Timeout: 60 * time.Second}
+	otaHTTPClient   *http.Client // nil uses updater's hardened default client; overridable in tests
 	verifyNewBinary = updater.DefaultVerifyNewBinary
 	waitDaemonReady = updater.DefaultWaitDaemonReady
 )
@@ -50,7 +49,11 @@ func resolveUpdateArch(goarch string) (target, sumSuffix string, err error) {
 }
 
 func fetchLatestReleaseTag(ctx context.Context, apiURL string, isGitHub bool) (string, error) {
-	return updater.FetchLatestReleaseTag(ctx, otaHTTPClient, apiURL, isGitHub)
+	cli := otaHTTPClient
+	if cli == nil {
+		cli = updater.DefaultHTTPClient()
+	}
+	return updater.FetchLatestReleaseTag(ctx, cli, apiURL, isGitHub)
 }
 
 func verifyFileSHA256(filePath, fileName, sumPath string) error {

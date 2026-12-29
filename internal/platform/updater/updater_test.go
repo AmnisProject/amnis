@@ -4,10 +4,12 @@
 package updater
 
 import (
+	"bytes"
 	"context"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -148,5 +150,47 @@ func TestWaitDaemonReadyWith_RequiresReadyMarkerAndPort(t *testing.T) {
 	}
 	if !isDaemonReady(ln.Addr().String(), readyFile, pidFile, envFile) {
 		t.Fatal("expected ready in PAUSED mode once readyFile has live PID")
+	}
+}
+
+func TestCheckOTARedirectAndAtomicReplace_A3(t *testing.T) {
+	t.Parallel()
+
+	ghOrigin, _ := url.Parse("https://github.com/AmnisProject/amnis/releases/download/v1.2.18/amnis.tar.gz")
+	ghCDN, _ := url.Parse("https://objects.githubusercontent.com/github-production-release-asset/123")
+	evilHost, _ := url.Parse("https://evil.example/amnis.tar.gz")
+	httpDown, _ := url.Parse("http://objects.githubusercontent.com/asset")
+
+	if err := checkOTARedirect(&http.Request{URL: ghCDN}, []*http.Request{{URL: ghOrigin}}); err != nil {
+		t.Fatalf("expected GitHub CDN redirect allowed, got: %v", err)
+	}
+	if err := checkOTARedirect(&http.Request{URL: evilHost}, []*http.Request{{URL: ghOrigin}}); err == nil {
+		t.Fatal("expected redirect from GitHub to untrusted host blocked")
+	}
+	if err := checkOTARedirect(&http.Request{URL: httpDown}, []*http.Request{{URL: ghOrigin}}); err == nil {
+		t.Fatal("expected HTTPS->HTTP redirect blocked")
+	}
+
+	dir := t.TempDir()
+	dst := filepath.Join(dir, "amnis")
+	if err := os.WriteFile(dst, []byte("old-binary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	entry, err := extractAndReplace(bytes.NewReader([]byte("new-binary")), dst)
+	if err != nil {
+		t.Fatalf("extractAndReplace: %v", err)
+	}
+	if !entry.hadOldFile {
+		t.Fatal("expected hadOldFile=true")
+	}
+	gotNew, _ := os.ReadFile(dst)
+	gotBak, _ := os.ReadFile(entry.bak)
+	if string(gotNew) != "new-binary" || string(gotBak) != "old-binary" {
+		t.Fatalf("unexpected files after replace: dst=%q bak=%q", gotNew, gotBak)
+	}
+	(&Backup{entries: []backupEntry{entry}}).Rollback()
+	gotRolled, _ := os.ReadFile(dst)
+	if string(gotRolled) != "old-binary" {
+		t.Fatalf("expected rollback to restore old-binary, got %q", gotRolled)
 	}
 }

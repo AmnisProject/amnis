@@ -19,9 +19,9 @@ fetch_stdout() {
     if command -v curl >/dev/null 2>&1; then
         curl -fsSL --max-time 30 "$1"
     elif command -v wget >/dev/null 2>&1; then
-        wget -qO- "$1"
+        wget -T 30 -qO- "$1"
     elif command -v uclient-fetch >/dev/null 2>&1; then
-        uclient-fetch -qO- "$1"
+        uclient-fetch -T 30 -qO- "$1"
     else
         echo "Error: curl, wget, or uclient-fetch is required." >&2
         exit 1
@@ -32,9 +32,9 @@ fetch_file() {
     if command -v curl >/dev/null 2>&1; then
         curl -fsSL --max-time 60 -o "$2" "$1"
     elif command -v wget >/dev/null 2>&1; then
-        wget -qO "$2" "$1"
+        wget -T 60 -qO "$2" "$1"
     elif command -v uclient-fetch >/dev/null 2>&1; then
-        uclient-fetch -qO "$2" "$1"
+        uclient-fetch -T 60 -qO "$2" "$1"
     else
         echo "Error: curl, wget, or uclient-fetch is required." >&2
         exit 1
@@ -104,6 +104,11 @@ if [ -z "${AMNIS_VERSION:-}" ]; then
     fi
 fi
 
+if ! printf '%s\n' "${AMNIS_VERSION}" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+    echo "Error: Invalid AMNIS_VERSION '${AMNIS_VERSION}' (expected SemVer tag like v1.2.18)." >&2
+    exit 1
+fi
+
 echo "=== Amnis OpenWrt Installer (${AMNIS_VERSION} · ${TARGET_ARCH}) ==="
 
 VER_NO_V="${AMNIS_VERSION#v}"
@@ -112,21 +117,21 @@ TAR_URL="${AMNIS_REPO}/releases/download/${AMNIS_VERSION}/${TAR_NAME}"
 SUM_URL="${AMNIS_REPO}/releases/download/${AMNIS_VERSION}/checksums-openwrt.txt"
 
 TMP_DIR="$(mktemp -d)"
-trap 'rm -rf "${TMP_DIR}"' EXIT
+trap 'rm -rf "${TMP_DIR}"' EXIT INT TERM HUP
 
 echo "[2/4] Downloading ${TAR_NAME} and verifying SHA-256..."
 fetch_file "${TAR_URL}" "${TMP_DIR}/${TAR_NAME}"
 fetch_file "${SUM_URL}" "${TMP_DIR}/checksums.txt"
 
-EXPECTED="$(awk -v f="${TAR_NAME}" '{name=$2; sub(/^\*/, "", name); if (name == f) { print $1; exit }}' "${TMP_DIR}/checksums.txt")"
+EXPECTED="$(awk -v f="${TAR_NAME}" '{name=$2; sub(/^\*/, "", name); if (name == f) { print tolower($1); exit }}' "${TMP_DIR}/checksums.txt")"
 if [ -z "${EXPECTED}" ]; then
     echo "Error: Checksum entry for ${TAR_NAME} not found in checksums-openwrt.txt (fail-closed)." >&2
     exit 1
 fi
 if command -v sha256sum >/dev/null 2>&1; then
-    ACTUAL="$(sha256sum "${TMP_DIR}/${TAR_NAME}" | awk '{print $1}')"
+    ACTUAL="$(sha256sum "${TMP_DIR}/${TAR_NAME}" | awk '{print tolower($1)}')"
 elif command -v openssl >/dev/null 2>&1; then
-    ACTUAL="$(openssl dgst -sha256 "${TMP_DIR}/${TAR_NAME}" | awk '{print $NF}')"
+    ACTUAL="$(openssl dgst -sha256 "${TMP_DIR}/${TAR_NAME}" | awk '{print tolower($NF)}')"
 else
     echo "Error: sha256sum or openssl is required for SHA-256 verification." >&2
     exit 1

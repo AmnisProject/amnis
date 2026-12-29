@@ -5,11 +5,50 @@ set -eu
 
 export PATH="/opt/sbin:/opt/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-APP_BIN="/opt/bin/amnis"
+APP_BIN="/opt/sbin/amnis"
+[ -x "$APP_BIN" ] || APP_BIN="/opt/bin/amnis"
 LOG_FILE="/opt/var/log/amnis.log"
 PID_FILE="/var/run/amnis.pid"
 READY_FILE="/var/run/amnis.ready"
-LOCK_FILE="/var/run/amnis.lock"
+LOCK_DIR="/var/run/amnis.lock.d"
+
+pid_matches_amnis() {
+	[ -f "$PID_FILE" ] || return 1
+	_pid="$(cat "$PID_FILE" 2>/dev/null || true)"
+	case "$_pid" in
+		''|*[!0-9]*) return 1 ;;
+	esac
+	kill -0 "$_pid" 2>/dev/null || return 1
+	if [ -r "/proc/${_pid}/cmdline" ]; then
+		_cmd="$(tr '\0' ' ' < "/proc/${_pid}/cmdline" 2>/dev/null || true)"
+		case " ${_cmd} " in
+			*amnis*) return 0 ;;
+			*) return 1 ;;
+		esac
+	fi
+	return 0
+}
+
+acquire_lock() {
+	if mkdir "$LOCK_DIR" 2>/dev/null; then
+		echo "$$" > "${LOCK_DIR}/pid"
+		trap 'rm -rf "$LOCK_DIR"' EXIT INT TERM HUP
+		return 0
+	fi
+	LOCK_PID="$(cat "${LOCK_DIR}/pid" 2>/dev/null || true)"
+	if [ -n "$LOCK_PID" ] && kill -0 "$LOCK_PID" 2>/dev/null; then
+		echo "Amnis start already in progress (PID $LOCK_PID)"
+		return 1
+	fi
+	rm -rf "$LOCK_DIR"
+	if mkdir "$LOCK_DIR" 2>/dev/null; then
+		echo "$$" > "${LOCK_DIR}/pid"
+		trap 'rm -rf "$LOCK_DIR"' EXIT INT TERM HUP
+		return 0
+	fi
+	echo "Amnis start lock busy"
+	return 1
+}
 
 start() {
 	mkdir -p /opt/var/log /var/run
@@ -17,16 +56,7 @@ start() {
 		echo "Amnis is already running"
 		return 0
 	fi
-	if [ -f "$LOCK_FILE" ]; then
-		LOCK_PID="$(cat "$LOCK_FILE" 2>/dev/null || true)"
-		if [ -n "$LOCK_PID" ] && kill -0 "$LOCK_PID" 2>/dev/null; then
-			echo "Amnis start already in progress (PID $LOCK_PID)"
-			return 0
-		fi
-		rm -f "$LOCK_FILE"
-	fi
-	echo "$$" > "$LOCK_FILE"
-	trap 'rm -f "$LOCK_FILE"' EXIT
+	acquire_lock || return 0
 
 	# Do NOT redirect stdout/stderr to $LOG_FILE here: amnis manages its own
 	# 2 MB RotatingWriter via --log-file. Shell >> redirection would pin an
@@ -45,19 +75,23 @@ start() {
 
 stop() {
 	rm -f "$READY_FILE"
-	start-stop-daemon -K -q -p "$PID_FILE" >/dev/null 2>&1 || true
-	i=0
-	while [ "$i" -lt 16 ]; do
-		if ! status >/dev/null 2>&1; then
-			rm -f "$PID_FILE" "$READY_FILE"
-			cleanup_managed_awg
-			flush_dns_dnat
-			return 0
+	if pid_matches_amnis; then
+		start-stop-daemon -K -q -p "$PID_FILE" -x "$APP_BIN" >/dev/null 2>&1 || true
+		i=0
+		while [ "$i" -lt 16 ]; do
+			if ! status >/dev/null 2>&1; then
+				rm -f "$PID_FILE" "$READY_FILE"
+				cleanup_managed_awg
+				flush_dns_dnat
+				return 0
+			fi
+			sleep 1
+			i=$((i + 1))
+		done
+		if pid_matches_amnis; then
+			start-stop-daemon -K -q -s 9 -p "$PID_FILE" -x "$APP_BIN" >/dev/null 2>&1 || true
 		fi
-		sleep 1
-		i=$((i + 1))
-	done
-	start-stop-daemon -K -q -s 9 -p "$PID_FILE" >/dev/null 2>&1 || true
+	fi
 	cleanup_managed_awg
 	rm -f "$PID_FILE" "$READY_FILE"
 	flush_dns_dnat
@@ -79,7 +113,7 @@ cleanup_managed_awg() {
 }
 
 status() {
-	if [ -f "$PID_FILE" ] && start-stop-daemon -K -s 0 -t -p "$PID_FILE" >/dev/null 2>&1; then
+	if pid_matches_amnis && start-stop-daemon -K -s 0 -t -p "$PID_FILE" -x "$APP_BIN" >/dev/null 2>&1; then
 		echo "running"
 		return 0
 	fi
