@@ -14,8 +14,12 @@ import (
 )
 
 const (
-	s2sChain   = "AMNIS_S2S"
-	s2sInChain = "AMNIS_S2S_IN"
+	s2sChain         = "AMNIS_S2S"
+	s2sInChain       = "AMNIS_S2S_IN"
+	amnisInputChain  = "AMNIS_INPUT"
+	s2sRouterInChain = "AMNIS_S2S_ROUTER_IN"
+	chainInput       = "INPUT"
+	chainOutput      = "OUTPUT"
 )
 
 type s2sInboundEntry struct {
@@ -24,10 +28,10 @@ type s2sInboundEntry struct {
 }
 
 // ApplySubnetRules installs explicit site-to-site IPv4 CIDR mangle marks in AMNIS_S2S
-// inserted at position 1 of AMNIS_MANGLE (ahead of RFC1918 LAN RETURN rules), and when
-// AllowInbound is set, installs strictly scoped inbound FORWARD rules in AMNIS_S2S_IN
-// (linked from AMNIS_FORWARD ahead of KeeneticOS public drop chains).
-// When rules is empty, both AMNIS_S2S and AMNIS_S2S_IN are cleanly removed.
+// inserted at position 1 of AMNIS_MANGLE (ahead of RFC1918 LAN RETURN rules) and OUTPUT,
+// installs scoped inbound FORWARD rules in AMNIS_S2S_IN when AllowInbound is set, and
+// installs opt-in router INPUT rules in AMNIS_S2S_ROUTER_IN when AllowRouterInput is set.
+// When rules is empty, all S2S chains and jumps are cleanly removed.
 func (m *iptablesManager) ApplySubnetRules(ctx context.Context, rules []SubnetRule) error {
 	if len(rules) == 0 {
 		m.cleanupSubnets(ctx)
@@ -51,8 +55,9 @@ func (m *iptablesManager) applySubnetRulesOnce(ctx context.Context, rules []Subn
 		anchor = mainBridge
 	}
 
-	applied := 0
+	applied, inboundWanted, routerWanted := 0, 0, 0
 	inbound := make([]s2sInboundEntry, 0, len(rules))
+	routerIn := make([]s2sInboundEntry, 0, len(rules))
 	for _, r := range rules {
 		cidr := strings.TrimSpace(r.CIDR)
 		if cidr == "" || r.Fwmark == 0 {
@@ -70,13 +75,20 @@ func (m *iptablesManager) applySubnetRulesOnce(ctx context.Context, rules []Subn
 		if err := m.run(ctx, "-t", tableMangle, "-A", s2sChain, "-d", cidr, "-j", "CONNMARK", "--save-mark", "--nfmask", markMaskHex, "--ctmask", markMaskHex); err != nil {
 			return fmt.Errorf("firewall: s2s connmark %s: %w", cidr, err)
 		}
-		if err := m.run(ctx, "-t", tableMangle, "-A", s2sChain, "-d", cidr, "-j", "RETURN"); err != nil {
-			return fmt.Errorf("firewall: s2s return %s: %w", cidr, err)
+		if err := m.run(ctx, "-t", tableMangle, "-A", s2sChain, "-d", cidr, "-j", "ACCEPT"); err != nil {
+			return fmt.Errorf("firewall: s2s accept %s: %w", cidr, err)
 		}
+		ifaces := resolveS2SInboundIfaces(r.Iface, trackedIfaces)
 		if r.AllowInbound {
-			ifaces := resolveS2SInboundIfaces(r.Iface, trackedIfaces)
+			inboundWanted++
 			for _, iface := range ifaces {
 				inbound = append(inbound, s2sInboundEntry{iface: iface, cidr: cidr})
+			}
+		}
+		if r.AllowRouterInput {
+			routerWanted++
+			for _, iface := range ifaces {
+				routerIn = append(routerIn, s2sInboundEntry{iface: iface, cidr: cidr})
 			}
 		}
 		applied++
@@ -87,25 +99,59 @@ func (m *iptablesManager) applySubnetRulesOnce(ctx context.Context, rules []Subn
 		return nil
 	}
 
-	// Ensure AMNIS_S2S runs at rule #1 in AMNIS_MANGLE before 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 RETURN.
-	if _, err := m.ensureRule(ctx, []string{"-t", tableMangle, "-I", amnisChain, "1", "-j", s2sChain}); err != nil {
+	m.setHasS2S(true)
+	if err := m.ensureS2SJumpAtTop(ctx); err != nil {
 		return fmt.Errorf("firewall: link %s into %s: %w", s2sChain, amnisChain, err)
 	}
+	if _, err := m.ensureRule(ctx, []string{"-t", tableMangle, "-I", chainOutput, "1", "-j", s2sChain}); err != nil {
+		return fmt.Errorf("firewall: link %s into %s: %w", s2sChain, chainOutput, err)
+	}
 
-	if err := m.applySubnetInboundOnce(ctx, anchor, inbound); err != nil {
+	if err := m.applySubnetInboundOnce(ctx, anchor, inbound, inboundWanted); err != nil {
+		return err
+	}
+	if err := m.applySubnetRouterInputOnce(ctx, routerIn, routerWanted); err != nil {
 		return err
 	}
 
 	m.log.Info("applied site-to-site subnet firewall rules",
 		slog.String(logger.KeyOp, "firewall-apply"),
 		slog.Int(logger.KeyCount, applied),
-		slog.Int(logger.KeyRuleCount, len(inbound)))
+		slog.Int(logger.KeyRuleCount, len(inbound)+len(routerIn)))
 	return nil
 }
 
-func (m *iptablesManager) applySubnetInboundOnce(ctx context.Context, anchor string, entries []s2sInboundEntry) error {
-	if len(entries) == 0 {
+func (m *iptablesManager) ensureS2SJumpAtTop(ctx context.Context) error {
+	added, err := m.ensureRule(ctx, []string{"-t", tableMangle, "-I", amnisChain, "1", "-j", s2sChain})
+	if err != nil || added {
+		return err
+	}
+	out, listErr := m.exec.Run(ctx, "iptables", "-t", tableMangle, "-S", amnisChain)
+	if listErr != nil || len(out) == 0 {
+		return nil
+	}
+	for raw := range strings.SplitSeq(string(out), "\n") {
+		line := strings.TrimSpace(raw)
+		if !strings.HasPrefix(line, "-A "+amnisChain+" ") {
+			continue
+		}
+		if line == "-A "+amnisChain+" -j "+s2sChain {
+			return nil
+		}
+		break
+	}
+	m.deleteAll(ctx, "-t", tableMangle, "-D", amnisChain, "-j", s2sChain)
+	return m.run(ctx, "-t", tableMangle, "-I", amnisChain, "1", "-j", s2sChain)
+}
+
+func (m *iptablesManager) applySubnetInboundOnce(ctx context.Context, anchor string, entries []s2sInboundEntry, wanted int) error {
+	if wanted == 0 {
 		m.cleanupSubnetsInbound(ctx)
+		return nil
+	}
+	if len(entries) == 0 {
+		m.log.Warn("skipping S2S inbound FORWARD update: active VPN interface unresolved",
+			slog.String(logger.KeyOp, "firewall-s2s"))
 		return nil
 	}
 	m.ensureAmnisForward(ctx)
@@ -120,6 +166,37 @@ func (m *iptablesManager) applySubnetInboundOnce(ctx context.Context, anchor str
 		return fmt.Errorf("firewall: link %s into %s: %w", s2sInChain, amnisForwardChain, err)
 	}
 	return nil
+}
+
+func (m *iptablesManager) applySubnetRouterInputOnce(ctx context.Context, entries []s2sInboundEntry, wanted int) error {
+	if wanted == 0 {
+		m.cleanupSubnetsRouterInput(ctx)
+		return nil
+	}
+	if len(entries) == 0 {
+		m.log.Warn("skipping S2S router INPUT update: active VPN interface unresolved",
+			slog.String(logger.KeyOp, "firewall-s2s"))
+		return nil
+	}
+	_ = m.run(ctx, "-t", tableFilter, "-N", amnisInputChain)
+	_, _ = m.ensureRule(ctx, []string{"-t", tableFilter, "-I", chainInput, "1", "-j", amnisInputChain})
+	_ = m.run(ctx, "-t", tableFilter, "-N", s2sRouterInChain)
+	_ = m.run(ctx, "-t", tableFilter, "-F", s2sRouterInChain)
+	for _, e := range entries {
+		if err := m.run(ctx, "-t", tableFilter, "-A", s2sRouterInChain, "-i", e.iface, "-s", e.cidr, "-j", "ACCEPT"); err != nil {
+			return fmt.Errorf("firewall: s2s router input %s (%s): %w", e.cidr, e.iface, err)
+		}
+	}
+	if _, err := m.ensureRule(ctx, []string{"-t", tableFilter, "-A", amnisInputChain, "-j", s2sRouterInChain}); err != nil {
+		return fmt.Errorf("firewall: link %s into %s: %w", s2sRouterInChain, amnisInputChain, err)
+	}
+	return nil
+}
+
+func (m *iptablesManager) setHasS2S(v bool) {
+	m.mu.Lock()
+	m.hasS2S = v
+	m.mu.Unlock()
 }
 
 func resolveS2SInboundIfaces(explicit string, tracked []string) []string {
@@ -138,14 +215,26 @@ func resolveS2SInboundIfaces(explicit string, tracked []string) []string {
 }
 
 func (m *iptablesManager) cleanupSubnets(ctx context.Context) {
+	m.setHasS2S(false)
 	m.deleteAll(ctx, "-t", tableMangle, "-D", amnisChain, "-j", s2sChain)
+	m.deleteAll(ctx, "-t", tableMangle, "-D", chainOutput, "-j", s2sChain)
 	_ = m.run(ctx, "-t", tableMangle, "-F", s2sChain)
 	_ = m.run(ctx, "-t", tableMangle, "-X", s2sChain)
 	m.cleanupSubnetsInbound(ctx)
+	m.cleanupSubnetsRouterInput(ctx)
 }
 
 func (m *iptablesManager) cleanupSubnetsInbound(ctx context.Context) {
 	m.deleteAll(ctx, "-t", tableFilter, "-D", amnisForwardChain, "-j", s2sInChain)
 	_ = m.run(ctx, "-t", tableFilter, "-F", s2sInChain)
 	_ = m.run(ctx, "-t", tableFilter, "-X", s2sInChain)
+}
+
+func (m *iptablesManager) cleanupSubnetsRouterInput(ctx context.Context) {
+	m.deleteAll(ctx, "-t", tableFilter, "-D", amnisInputChain, "-j", s2sRouterInChain)
+	_ = m.run(ctx, "-t", tableFilter, "-F", s2sRouterInChain)
+	_ = m.run(ctx, "-t", tableFilter, "-X", s2sRouterInChain)
+	m.deleteAll(ctx, "-t", tableFilter, "-D", chainInput, "-j", amnisInputChain)
+	_ = m.run(ctx, "-t", tableFilter, "-F", amnisInputChain)
+	_ = m.run(ctx, "-t", tableFilter, "-X", amnisInputChain)
 }

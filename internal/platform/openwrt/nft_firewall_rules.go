@@ -42,18 +42,26 @@ func (m *NFTFirewallManager) ApplySubnetRules(ctx context.Context, rules []netst
 		stored = append(stored, r)
 		applied++
 	}
+	hadPrevInbound := len(m.resolveS2SInboundLocked()) > 0
+	hadPrevRouterIn := len(m.resolveS2SRouterInputLocked()) > 0
 	m.s2sRules = stored
 	inbound := m.resolveS2SInboundLocked()
+	routerIn := m.resolveS2SRouterInputLocked()
 	ifaces := make([]string, 0, len(m.masqIfaces))
 	for k := range m.masqIfaces {
 		ifaces = append(ifaces, k)
 	}
-	if len(ifaces) > 0 || len(inbound) > 0 {
+	syncForward := len(ifaces) > 0 || len(inbound) > 0 || hadPrevInbound
+	if syncForward {
 		b.WriteString(m.buildForwardAndPostScriptLocked())
 	}
 	_, err := m.exec.RunStdin(ctx, b.String(), "nft", "-f", "-")
-	if err == nil && (len(ifaces) > 0 || len(inbound) > 0) {
-		m.syncFW4ForwardRules(ctx, ifaces)
+	if err == nil {
+		if syncForward {
+			m.syncFW4ForwardRules(ctx, ifaces)
+		} else if len(routerIn) > 0 || hadPrevRouterIn {
+			m.syncFW4InputRules(ctx)
+		}
 	}
 	m.mu.Unlock()
 
@@ -70,6 +78,14 @@ func (m *NFTFirewallManager) ApplySubnetRules(ctx context.Context, rules []netst
 }
 
 func (m *NFTFirewallManager) resolveS2SInboundLocked() []nftS2SInbound {
+	return m.resolveS2SEntriesLocked(func(r netstack.SubnetRule) bool { return r.AllowInbound })
+}
+
+func (m *NFTFirewallManager) resolveS2SRouterInputLocked() []nftS2SInbound {
+	return m.resolveS2SEntriesLocked(func(r netstack.SubnetRule) bool { return r.AllowRouterInput })
+}
+
+func (m *NFTFirewallManager) resolveS2SEntriesLocked(pred func(netstack.SubnetRule) bool) []nftS2SInbound {
 	if len(m.s2sRules) == 0 {
 		return nil
 	}
@@ -80,7 +96,7 @@ func (m *NFTFirewallManager) resolveS2SInboundLocked() []nftS2SInbound {
 	slices.Sort(tracked)
 	var out []nftS2SInbound
 	for _, r := range m.s2sRules {
-		if !r.AllowInbound || r.CIDR == "" {
+		if !pred(r) || r.CIDR == "" {
 			continue
 		}
 		if iface := strings.TrimSpace(r.Iface); isValidIfaceName(iface) {

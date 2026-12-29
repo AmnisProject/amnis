@@ -35,6 +35,7 @@ type iptablesManager struct {
 	acctIface       string
 	appliedMarks    map[uint32]struct{}
 	saveRuleApplied bool
+	hasS2S          bool
 	macMatchProbe   func(context.Context) bool
 	retryDelay      time.Duration
 }
@@ -56,6 +57,7 @@ func (m *iptablesManager) SetAnchorBridge(bridge string) {
 func (m *iptablesManager) applyMangleRulesOnce(ctx context.Context, mark uint32, ipsetName string, flushBefore bool) error {
 	m.mu.Lock()
 	anchor := m.anchorBridge
+	hasS2S := m.hasS2S
 	m.mu.Unlock()
 
 	_ = m.run(ctx, "-t", tableMangle, "-N", amnisChain)
@@ -63,6 +65,10 @@ func (m *iptablesManager) applyMangleRulesOnce(ctx context.Context, mark uint32,
 		_ = m.run(ctx, "-t", tableMangle, "-F", amnisChain)
 	}
 	_ = m.run(ctx, "-t", tableMangle, "-N", devicesChain)
+	if hasS2S {
+		_ = m.run(ctx, "-t", tableMangle, "-N", s2sChain)
+		_, _ = m.ensureRule(ctx, []string{"-t", tableMangle, "-I", amnisChain, "1", "-j", s2sChain})
+	}
 
 	// Use 8-bit mark mask (0xff) so Amnis fwmark (0x64..0x73) never clobbers KeeneticOS upper policy bits.
 	markMask := fmt.Sprintf("0x%x/%s", mark, markMaskHex)

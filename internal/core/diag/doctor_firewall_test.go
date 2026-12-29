@@ -62,3 +62,34 @@ func TestValidateKeeneticS2SInbound_BUG11(t *testing.T) {
 		t.Fatalf("expected empty AMNIS_S2S_IN error, got: %v", err)
 	}
 }
+
+func TestValidateKeeneticForwardJumpAndRouterInput_A5(t *testing.T) {
+	t.Parallel()
+
+	if err := ValidateKeeneticForwardJump("-P FORWARD DROP\n-A FORWARD -j AMNIS_FORWARD\n"); err != nil {
+		t.Fatalf("expected healthy FORWARD jump to pass, got: %v", err)
+	}
+	if err := ValidateKeeneticForwardJump("-P FORWARD DROP\n-A FORWARD -j _NDM_SL_FORWARD\n"); err == nil || !strings.Contains(err.Error(), "AMNIS_FORWARD") {
+		t.Fatalf("expected missing FORWARD->AMNIS_FORWARD error, got: %v", err)
+	}
+
+	healthySysIn := "-P INPUT DROP\n-A INPUT -j AMNIS_INPUT\n"
+	healthyAmnisIn := "-N AMNIS_INPUT\n-A AMNIS_INPUT -j AMNIS_S2S_ROUTER_IN\n"
+	healthyRouterIn := "-N AMNIS_S2S_ROUTER_IN\n-A AMNIS_S2S_ROUTER_IN -s 10.200.20.0/24 -i nwg0 -j ACCEPT\n"
+
+	if err := ValidateKeeneticS2SRouterInput(healthySysIn, healthyAmnisIn, healthyRouterIn, true); err != nil {
+		t.Fatalf("expected healthy router INPUT to pass, got: %v", err)
+	}
+	if err := ValidateKeeneticS2SRouterInput("", "", "", false); err != nil {
+		t.Fatalf("disabled router INPUT must not fail, got: %v", err)
+	}
+	if err := ValidateKeeneticS2SRouterInput("-P INPUT DROP\n", healthyAmnisIn, healthyRouterIn, true); err == nil || !strings.Contains(err.Error(), "AMNIS_INPUT") {
+		t.Fatalf("expected missing INPUT->AMNIS_INPUT error, got: %v", err)
+	}
+	if err := ValidateKeeneticS2SRouterInput(healthySysIn, "-N AMNIS_INPUT\n", healthyRouterIn, true); err == nil || !strings.Contains(err.Error(), "AMNIS_S2S_ROUTER_IN") {
+		t.Fatalf("expected missing AMNIS_INPUT jump error, got: %v", err)
+	}
+	if err := ValidateKeeneticS2SRouterInput(healthySysIn, healthyAmnisIn, "-N AMNIS_S2S_ROUTER_IN\n", true); err == nil || !strings.Contains(err.Error(), "empty") {
+		t.Fatalf("expected empty AMNIS_S2S_ROUTER_IN error, got: %v", err)
+	}
+}

@@ -65,7 +65,7 @@ amnis [глобальные флаги] <команда> [параметры]
 - `network.anchor_interface` — управляемый сегмент (`br0` или `br2..br9` на Keenetic; `br-lan` на OpenWrt).
 - `network.disable_ipv6` — отключение IPv6 и вырезание `AAAA`-записей (`true` по умолчанию).
 - `network.block_quic` — блокировка `UDP/443` строго для VPN-трафика (фикс видео в SmartTube/AndroidTV).
-- `network.site_to_site_subnets` — подсети Site-to-Site (`cidr`, `route_id`, `comment`, `allow_inbound`), маршрутизируемые до обхода RFC1918 (с анти-lockout проверкой LAN); `allow_inbound` по умолчанию `true` (разрешает входящий `FORWARD` VPN → LAN строго для указанных CIDR; `false` — только исходящий).
+- `network.site_to_site_subnets` — подсети Site-to-Site (`cidr`, `route_id`, `comment`, `allow_inbound`, `allow_router_input`), маршрутизируемые до обхода RFC1918 (с анти-lockout проверкой LAN); `allow_inbound` по умолчанию `true` (разрешает входящий `FORWARD` VPN → LAN строго для указанных CIDR; `false` — только исходящий); `allow_router_input` выключен по умолчанию (opt-in, открывает `INPUT` к самому роутеру — WebUI/SSH/DNS — строго для указанного CIDR).
 - `dns.force_doh` / `dns.builtin_doh` / `dns.upstreams` / `dns.split_zones` / `dns.local_upstream` — доверенные DoH-апстримы, встроенный Go DoH (RFC 8484 — включается автоматически с `force_doh` на OpenWrt), приватные зоны Split-DNS (`domain → ip:port`) и опциональный локальный AdGuard Home.
 - `active_connections[]` — активные туннели (`profile`, `interface`, `backend`, `route_id`, опциональные `relay` и `failover { enabled, mode, backup_profile, fail_threshold, cooldown_sec, auto_failback }`).
 - `devices[]` — политики устройств по MAC (`mac`, `mode`: `split` | `full` | `direct`, `route_id`, `name`).

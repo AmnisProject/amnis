@@ -31,15 +31,23 @@ func TestFirewallManager_ApplySubnetRules_And_Cleanup(t *testing.T) {
 		"-t mangle -F AMNIS_S2S",
 		"-t mangle -A AMNIS_S2S -d 10.50.0.0/16 -j MARK --set-xmark 0x64/0xff",
 		"-t mangle -A AMNIS_S2S -d 10.50.0.0/16 -j CONNMARK --save-mark --nfmask 0xff --ctmask 0xff",
-		"-t mangle -A AMNIS_S2S -d 10.50.0.0/16 -j RETURN",
+		"-t mangle -A AMNIS_S2S -d 10.50.0.0/16 -j ACCEPT",
 		"-t mangle -A AMNIS_S2S -d 172.20.0.0/16 -j MARK --set-xmark 0x65/0xff",
 		"-t mangle -A AMNIS_S2S -d 172.20.0.0/16 -j CONNMARK --save-mark --nfmask 0xff --ctmask 0xff",
-		"-t mangle -A AMNIS_S2S -d 172.20.0.0/16 -j RETURN",
+		"-t mangle -A AMNIS_S2S -d 172.20.0.0/16 -j ACCEPT",
 		"-t mangle -C AMNIS_MANGLE -j AMNIS_S2S",
 		"-t mangle -I AMNIS_MANGLE 1 -j AMNIS_S2S",
+		"-t mangle -C OUTPUT -j AMNIS_S2S",
+		"-t mangle -I OUTPUT 1 -j AMNIS_S2S",
 		"-t filter -D AMNIS_FORWARD -j AMNIS_S2S_IN",
 		"-t filter -F AMNIS_S2S_IN",
 		"-t filter -X AMNIS_S2S_IN",
+		"-t filter -D AMNIS_INPUT -j AMNIS_S2S_ROUTER_IN",
+		"-t filter -F AMNIS_S2S_ROUTER_IN",
+		"-t filter -X AMNIS_S2S_ROUTER_IN",
+		"-t filter -D INPUT -j AMNIS_INPUT",
+		"-t filter -F AMNIS_INPUT",
+		"-t filter -X AMNIS_INPUT",
 	}
 	if len(mc.calls) != len(expected) {
 		t.Fatalf("expected %d calls, got %d: %v", len(expected), len(mc.calls), mc.calls)
@@ -85,7 +93,7 @@ func (c *flakyS2SCommander) Run(_ context.Context, _ string, args ...string) ([]
 	if strings.Contains(joined, " -C ") {
 		return []byte("Bad rule"), errors.New("exit status 1")
 	}
-	if !c.flushedOnce && strings.Contains(joined, "-A AMNIS_S2S -d 10.200.20.0/24 -j RETURN") {
+	if !c.flushedOnce && strings.Contains(joined, "-A AMNIS_S2S -d 10.200.20.0/24 -j ACCEPT") {
 		c.flushedOnce = true
 		return []byte("iptables: No chain/target/match by that name."), errors.New("exit status 1")
 	}
@@ -163,5 +171,47 @@ func TestFirewallManager_ApplySubnetRules_InboundNativeAndUserspace_BUG11(t *tes
 	}
 	if !delInJump || !flushIn || !delIn {
 		t.Fatalf("inbound S2S cleanup missing: delJump=%v flush=%v del=%v", delInJump, flushIn, delIn)
+	}
+}
+
+func TestFirewallManager_ApplySubnetRules_RouterInputAndUnresolvedIface_A5(t *testing.T) {
+	t.Parallel()
+	mc := &mockCommander{}
+	mgr := &iptablesManager{log: logger.NewDiscard(), exec: mc, anchorBridge: "br0"}
+
+	// Opt-in router INPUT installs AMNIS_INPUT -> AMNIS_S2S_ROUTER_IN with scoped ACCEPT.
+	rules := []SubnetRule{
+		{CIDR: "10.200.20.0/24", RouteID: 1, Fwmark: 0x64, AllowInbound: true, AllowRouterInput: true, Iface: "nwg0"},
+	}
+	if err := mgr.ApplySubnetRules(context.Background(), rules); err != nil {
+		t.Fatalf("ApplySubnetRules failed: %v", err)
+	}
+	var gotInputJump, gotRouterAccept, gotRouterChainJump bool
+	for _, call := range mc.calls {
+		switch strings.Join(call, " ") {
+		case "-t filter -I INPUT 1 -j AMNIS_INPUT":
+			gotInputJump = true
+		case "-t filter -A AMNIS_S2S_ROUTER_IN -i nwg0 -s 10.200.20.0/24 -j ACCEPT":
+			gotRouterAccept = true
+		case "-t filter -A AMNIS_INPUT -j AMNIS_S2S_ROUTER_IN":
+			gotRouterChainJump = true
+		}
+	}
+	if !gotInputJump || !gotRouterAccept || !gotRouterChainJump {
+		t.Fatalf("missing router INPUT rules: inputJump=%v accept=%v chainJump=%v", gotInputJump, gotRouterAccept, gotRouterChainJump)
+	}
+
+	// Unresolved interface on native/system MUST NOT silently tear down existing AMNIS_S2S_IN.
+	mc.calls = nil
+	if err := mgr.ApplySubnetRules(context.Background(), []SubnetRule{
+		{CIDR: "10.200.20.0/24", RouteID: 1, Fwmark: 0x64, AllowInbound: true, AllowRouterInput: true},
+	}); err != nil {
+		t.Fatalf("ApplySubnetRules with empty iface failed: %v", err)
+	}
+	for _, call := range mc.calls {
+		cmd := strings.Join(call, " ")
+		if cmd == "-t filter -X AMNIS_S2S_IN" || cmd == "-t filter -X AMNIS_S2S_ROUTER_IN" {
+			t.Fatalf("unresolved iface must not delete existing S2S inbound chains: %q", cmd)
+		}
 	}
 }

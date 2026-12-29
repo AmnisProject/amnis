@@ -15,8 +15,10 @@ import (
 )
 
 const (
-	fw4ForwardIncludePath = "/usr/share/nftables.d/chain-pre/forward/100-amnis-vpn.nft"
-	fw4VPNRuleComment     = "amnis-vpn"
+	fw4ForwardIncludePath  = "/usr/share/nftables.d/chain-pre/forward/100-amnis-vpn.nft"
+	fw4InputIncludePath    = "/usr/share/nftables.d/chain-pre/input/100-amnis-vpn-input.nft"
+	fw4VPNRuleComment      = "amnis-vpn"
+	fw4VPNInputRuleComment = "amnis-vpn-in"
 )
 
 // syncFW4ForwardRules keeps OpenWrt's `table inet fw4` forward chain aligned with Amnis VPN
@@ -69,6 +71,44 @@ func (m *NFTFirewallManager) syncFW4ForwardRules(ctx context.Context, ifaces []s
 	for _, iface := range sorted {
 		fmt.Fprintf(&script, "insert rule inet fw4 forward iifname %q ct state established,related accept comment %q\n", iface, fw4VPNRuleComment)
 		fmt.Fprintf(&script, "insert rule inet fw4 forward oifname %q accept comment %q\n", iface, fw4VPNRuleComment)
+	}
+	if script.Len() > 0 {
+		_, _ = m.exec.RunStdin(ctx, script.String(), "nft", "-f", "-")
+	}
+	m.syncFW4InputRules(ctx)
+}
+
+// syncFW4InputRules manages opt-in S2S router INPUT rules in `table inet fw4 chain input`
+// and persists them via `/usr/share/nftables.d/chain-pre/input/100-amnis-vpn-input.nft`.
+func (m *NFTFirewallManager) syncFW4InputRules(ctx context.Context) {
+	routerIn := m.resolveS2SRouterInputLocked()
+
+	if m.fw4InputIncludePath != "" {
+		if len(routerIn) == 0 {
+			_ = os.Remove(m.fw4InputIncludePath)
+		} else {
+			var inc strings.Builder
+			inc.WriteString("# Managed by Amnis: opt-in S2S router INPUT access (WebUI/SSH/DNS).\n")
+			for _, in := range routerIn {
+				fmt.Fprintf(&inc, "iifname %q ip saddr %s accept comment %q\n", in.iface, in.cidr, fw4VPNInputRuleComment)
+			}
+			if err := os.MkdirAll(filepath.Dir(m.fw4InputIncludePath), 0o755); err == nil {
+				_ = atomicfs.WriteFile(m.fw4InputIncludePath, []byte(inc.String()), 0o644)
+			}
+		}
+	}
+
+	out, err := m.exec.Run(ctx, "nft", "-a", "list", "chain", "inet", "fw4", "input")
+	if err != nil {
+		return
+	}
+
+	var script strings.Builder
+	for _, h := range extractCommentHandles(string(out), fw4VPNInputRuleComment) {
+		fmt.Fprintf(&script, "delete rule inet fw4 input handle %s\n", h)
+	}
+	for _, in := range routerIn {
+		fmt.Fprintf(&script, "insert rule inet fw4 input iifname %q ip saddr %s accept comment %q\n", in.iface, in.cidr, fw4VPNInputRuleComment)
 	}
 	if script.Len() > 0 {
 		_, _ = m.exec.RunStdin(ctx, script.String(), "nft", "-f", "-")

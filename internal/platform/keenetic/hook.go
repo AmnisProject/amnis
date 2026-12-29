@@ -130,6 +130,8 @@ if [ "${table}" = "filter" ] && [ "${AMNIS_MODE}" != "paused" ] && amnis_is_runn
     if ip link show "${AMNIS_VPN_IFACE}" >/dev/null 2>&1; then
         /opt/sbin/iptables -w -t filter -N AMNIS_FORWARD 2>/dev/null || true
         /opt/sbin/iptables -w -t filter -N AMNIS_S2S_IN 2>/dev/null || true
+        /opt/sbin/iptables -w -t filter -N AMNIS_INPUT 2>/dev/null || true
+        /opt/sbin/iptables -w -t filter -N AMNIS_S2S_ROUTER_IN 2>/dev/null || true
         /opt/sbin/iptables -w -t filter -C FORWARD -j AMNIS_FORWARD 2>/dev/null || \
             /opt/sbin/iptables -w -t filter -I FORWARD 1 -j AMNIS_FORWARD 2>/dev/null || true
         /opt/sbin/iptables -w -t filter -C AMNIS_FORWARD -o "${AMNIS_VPN_IFACE}" -j ACCEPT 2>/dev/null || \

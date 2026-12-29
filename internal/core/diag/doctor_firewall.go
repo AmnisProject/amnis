@@ -39,16 +39,7 @@ func ValidateKeeneticMangle(mangleOut, preroutingOut, s2sOut, ipsetName string, 
 		return errors.New("AMNIS_MANGLE chain is empty or missing mark rules (NDM flush drift)")
 	}
 
-	hasPreroutingJump := false
-	for raw := range strings.SplitSeq(preroutingOut, "\n") {
-		line := strings.TrimSpace(raw)
-		if strings.HasPrefix(line, "-A PREROUTING ") &&
-			(strings.HasSuffix(line, "-j AMNIS_MANGLE") || strings.Contains(line, " -j AMNIS_MANGLE ")) {
-			hasPreroutingJump = true
-			break
-		}
-	}
-	if !hasPreroutingJump {
+	if !chainHasJump(preroutingOut, "-A PREROUTING ", "AMNIS_MANGLE") {
 		return errors.New("PREROUTING missing jump to AMNIS_MANGLE (NDM flush drift)")
 	}
 
@@ -76,34 +67,59 @@ func ValidateKeeneticS2SInbound(forwardOut, s2sInOut string, expectInbound bool)
 	if !expectInbound {
 		return nil
 	}
-	hasJump := false
-	for raw := range strings.SplitSeq(forwardOut, "\n") {
-		line := strings.TrimSpace(raw)
-		if strings.HasPrefix(line, "-A AMNIS_FORWARD ") &&
-			(strings.HasSuffix(line, "-j AMNIS_S2S_IN") || strings.Contains(line, " -j AMNIS_S2S_IN ")) {
-			hasJump = true
-			break
-		}
-	}
-	if !hasJump {
+	if !chainHasJump(forwardOut, "-A AMNIS_FORWARD ", "AMNIS_S2S_IN") {
 		return errors.New("AMNIS_FORWARD missing jump to AMNIS_S2S_IN (NDM filter flush drift)")
 	}
-	hasAccept := false
 	for raw := range strings.SplitSeq(s2sInOut, "\n") {
 		line := strings.TrimSpace(raw)
 		if strings.HasPrefix(line, "-A AMNIS_S2S_IN ") && strings.Contains(line, "-j ACCEPT") {
-			hasAccept = true
-			break
+			return nil
 		}
 	}
-	if !hasAccept {
-		return errors.New("AMNIS_S2S_IN chain is empty (NDM filter flush drift)")
+	return errors.New("AMNIS_S2S_IN chain is empty (NDM filter flush drift)")
+}
+
+// ValidateKeeneticForwardJump verifies that the root filter/FORWARD chain jumps into AMNIS_FORWARD.
+func ValidateKeeneticForwardJump(sysForwardOut string) error {
+	if !chainHasJump(sysForwardOut, "-A FORWARD ", "AMNIS_FORWARD") {
+		return errors.New("FORWARD missing jump to AMNIS_FORWARD (NDM filter flush drift)")
 	}
 	return nil
 }
 
+// ValidateKeeneticS2SRouterInput verifies INPUT -> AMNIS_INPUT -> AMNIS_S2S_ROUTER_IN ACCEPT rules.
+func ValidateKeeneticS2SRouterInput(sysInputOut, amnisInputOut, routerInOut string, expect bool) error {
+	if !expect {
+		return nil
+	}
+	if !chainHasJump(sysInputOut, "-A INPUT ", "AMNIS_INPUT") {
+		return errors.New("INPUT missing jump to AMNIS_INPUT (NDM filter flush drift)")
+	}
+	if !chainHasJump(amnisInputOut, "-A AMNIS_INPUT ", "AMNIS_S2S_ROUTER_IN") {
+		return errors.New("AMNIS_INPUT missing jump to AMNIS_S2S_ROUTER_IN (NDM filter flush drift)")
+	}
+	for raw := range strings.SplitSeq(routerInOut, "\n") {
+		line := strings.TrimSpace(raw)
+		if strings.HasPrefix(line, "-A AMNIS_S2S_ROUTER_IN ") && strings.Contains(line, "-j ACCEPT") {
+			return nil
+		}
+	}
+	return errors.New("AMNIS_S2S_ROUTER_IN chain is empty (NDM filter flush drift)")
+}
+
+func chainHasJump(out, prefix, target string) bool {
+	for raw := range strings.SplitSeq(out, "\n") {
+		line := strings.TrimSpace(raw)
+		if strings.HasPrefix(line, prefix) &&
+			(strings.HasSuffix(line, "-j "+target) || strings.Contains(line, " -j "+target+" ")) {
+			return true
+		}
+	}
+	return false
+}
+
 // CheckKeeneticMangleDrift inspects live iptables mangle and S2S inbound filter chains and
-// returns a non-nil error if NDM flushed AMNIS_MANGLE, PREROUTING jump, AMNIS_S2S, or AMNIS_S2S_IN.
+// returns a non-nil error if NDM flushed AMNIS_MANGLE, PREROUTING jump, AMNIS_S2S, AMNIS_FORWARD, or AMNIS_INPUT.
 func CheckKeeneticMangleDrift(ctx context.Context, cfg *config.AmnisConfig) error {
 	ipsetName := config.DefaultIPSetName
 	if pols := config.ActiveRoutePolicies(cfg); len(pols) > 0 && pols[0].IPSetName != "" {
@@ -130,6 +146,13 @@ func CheckKeeneticMangleDrift(ctx context.Context, cfg *config.AmnisConfig) erro
 		return err
 	}
 	if hasConfiguredS2SInbound(cfg) {
+		sysFwdOut, sfErr := exec.CommandContext(ctx, "iptables", "-w", "-t", "filter", "-S", "FORWARD").Output()
+		if sfErr != nil {
+			return fmt.Errorf("read FORWARD filter chain: %w", sfErr)
+		}
+		if err := ValidateKeeneticForwardJump(string(sysFwdOut)); err != nil {
+			return err
+		}
 		fwdOut, fErr := exec.CommandContext(ctx, "iptables", "-w", "-t", "filter", "-S", "AMNIS_FORWARD").Output()
 		if fErr != nil {
 			return errors.New("AMNIS_FORWARD chain missing (NDM filter flush drift)")
@@ -142,7 +165,36 @@ func CheckKeeneticMangleDrift(ctx context.Context, cfg *config.AmnisConfig) erro
 			return err
 		}
 	}
+	if hasConfiguredS2SRouterInput(cfg) {
+		sysInOut, siErr := exec.CommandContext(ctx, "iptables", "-w", "-t", "filter", "-S", "INPUT").Output()
+		if siErr != nil {
+			return fmt.Errorf("read INPUT filter chain: %w", siErr)
+		}
+		amnisInOut, aiErr := exec.CommandContext(ctx, "iptables", "-w", "-t", "filter", "-S", "AMNIS_INPUT").Output()
+		if aiErr != nil {
+			return errors.New("AMNIS_INPUT chain missing (NDM filter flush drift)")
+		}
+		routerInOut, rErr := exec.CommandContext(ctx, "iptables", "-w", "-t", "filter", "-S", "AMNIS_S2S_ROUTER_IN").Output()
+		if rErr != nil {
+			return errors.New("AMNIS_S2S_ROUTER_IN chain missing (NDM filter flush drift)")
+		}
+		if err := ValidateKeeneticS2SRouterInput(string(sysInOut), string(amnisInOut), string(routerInOut), true); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+func hasConfiguredS2SRouterInput(cfg *config.AmnisConfig) bool {
+	if cfg == nil {
+		return false
+	}
+	for _, r := range cfg.Network.SiteToSiteSubnets {
+		if strings.TrimSpace(r.CIDR) != "" && r.AllowRouterInput {
+			return true
+		}
+	}
+	return false
 }
 
 func hasConfiguredS2S(cfg *config.AmnisConfig) bool {

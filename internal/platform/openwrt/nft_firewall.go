@@ -36,18 +36,19 @@ var _ netstack.FirewallManager = (*NFTFirewallManager)(nil)
 // NFTFirewallManager implements netstack.FirewallManager over an isolated `table inet amnis`
 // with minimal, self-cleaning `fw4` forward accept hooks for VPN tunnel interfaces.
 type NFTFirewallManager struct {
-	mu             sync.Mutex
-	log            *logger.Logger
-	exec           Commander
-	table          string
-	fw4IncludePath string
-	anchorBridge   string
-	mangleRoutes   map[uint32]string
-	masqIfaces     map[string]struct{}
-	s2sRules       []netstack.SubnetRule
-	blockQUIC      bool
-	acctIface      string
-	acctClients    map[string]struct{}
+	mu                  sync.Mutex
+	log                 *logger.Logger
+	exec                Commander
+	table               string
+	fw4IncludePath      string
+	fw4InputIncludePath string
+	anchorBridge        string
+	mangleRoutes        map[uint32]string
+	masqIfaces          map[string]struct{}
+	s2sRules            []netstack.SubnetRule
+	blockQUIC           bool
+	acctIface           string
+	acctClients         map[string]struct{}
 }
 
 // NewNFTFirewallManager constructs an nftables-backed FirewallManager for OpenWrt fw4.
@@ -56,14 +57,15 @@ func NewNFTFirewallManager(l *logger.Logger) *NFTFirewallManager {
 		l = logger.NewDiscard()
 	}
 	return &NFTFirewallManager{
-		log:            l.WithComponent("openwrt-nftfw"),
-		exec:           realCommander{},
-		table:          NFTTableName,
-		fw4IncludePath: fw4ForwardIncludePath,
-		anchorBridge:   DefaultBridge,
-		mangleRoutes:   make(map[uint32]string),
-		masqIfaces:     make(map[string]struct{}),
-		acctClients:    make(map[string]struct{}),
+		log:                 l.WithComponent("openwrt-nftfw"),
+		exec:                realCommander{},
+		table:               NFTTableName,
+		fw4IncludePath:      fw4ForwardIncludePath,
+		fw4InputIncludePath: fw4InputIncludePath,
+		anchorBridge:        DefaultBridge,
+		mangleRoutes:        make(map[uint32]string),
+		masqIfaces:          make(map[string]struct{}),
+		acctClients:         make(map[string]struct{}),
 	}
 }
 

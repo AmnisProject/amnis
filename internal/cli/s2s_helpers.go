@@ -86,11 +86,12 @@ func ApplySiteToSiteSubnetsWithIfaces(
 			iface = routeIfaces[1]
 		}
 		rules = append(rules, netstack.SubnetRule{
-			CIDR:         r.CIDR,
-			RouteID:      pol.RouteID,
-			Fwmark:       pol.Fwmark,
-			AllowInbound: r.IsInboundAllowed(),
-			Iface:        iface,
+			CIDR:             r.CIDR,
+			RouteID:          pol.RouteID,
+			Fwmark:           pol.Fwmark,
+			AllowInbound:     r.IsInboundAllowed(),
+			AllowRouterInput: r.AllowRouterInput,
+			Iface:            iface,
 		})
 	}
 	if err := netMgr.Firewall().ApplySubnetRules(ctx, rules); err != nil {

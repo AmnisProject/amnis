@@ -21,6 +21,7 @@ func TestNFTFirewallManager_FullRulesetLifecycle(t *testing.T) {
 	fw := NewNFTFirewallManager(logger.NewDiscard())
 	fw.exec = fc
 	fw.fw4IncludePath = filepath.Join(t.TempDir(), "100-amnis-vpn.nft")
+	fw.fw4InputIncludePath = filepath.Join(t.TempDir(), "100-amnis-vpn-input.nft")
 
 	ctx := context.Background()
 	fw.SetAnchorBridge("br-lan")
@@ -127,5 +128,52 @@ func TestParseNFTAccountingOutput(t *testing.T) {
 	got := stats["192.168.1.50"]
 	if got.VPNRxBytes != 12345 || got.VPNTxBytes != 6789 {
 		t.Fatalf("got %+v, want rx=12345 tx=6789", got)
+	}
+}
+
+func TestNFTFirewallManager_S2STeardownAndRouterInput_A5(t *testing.T) {
+	t.Parallel()
+	fc := &fakeCommander{}
+	fw := NewNFTFirewallManager(logger.NewDiscard())
+	fw.exec = fc
+	tmp := t.TempDir()
+	fw.fw4IncludePath = filepath.Join(tmp, "100-amnis-vpn.nft")
+	fw.fw4InputIncludePath = filepath.Join(tmp, "100-amnis-vpn-input.nft")
+
+	ctx := context.Background()
+	fw.SetAnchorBridge("br-lan")
+
+	// Apply S2S rule with explicit iface while masqIfaces is empty (native/system-like state).
+	if err := fw.ApplySubnetRules(ctx, []netstack.SubnetRule{
+		{CIDR: "10.200.20.0/24", RouteID: 1, Fwmark: 0x64, AllowInbound: true, AllowRouterInput: true, Iface: "awg0"},
+	}); err != nil {
+		t.Fatalf("ApplySubnetRules(add): %v", err)
+	}
+	if data, err := os.ReadFile(fw.fw4IncludePath); err != nil || !strings.Contains(string(data), `ip saddr 10.200.20.0/24 oifname "br-lan" accept`) {
+		t.Fatalf("fw4 forward include missing rule: err=%v data=%q", err, string(data))
+	}
+	if data, err := os.ReadFile(fw.fw4InputIncludePath); err != nil || !strings.Contains(string(data), `iifname "awg0" ip saddr 10.200.20.0/24 accept comment "amnis-vpn-in"`) {
+		t.Fatalf("fw4 input include missing rule: err=%v data=%q", err, string(data))
+	}
+
+	// Clearing all S2S rules with empty masqIfaces MUST remove both fw4 include files and flush forward chain.
+	fc.calls = nil
+	if err := fw.ApplySubnetRules(ctx, nil); err != nil {
+		t.Fatalf("ApplySubnetRules(nil): %v", err)
+	}
+	if _, err := os.Stat(fw.fw4IncludePath); !os.IsNotExist(err) {
+		t.Fatalf("expected fw4 forward include removed after S2S teardown, err=%v", err)
+	}
+	if _, err := os.Stat(fw.fw4InputIncludePath); !os.IsNotExist(err) {
+		t.Fatalf("expected fw4 input include removed after S2S teardown, err=%v", err)
+	}
+	var flushedForward bool
+	for _, c := range fc.calls {
+		if strings.Contains(c.stdin, "flush chain inet amnis forward") {
+			flushedForward = true
+		}
+	}
+	if !flushedForward {
+		t.Fatalf("expected forward chain rebuilt/flushed when clearing last S2S rule")
 	}
 }

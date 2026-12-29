@@ -102,11 +102,12 @@ func (s *Server) handleSubnetsPut(w http.ResponseWriter, r *http.Request) {
 				iface = routeIfaces[1]
 			}
 			rules = append(rules, netstack.SubnetRule{
-				CIDR:         sub.CIDR,
-				RouteID:      pol.RouteID,
-				Fwmark:       pol.Fwmark,
-				AllowInbound: sub.IsInboundAllowed(),
-				Iface:        iface,
+				CIDR:             sub.CIDR,
+				RouteID:          pol.RouteID,
+				Fwmark:           pol.Fwmark,
+				AllowInbound:     sub.IsInboundAllowed(),
+				AllowRouterInput: sub.AllowRouterInput,
+				Iface:            iface,
 			})
 		}
 		if err := s.deps.NetMgr.Firewall().ApplySubnetRules(r.Context(), rules); err == nil {
