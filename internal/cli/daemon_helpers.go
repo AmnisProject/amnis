@@ -91,10 +91,16 @@ func NewDNSTelemetryProvider(dnsBridge *dns.AmnisDNSBridge) *telemetry.DNSProvid
 				Target: u.Target, Role: u.Role, Queries: u.Queries, AvgLatencyMs: u.AvgLatencyMs,
 			}
 		}
+		clients := make([]telemetry.DNSClientStat, len(ext.TopClients))
+		for i, c := range ext.TopClients {
+			clients[i] = telemetry.DNSClientStat{
+				ClientIP: c.ClientIP, DeviceName: c.DeviceName, Queries: c.Queries, Hits: c.Hits,
+			}
+		}
 		return telemetry.DNSSnapshot{
 			QueriesTotal: ext.Queries, HitsTotal: ext.Hits, BypassTotal: ext.Bypass,
 			DirectDevTotal: ext.DirectDev, BlockedAAAA: ext.BlockedAAAA,
-			AvgLatencyMs: ext.AvgLatencyMs, Upstreams: ups,
+			AvgLatencyMs: ext.AvgLatencyMs, Upstreams: ups, TopClients: clients,
 		}
 	})
 }

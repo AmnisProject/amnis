@@ -60,6 +60,14 @@ type DNSUpstreamStat struct {
 	AvgLatencyMs float64 `json:"avg_latency_ms"`
 }
 
+// DNSClientStat captures 24-hour rolling query volume for a single LAN client.
+type DNSClientStat struct {
+	ClientIP   string `json:"client_ip"`
+	DeviceName string `json:"device_name,omitempty"`
+	Queries    uint64 `json:"queries"`
+	Hits       uint64 `json:"hits"`
+}
+
 // DNSSnapshot tracks cumulative DNS micro-proxy counters, average latency, and upstream breakdown.
 type DNSSnapshot struct {
 	QueriesTotal   uint64            `json:"queries_total"`
@@ -70,6 +78,7 @@ type DNSSnapshot struct {
 	QPS            float64           `json:"qps"`
 	AvgLatencyMs   float64           `json:"avg_latency_ms"`
 	Upstreams      []DNSUpstreamStat `json:"upstreams,omitempty"`
+	TopClients     []DNSClientStat   `json:"top_clients,omitempty"`
 }
 
 // ServiceSnapshot tracks the health of managed payloads.

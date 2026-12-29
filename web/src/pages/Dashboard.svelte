@@ -9,7 +9,7 @@
   import type { DeviceInfo, DevicesResponse, MetricPoint, StatusResponse } from '../lib/types';
 
   interface Props {
-    onNavigate?: (tab: string, sub?: 'live' | 'settings') => void;
+    onNavigate?: (tab: string, sub?: 'live' | 'settings', device?: string) => void;
   }
 
   let { onNavigate }: Props = $props();
@@ -130,11 +130,11 @@
     return raw.replace(/^https?:\/\//i, '').replace(/\/dns-query.*$/i, '');
   }
 
-  function formatUpstreamRole(role: string): string {
-    if (role === 'ndm_failover') return t('dnsRoleFailover');
-    if (role === 'fallback') return t('dnsRoleFallback');
-    return '';
-  }
+  const primaryUpstreamName = $derived.by(() => {
+    const target = snap?.dns.upstreams?.[0]?.target;
+    return target ? formatUpstreamName(target) : '';
+  });
+
   const hsAgeSec = $derived(
     snap?.network.vpn_handshake_age_ns && snap.network.vpn_handshake_age_ns > 0
       ? Math.floor(snap.network.vpn_handshake_age_ns / 1e9)
@@ -154,6 +154,7 @@
     memTotalMB > 0 && snap ? Math.min(100, Math.round((snap.system.memory_used_mb / memTotalMB) * 100)) : 0,
   );
   const onlineCount = $derived(devices.filter((d) => d.active).length);
+
   const topConsumers = $derived.by(() => {
     const withTraffic = devices
       .map((d) => ({
@@ -172,10 +173,31 @@
       pct: sum > 0 ? Math.max(2, Math.round((d.total / sum) * 100)) : 0,
     }));
   });
+
+  const topDnsClients = $derived.by(() => {
+    const raw = snap?.dns.top_clients ?? [];
+    if (raw.length === 0) return [];
+    const devByIP = new Map<string, DeviceInfo>();
+    for (const d of devices) {
+      if (d.ip) devByIP.set(d.ip, d);
+    }
+    const sum = raw.reduce((acc, c) => acc + c.queries, 0);
+    return raw.slice(0, 4).map((c) => {
+      const dev = devByIP.get(c.client_ip);
+      return {
+        ip: c.client_ip,
+        name: dev?.name || dev?.hostname || c.device_name || c.client_ip,
+        active: dev ? dev.active : true,
+        queries: c.queries,
+        hits: c.hits,
+        pct: sum > 0 ? Math.max(2, Math.round((c.queries / sum) * 100)) : 0,
+      };
+    });
+  });
 </script>
 
-<div class="stack">
-  <div class="page-head">
+<div class="stack dash-stack">
+  <div class="page-head dash-head">
     <div>
       <h1>{t('dashTitle')}</h1>
       <p>{t('dashSub')}</p>
@@ -255,7 +277,7 @@
     {/if}
   </section>
 
-  <section class="grid grid-2">
+  <section class="grid grid-2 dash-grid">
     <div class="card kpi-card">
       <div class="kpi-head">
         <strong class="card-title">{t('trafficLabel')}</strong>
@@ -266,43 +288,43 @@
         </span>
       </div>
       {#if loading}
-        <div class="skeleton" style="width: 80%; height: 34px; margin: 8px 0;"></div>
+        <div class="skeleton" style="width: 80%; height: 42px;"></div>
       {:else}
-        <div class="traffic-totals mono">
+        <div class="kpi-metrics mono">
           <div>
             <span class="lbl">↓ {t('trafficDown')}</span>
-            <div class="kpi" style="color: var(--stream);">{snap ? formatBytes(snap.network.vpn_rx_bytes) : '—'}</div>
+            <div class="kpi-val" style="color: var(--stream);">{snap ? formatBytes(snap.network.vpn_rx_bytes) : '—'}</div>
           </div>
           <div>
             <span class="lbl">↑ {t('trafficUp')}</span>
-            <div class="kpi" style="color: var(--accent);">{snap ? formatBytes(snap.network.vpn_tx_bytes) : '—'}</div>
+            <div class="kpi-val" style="color: var(--accent);">{snap ? formatBytes(snap.network.vpn_tx_bytes) : '—'}</div>
           </div>
           <div>
             <span class="lbl">{t('trafficSessionSum')}</span>
-            <div class="kpi-sub">{snap ? formatBytes(snap.network.vpn_rx_bytes + snap.network.vpn_tx_bytes) : '—'}</div>
+            <div class="kpi-val">{snap ? formatBytes(snap.network.vpn_rx_bytes + snap.network.vpn_tx_bytes) : '—'}</div>
           </div>
         </div>
       {/if}
-      <Sparkline values={rates.total} color="var(--stream)" height={58} zeroFloor windowLabel={historyWindowLabel} formatValue={formatRate} />
+      <Sparkline values={rates.total} color="var(--stream)" height={48} zeroFloor windowLabel={historyWindowLabel} formatValue={formatRate} />
 
       <div class="sub-box">
-        <div class="between" style="margin-bottom: 6px;">
-          <span class="lbl" style="font-weight: 600;">{t('topConsumersTitle')}</span>
-          <button class="ghost sm" style="min-height: 24px; padding: 2px 6px;" onclick={() => onNavigate?.('devices')}>
+        <div class="between sub-head">
+          <span class="lbl sub-title">{t('topConsumersTitle')}</span>
+          <button class="ghost sm sub-link" onclick={() => onNavigate?.('devices')}>
             {t('navDevices')} →
           </button>
         </div>
         {#if topConsumers.length === 0}
-          <div class="muted" style="font-size: 13px;">{t('topConsumersEmpty')}</div>
+          <div class="muted sub-empty">{t('topConsumersEmpty')}</div>
         {:else}
           <div class="top-list">
             {#each topConsumers as dev (dev.mac)}
               <div class="top-item">
-                <div class="between" style="gap: 8px; flex-wrap: nowrap;">
-                  <span class="truncate" style="font-size: 13.5px; font-weight: 500;">
+                <div class="between top-row">
+                  <span class="truncate top-name">
                     <span class="dot" style="color: {dev.active ? 'var(--ok)' : 'var(--muted)'}; margin-right: 6px;"></span>{dev.name}
                   </span>
-                  <span class="mono" style="font-size: 13px; white-space: nowrap;">
+                  <span class="mono top-val">
                     <strong style="color: var(--stream);">{formatBytes(dev.total)}</strong>
                     <span class="muted"> ({dev.pct}%)</span>
                   </span>
@@ -318,80 +340,88 @@
     <div class="card kpi-card">
       <div class="kpi-head">
         <strong class="card-title">{t('dnsQpsLabel')}</strong>
-        {#if snap}
-          <span class="badge mono">
-            {snap.dns.queries_total} req{#if snap.dns.blocked_aaaa} · AAAA {snap.dns.blocked_aaaa}{/if}
-          </span>
-        {/if}
+        <span class="mono rate-pill">
+          {#if primaryUpstreamName}
+            <span class="muted">{primaryUpstreamName} · </span>
+          {/if}
+          <span style="color: var(--accent);">{snap ? snap.dns.queries_total : 0} {t('dnsReqShort')}</span>
+          {#if snap?.dns.blocked_aaaa}
+            <span class="muted"> · AAAA {snap.dns.blocked_aaaa}</span>
+          {/if}
+        </span>
       </div>
       {#if loading}
-        <div class="skeleton" style="width: 65%; height: 34px; margin: 8px 0;"></div>
+        <div class="skeleton" style="width: 80%; height: 42px;"></div>
       {:else}
-        <div class="traffic-totals mono">
+        <div class="kpi-metrics mono">
           <div>
             <span class="lbl">{t('dnsAvgLatency')}</span>
-            <div class="kpi">
+            <div class="kpi-val" style="color: var(--accent);">
               {snap?.dns.avg_latency_ms ? `${snap.dns.avg_latency_ms.toFixed(1)} ms` : '—'}
             </div>
           </div>
           <div>
             <span class="lbl">{t('statusHit')}</span>
-            <div class="kpi-sub" style="color: var(--stream);">
+            <div class="kpi-val" style="color: var(--stream);">
               {snap?.dns.hits_total ?? 0}{#if snap && snap.dns.queries_total > 0}<span class="muted dns-pct"> ({vpnDnsPct}%)</span>{/if}
             </div>
           </div>
           <div>
             <span class="lbl">{t('statusPass')}</span>
-            <div class="kpi-sub">{directDnsCount}</div>
+            <div class="kpi-val">{directDnsCount}</div>
           </div>
         </div>
       {/if}
       <Sparkline
         values={latencySeries}
         color="var(--accent)"
-        height={58}
+        height={48}
         windowLabel={historyWindowLabel}
         emptyText={t('dnsNoSamples')}
         formatValue={(v) => `${v.toFixed(1)} ms`}
       />
 
       <div class="sub-box">
-        <div class="between" style="margin-bottom: 6px;">
-          <span class="lbl" style="font-weight: 600;">{t('dnsResolverTitle')}</span>
-          <button class="ghost sm" style="min-height: 24px; padding: 2px 6px;" onclick={() => onNavigate?.('dns', 'settings')}>
-            {t('dnsSettingsShort')} →
+        <div class="between sub-head">
+          <span class="lbl sub-title">{t('topDnsClientsTitle')}</span>
+          <button class="ghost sm sub-link" onclick={() => onNavigate?.('dns', 'live')}>
+            {t('navDns')} →
           </button>
         </div>
-        {#if snap?.dns.upstreams && snap.dns.upstreams.length > 0}
-          <div class="upstream-list">
-            {#each snap.dns.upstreams as u (u.target + u.role)}
-              {const roleLabel = $derived(formatUpstreamRole(u.role))}
-              <div class="upstream-row">
-                <div class="upstream-name">
-                  <span class="truncate" title={u.target}>{formatUpstreamName(u.target)}</span>
-                  {#if roleLabel}
-                    <span class="upstream-role mono">{roleLabel}</span>
-                  {/if}
+        {#if topDnsClients.length === 0}
+          <div class="muted sub-empty">{t('topDnsClientsEmpty')}</div>
+        {:else}
+          <div class="top-list">
+            {#each topDnsClients as client (client.ip)}
+              <button
+                type="button"
+                class="top-item top-item-btn"
+                title="{client.ip} · {t('statusHit')}: {client.hits} / {client.queries}"
+                onclick={() => onNavigate?.('dns', 'live', client.ip)}
+              >
+                <div class="between top-row">
+                  <span class="truncate top-name">
+                    <span class="dot" style="color: {client.active ? 'var(--ok)' : 'var(--muted)'}; margin-right: 6px;"></span>{client.name}
+                  </span>
+                  <span class="mono top-val">
+                    <strong style="color: var(--accent);">{client.queries} {t('dnsReqShort')}</strong>
+                    <span class="muted"> ({client.pct}%)</span>
+                  </span>
                 </div>
-                <div class="upstream-metrics mono">
-                  <span class="muted">{u.queries} req</span>
-                  <strong>{u.avg_latency_ms > 0 ? `${u.avg_latency_ms.toFixed(1)} ms` : '—'}</strong>
-                </div>
-              </div>
+                <div class="bar-track"><div class="bar-fill bar-fill-dns" style="width: {client.pct}%;"></div></div>
+              </button>
             {/each}
           </div>
-        {:else}
-          <div class="muted" style="font-size: 13px;">{t('dnsNoSamples')}</div>
         {/if}
       </div>
     </div>
   </section>
 
-  <section class="grid grid-2">
-    <div class="card stack" style="gap: 10px;">
+  <section class="grid grid-2 dash-grid">
+    <div class="card stack meta-card">
       <div class="between">
         <strong class="card-title">{t('protectionTitle')}</strong>
-        <button class="ghost sm" onclick={() => onNavigate?.('lists')}>{t('navLists')} →</button>
+        <button class="ghost sm sub-link" onclick={() => onNavigate?.('lists')}>{t('navLists')} →</button>
       </div>
       <div class="meta-grid-3">
         <div class="panel stat-box">
@@ -404,7 +434,7 @@
         </div>
         <button type="button" class="panel stat-box stat-btn" onclick={() => onNavigate?.('devices')}>
           <span class="lbl">{t('onlineDevices')}</span>
-          <div class="stat-val mono">{onlineCount}<span class="muted" style="font-size: 14px;">/{devices.length}</span></div>
+          <div class="stat-val mono">{onlineCount}<span class="muted" style="font-size: 13px;">/{devices.length}</span></div>
         </button>
         <div class="panel stat-box">
           <span class="lbl">{t('ipv6Guard')}</span>
@@ -421,17 +451,17 @@
       </div>
     </div>
 
-    <div class="card stack" style="gap: 10px;">
+    <div class="card stack meta-card">
       <div class="between">
         <strong class="card-title">{t('routerResources')}</strong>
-        <button class="ghost sm" onclick={() => onNavigate?.('diag')}>{t('navDiag')} →</button>
+        <button class="ghost sm sub-link" onclick={() => onNavigate?.('diag')}>{t('navDiag')} →</button>
       </div>
       <div class="meta-grid">
         <div class="panel stat-box">
           <span class="lbl">{t('rssLabel')}</span>
           <div class="stat-val mono">{snap ? `${(snap.system.proc_rss_kb / 1024).toFixed(1)} MB` : '—'}</div>
           {#if snap && snap.system.go_heap_kb > 0}
-            <div class="muted mono" style="font-size: 12px;">
+            <div class="muted mono stat-sub">
               Heap {(snap.system.go_heap_kb / 1024).toFixed(1)} MB · {snap.system.goroutines} gr
             </div>
           {/if}
@@ -442,15 +472,15 @@
         </div>
         <div class="panel stat-box">
           <span class="lbl">Load Avg</span>
-          <div class="stat-val mono" style="font-size: 18px;">
+          <div class="stat-val mono" style="font-size: 17px;">
             {snap?.system.load_average?.length ? snap.system.load_average.map((v) => v.toFixed(2)).join(' · ') : '—'}
           </div>
         </div>
         <div class="panel stat-box">
           <span class="lbl">RAM ({t('freeMem')})</span>
-          <div class="stat-val mono" style="font-size: 17px;">
+          <div class="stat-val mono" style="font-size: 16px;">
             {snap && memTotalMB > 0 ? `${snap.system.memory_free_mb} / ${memTotalMB} MB` : '—'}
-            {#if memTotalMB > 0}<span class="muted" style="font-size: 13px;"> ({memPct}%)</span>{/if}
+            {#if memTotalMB > 0}<span class="muted" style="font-size: 12px;"> ({memPct}%)</span>{/if}
           </div>
           {#if memTotalMB > 0}
             <div class="ram-bar"><div class="ram-fill" style="width: {memPct}%;"></div></div>
@@ -462,57 +492,85 @@
 </div>
 
 <style>
-  .hero-status { padding: 12px 16px; }
-  .hero-meta { font-size: 14px; color: var(--muted); }
-  .badge-lg { font-size: 12px; padding: 4px 10px; }
-  .card-title { font-size: 16px; font-weight: 600; }
-  .kpi-card { display: flex; flex-direction: column; gap: 10px; }
-  .kpi-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; min-height: 26px; }
-  .rate-pill { font-size: 14px; font-weight: 600; }
-  .lbl { font-size: 12.5px; color: var(--muted); display: block; }
-  .kpi { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; margin-top: 2px; }
-  .kpi-sub { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; margin-top: 4px; }
-  .dns-pct { font-size: 13px; font-weight: 500; }
-  .traffic-totals { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-end; min-height: 52px; }
+  .dash-stack { gap: 11px; }
+  .dash-head { margin-bottom: 0; }
+  .dash-grid { gap: 11px; }
+  .hero-status { padding: 9px 14px; }
+  .hero-meta { font-size: 13.5px; color: var(--muted); }
+  .badge-lg { font-size: 11.5px; padding: 3px 9px; }
+  .card-title { font-size: 15.5px; font-weight: 600; }
+  .kpi-card { display: flex; flex-direction: column; gap: 8px; padding: 13px 15px; }
+  .meta-card { gap: 8px; padding: 13px 15px; }
+  .kpi-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; min-height: 24px; }
+  .rate-pill { font-size: 13px; font-weight: 600; }
+  .lbl { font-size: 12px; color: var(--muted); display: block; line-height: 1.25; }
+  .kpi-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    align-items: end;
+    min-height: 44px;
+  }
+  .kpi-val {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    margin-top: 2px;
+    white-space: nowrap;
+  }
+  .dns-pct { font-size: 12.5px; font-weight: 500; }
   .sub-box {
     flex: 1 1 auto;
-    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    padding: 8px 11px;
+    min-height: 146px;
     border-radius: var(--radius-sm);
     background: var(--bg-inset);
     border: 1px solid var(--border-subtle);
   }
-  .top-list { display: flex; flex-direction: column; gap: 7px; }
-  .top-item { display: flex; flex-direction: column; gap: 3px; }
-  .bar-track { height: 5px; border-radius: 99px; background: var(--border); overflow: hidden; }
-  .bar-fill { height: 100%; background: var(--stream); border-radius: 99px; transition: width 0.3s ease; }
-  .upstream-list { display: flex; flex-direction: column; gap: 7px; font-size: 13px; }
-  .upstream-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
-  .upstream-name { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 auto; font-weight: 500; }
-  .upstream-role {
-    flex: 0 0 auto;
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-    color: var(--muted);
-    background: var(--bg-elev);
-    border: 1px solid var(--border-subtle);
+  .sub-head { margin-bottom: 6px; }
+  .sub-title { font-weight: 600; }
+  .sub-link { min-height: 22px; padding: 1px 6px; font-size: 12px; }
+  .sub-empty { font-size: 12.5px; margin: auto 0; }
+  .top-list { display: flex; flex-direction: column; gap: 5px; }
+  .top-item { display: flex; flex-direction: column; gap: 3px; width: 100%; }
+  .top-item-btn {
+    padding: 0;
+    margin: 0;
+    min-height: 0;
+    border: 0;
     border-radius: 4px;
-    padding: 1px 5px;
+    background: transparent;
+    text-align: left;
+    font-weight: inherit;
+    line-height: inherit;
+    cursor: pointer;
+    transition: opacity 0.14s ease;
   }
-  .upstream-metrics { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; white-space: nowrap; font-size: 12.5px; }
-  .meta-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
-  .meta-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
+  .top-item-btn:hover { opacity: 0.86; border-color: transparent; }
+  .top-item-btn:active { transform: none; }
+  .top-row { gap: 8px; flex-wrap: nowrap; width: 100%; }
+  .top-name { font-size: 13px; font-weight: 500; line-height: 1.3; }
+  .top-val { font-size: 12.5px; white-space: nowrap; line-height: 1.3; }
+  .bar-track { width: 100%; height: 4px; border-radius: 99px; background: var(--border); overflow: hidden; }
+  .bar-fill { height: 100%; background: var(--stream); border-radius: 99px; transition: width 0.3s ease; }
+  .bar-fill-dns { background: var(--accent); }
+  .meta-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: stretch; }
+  .meta-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: stretch; }
   .stat-box {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 6px;
-    min-height: 76px;
+    gap: 4px;
+    min-height: 62px;
+    padding: 8px 11px;
     text-align: left;
   }
+  .stat-sub { font-size: 11.5px; line-height: 1.2; }
   .stat-btn {
-    padding: 10px 12px;
     margin: 0;
     width: 100%;
     background: var(--bg-inset);
@@ -524,16 +582,17 @@
     transition: border-color 0.15s;
   }
   .stat-btn:hover { border-color: var(--accent); }
-  .stat-val { font-size: 21px; font-weight: 700; line-height: 1.2; }
-  .ram-bar { height: 6px; border-radius: 99px; background: var(--border); overflow: hidden; margin-top: 2px; }
+  .stat-val { font-size: 19px; font-weight: 700; line-height: 1.15; }
+  .ram-bar { width: 100%; height: 5px; border-radius: 99px; background: var(--border); overflow: hidden; margin-top: 2px; }
   .ram-fill { height: 100%; background: var(--accent); border-radius: 99px; }
   @media (max-width: 640px) {
-    .hero-status { padding: 12px 13px; }
+    .hero-status { padding: 10px 12px; }
     .hero-meta { font-size: 12px; word-break: break-word; }
-    .traffic-totals { gap: 14px; justify-content: space-between; }
+    .kpi-metrics { gap: 8px; }
+    .kpi-val { font-size: 18px; }
+    .sub-box { min-height: 0; }
     .meta-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .stat-box { min-height: 68px; gap: 4px; }
-    .stat-val { font-size: 19px; }
-    .kpi { font-size: 22px; }
+    .stat-box { min-height: 62px; gap: 4px; }
+    .stat-val { font-size: 18px; }
   }
 </style>

@@ -325,7 +325,7 @@
       {/if}
 
       {#if activeTab === 'dashboard'}
-        <Dashboard onNavigate={(tab, sub) => navigate(tab as Tab, sub ? { sub } : undefined)} />
+        <Dashboard onNavigate={(tab, sub, device) => navigate(tab as Tab, sub || device ? { sub, device } : undefined)} />
       {:else if activeTab === 'dns'}
         <DnsInspector
           initialDevice={dnsDeviceFilter}
@@ -403,9 +403,9 @@
   .nav-btn:hover { color: var(--text); background: var(--bg-elev); border-color: transparent; }
   .nav-btn.active { background: var(--accent-dim); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 600; }
   .controls { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
-  .content { width: 100%; max-width: 1200px; margin: 0 auto; padding: 20px 16px 36px; flex: 1 0 auto; }
+  .content { width: 100%; max-width: 1200px; margin: 0 auto; padding: 14px 16px 14px; flex: 1 0 auto; }
   .app-footer {
-    width: 100%; max-width: 1200px; margin: 0 auto; padding: 10px 16px 18px;
+    width: 100%; max-width: 1200px; margin: 0 auto; padding: 7px 16px 9px;
     display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px;
     font-size: 11px; color: var(--muted); border-top: 1px solid var(--border-subtle);
   }

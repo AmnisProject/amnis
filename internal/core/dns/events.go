@@ -46,6 +46,7 @@ type ExtendedStats struct {
 	BlockedAAAA  uint64
 	AvgLatencyMs float64
 	Upstreams    []UpstreamStat
+	TopClients   []ClientStat
 }
 
 // EventSink receives non-blocking DNS query events when the WebUI Inspector is active.
@@ -150,6 +151,7 @@ func (b *AmnisDNSBridge) ExtendedStats() ExtendedStats {
 		BlockedAAAA:  b.stats.blockedAAAATotal.Load(),
 		AvgLatencyMs: avgMs,
 		Upstreams:    upstreams,
+		TopClients:   b.TopClients24h(defaultTopClientsLimit),
 	}
 }
 
@@ -196,12 +198,14 @@ func (b *AmnisDNSBridge) recordQueryEvent(
 	case "DIRECT_DEV":
 		b.stats.directDevTotal.Add(1)
 	}
+	now := time.Now()
+	b.clientStats.Record(now, clientIP, deviceName, status)
 	sinkPtr := b.stats.sink.Load()
 	if sinkPtr == nil || *sinkPtr == nil {
 		return
 	}
 	(*sinkPtr)(&QueryEvent{
-		Timestamp: time.Now(), TookUs: took.Microseconds(), ClientIP: clientIP, DeviceName: deviceName,
+		Timestamp: now, TookUs: took.Microseconds(), ClientIP: clientIP, DeviceName: deviceName,
 		Domain: domain, Proto: proto, Status: status, RouteID: routeID,
 		ListName: listName, Upstream: upstreamUsed, IPs: ips,
 	})

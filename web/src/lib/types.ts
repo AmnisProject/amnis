@@ -18,6 +18,13 @@ export interface DNSUpstreamStat {
   avg_latency_ms: number;
 }
 
+export interface DNSClientStat {
+  client_ip: string;
+  device_name?: string;
+  queries: number;
+  hits: number;
+}
+
 export interface TelemetrySnapshot {
   timestamp: string;
   network: {
@@ -45,6 +52,7 @@ export interface TelemetrySnapshot {
     qps: number;
     avg_latency_ms?: number;
     upstreams?: DNSUpstreamStat[];
+    top_clients?: DNSClientStat[];
   };
   system: {
     uptime: number;

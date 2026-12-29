@@ -214,9 +214,9 @@
 </div>
 
 <style>
-  .spark-wrap { width: 100%; margin-top: 8px; }
+  .spark-wrap { width: 100%; margin-top: 2px; }
   svg { width: 100%; display: block; overflow: visible; touch-action: pan-y; cursor: crosshair; }
-  .spark-meta { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 11px; margin-top: 4px; }
+  .spark-meta { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 11px; margin-top: 3px; }
   .spark-win { opacity: 0.78; }
   .spark-empty { display: grid; place-items: center; font-size: 12px; border: 1px dashed var(--border-subtle); border-radius: var(--radius-sm); }
 </style>

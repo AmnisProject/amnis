@@ -42,6 +42,7 @@ type AmnisDNSBridge struct {
 	ipset       IPSetController
 	devResolver DevicePolicyResolver
 	stats       *dnsCounters
+	clientStats *clientStatsTracker
 	ipsetName   string
 	workers     int
 
@@ -76,6 +77,7 @@ func NewAmnisDNSBridge(u ULMResolver, ipset IPSetController, l *logger.Logger) *
 		ulm:          u,
 		ipset:        ipset,
 		stats:        &dnsCounters{},
+		clientStats:  newClientStatsTracker(),
 		ipsetName:    config.DefaultIPSetName,
 		workers:      workers,
 		listenAddr:   fmt.Sprintf("127.0.0.1:%d", config.DefaultListenPort),

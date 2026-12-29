@@ -5,6 +5,7 @@ package api
 
 import (
 	"bytes"
+	"cmp"
 	"io"
 	"net"
 	"net/http"
@@ -33,12 +34,12 @@ func newHydratedBroker(cfg *Deps, defaultLogPath string) *SSEBroker {
 	if cfg == nil || cfg.SetupMode {
 		return b
 	}
-	path := cfg.QueryLogPath
-	if path == "" {
-		path = defaultLogPath
-	}
-	if path != "" {
-		b.Hydrate(hydrateRecentDNSFromLog(path, recentDNSCap))
+	path := cmp.Or(cfg.QueryLogPath, defaultLogPath)
+	if events := hydrateRecentDNSFromLog(path, 2000); len(events) > 0 {
+		b.Hydrate(events)
+		if cfg.DNSBridge != nil {
+			cfg.DNSBridge.HydrateClientStats(events)
+		}
 	}
 	return b
 }
