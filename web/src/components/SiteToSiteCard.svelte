@@ -14,6 +14,7 @@
   let newRouteId = $state(1);
   let newComment = $state('');
   let newAllowInbound = $state(true);
+  let newAllowRouterInput = $state(false);
   let loading = $state(true);
   let busy = $state(false);
 
@@ -44,15 +45,21 @@
         route_id: rid,
         comment: newComment.trim() || undefined,
         allow_inbound: newAllowInbound,
+        allow_router_input: newAllowRouterInput || undefined,
       },
     ];
     newCidr = '';
     newComment = '';
     newAllowInbound = true;
+    newAllowRouterInput = false;
   }
 
   function toggleInbound(idx: number) {
     subnets = subnets.map((s, i) => (i === idx ? { ...s, allow_inbound: s.allow_inbound === false } : s));
+  }
+
+  function toggleRouterInput(idx: number) {
+    subnets = subnets.map((s, i) => (i === idx ? { ...s, allow_router_input: !s.allow_router_input } : s));
   }
 
   function removeSubnet(idx: number) {
@@ -102,6 +109,7 @@
     {:else}
       {#each subnets as s, i (`${s.cidr}-${i}`)}
         {const inbound = $derived(s.allow_inbound !== false)}
+        {const routerIn = $derived(!!s.allow_router_input)}
         <div class="panel between">
           <div style="min-width: 0;">
             <span class="mono"><strong>{s.cidr}</strong></span>
@@ -114,6 +122,15 @@
               onclick={() => toggleInbound(i)}
             >
               {inbound ? t('s2sInboundBadge') : t('s2sOutboundBadge')}
+            </button>
+            <button
+              type="button"
+              class="badge"
+              style="margin-left: 6px; cursor: pointer; border: 1px solid var(--border); background: {routerIn ? 'var(--accent-dim)' : 'transparent'};"
+              title={t('s2sAllowRouterInput')}
+              onclick={() => toggleRouterInput(i)}
+            >
+              {routerIn ? t('s2sRouterInputBadge') : t('s2sRouterInputOffBadge')}
             </button>
             {#if s.comment}
               <span class="muted" style="margin-left: 6px; font-size: 12px;">{s.comment}</span>
@@ -141,6 +158,10 @@
       <label class="row" style="gap: 6px; font-size: 12.5px; white-space: nowrap; cursor: pointer;">
         <input type="checkbox" bind:checked={newAllowInbound} />
         <span>{t('s2sAllowInbound')}</span>
+      </label>
+      <label class="row" style="gap: 6px; font-size: 12.5px; white-space: nowrap; cursor: pointer;">
+        <input type="checkbox" bind:checked={newAllowRouterInput} />
+        <span>{t('s2sAllowRouterInput')}</span>
       </label>
       <button type="button" class="sm" onclick={addSubnet}>
         <Icon name="plus" size={14} /> {t('s2sAdd')}

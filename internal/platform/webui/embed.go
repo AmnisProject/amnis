@@ -40,20 +40,23 @@ func Handler() http.Handler {
 		if serveAsset(w, r, sub, clean) {
 			return
 		}
-		// SPA client-side route fallback (never hijack /api/ paths).
-		if !strings.HasPrefix(clean, "api/") {
-			if serveAsset(w, r, sub, "index.html") {
-				return
-			}
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			w.Header().Set("Cache-Control", "no-cache")
-			w.WriteHeader(http.StatusOK)
-			if r.Method != http.MethodHead {
-				_, _ = w.Write([]byte(fallbackIndexHTML))
-			}
+		// Never return index.html for missing /api/, /assets/, or file-extension paths
+		// (prevents PWA Service Worker cache poisoning after OTA upgrades).
+		if strings.HasPrefix(clean, "api/") || strings.HasPrefix(clean, "assets/") || (path.Ext(clean) != "" && clean != "index.html") {
+			w.Header().Set("Cache-Control", "no-store")
+			http.NotFound(w, r)
 			return
 		}
-		http.NotFound(w, r)
+		// SPA client-side route fallback.
+		if serveAsset(w, r, sub, "index.html") {
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		w.WriteHeader(http.StatusOK)
+		if r.Method != http.MethodHead {
+			_, _ = w.Write([]byte(fallbackIndexHTML))
+		}
 	})
 }
 

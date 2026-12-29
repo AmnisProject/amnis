@@ -36,6 +36,19 @@ func TestHandler_ServesIndexAndSPAFallback(t *testing.T) {
 		t.Fatalf("expected 404 for unknown /api path, got %d", rec.Code)
 	}
 
+	// Missing /assets/* and file-extension paths MUST return 404 + Cache-Control: no-store
+	// instead of 200 OK index.html (prevents PWA Service Worker cache poisoning after OTA, A-2).
+	for _, missing := range []string{"/assets/index-OldHash.js", "/assets/style-dead.css", "/missing-icon.png"} {
+		rec = httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, missing, http.NoBody))
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("expected 404 for missing %s, got %d", missing, rec.Code)
+		}
+		if cc := rec.Header().Get("Cache-Control"); cc != "no-store" {
+			t.Fatalf("expected Cache-Control: no-store for 404 %s, got %q", missing, cc)
+		}
+	}
+
 	// Gzip negotiation serves pre-compressed index.html.gz when built.
 	gzReq := httptest.NewRequest(http.MethodGet, "/", http.NoBody)
 	gzReq.Header.Set("Accept-Encoding", "gzip")

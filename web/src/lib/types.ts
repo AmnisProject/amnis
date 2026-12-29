@@ -147,6 +147,7 @@ export interface SubnetRoute {
   route_id: number;
   comment?: string;
   allow_inbound?: boolean;
+  allow_router_input?: boolean;
 }
 
 export interface SubnetsResponse {

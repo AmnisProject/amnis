@@ -114,7 +114,7 @@
       window.clearTimeout(saveTimer);
       saveTimer = null;
     }
-    if (dirty && catalog.length > 0) {
+    if (dirty && !busy && catalog.length > 0) {
       const providers = buildProvidersPayload();
       dirty = false;
       void api.put('/api/v1/ulm/providers', { providers }).catch(() => {});

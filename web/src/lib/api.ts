@@ -96,3 +96,28 @@ export function extractRootDomain(fqdn: string): string {
   }
   return last2;
 }
+
+export async function waitForReconnect(attempts = 16, delayMs = 900): Promise<boolean> {
+  for (let i = 0; i < attempts; i++) {
+    await new Promise((r) => window.setTimeout(r, delayMs));
+    try {
+      const probe = await fetch('/api/v1/auth/me', { credentials: 'same-origin' });
+      if (probe.ok) return true;
+    } catch {
+      // waiting for daemon restart
+    }
+  }
+  return false;
+}
+
+export function safeExternalUrl(raw?: string, fallback = 'https://github.com/AmnisProject/amnis'): string {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) return fallback;
+  try {
+    const u = new URL(trimmed);
+    if (u.protocol === 'https:' || u.protocol === 'http:') return u.toString();
+  } catch {
+    // invalid URL -> fallback
+  }
+  return fallback;
+}

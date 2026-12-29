@@ -1,7 +1,7 @@
 <!-- Copyright (c) 2026 Amnis Project | SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api, APIError, formatBytes } from '../lib/api';
+  import { api, APIError, formatBytes, waitForReconnect } from '../lib/api';
   import { t } from '../lib/i18n.svelte';
   import { confirmAction, globalState, toast } from '../lib/ui.svelte';
   import HelpTip from '../components/HelpTip.svelte';
@@ -52,13 +52,16 @@
     relayPort = p.relay_port ?? 51820;
   }
 
-  async function load() {
+  async function load(forceSyncForm = false) {
     try {
+      const wasDirty = !forceSyncForm && optionsDirty;
       const res = await api.get<VPNProfilesResponse>('/api/v1/vpn/profiles');
       profiles = res.profiles ?? [];
       caps = res.capabilities ?? null;
       if (profiles.length === 0) showImport = true;
-      syncActiveForm(profiles.find((p) => p.active) ?? null);
+      if (!wasDirty) {
+        syncActiveForm(profiles.find((p) => p.active) ?? null);
+      }
     } catch (err) {
       toast.err(err instanceof APIError ? err.message : 'Failed to load VPN profiles');
     } finally {
@@ -80,6 +83,13 @@
 
   async function saveActiveOptions(restartNow: boolean) {
     if (!activeObj) return;
+    if (relayEnabled) {
+      const portNum = Number(relayPort);
+      if (!relayHost.trim() || !Number.isInteger(portNum) || portNum < 1 || portNum > 65535) {
+        toast.warn('Invalid relay host or port (1..65535)');
+        return;
+      }
+    }
     busy = true;
     applyingNow = restartNow;
     try {
@@ -92,7 +102,8 @@
         relay,
       });
       if (restartNow && res.restart_required) {
-        await api.post('/api/v1/service/restart', {});
+        await api.post('/api/v1/service/restart', {}).catch(() => null);
+        await waitForReconnect();
         globalState.restartRequired = false;
         toast.ok(t('saved'));
       } else if (res.restart_required) {
@@ -101,7 +112,7 @@
       } else {
         toast.ok(t('saved'));
       }
-      await load();
+      await load(true);
     } catch (err) {
       toast.err(err instanceof APIError ? err.message : 'Failed to update tunnel');
     } finally {
@@ -127,11 +138,12 @@
         relay: null,
       });
       if (res.restart_required) {
-        await api.post('/api/v1/service/restart', {});
+        await api.post('/api/v1/service/restart', {}).catch(() => null);
+        await waitForReconnect();
         globalState.restartRequired = false;
       }
       toast.ok(`${t('vpnRolePrimary')}: ${p.name}`);
-      await load();
+      await load(true);
       failoverRefreshKey++;
     } catch (err) {
       toast.err(err instanceof APIError ? err.message : 'Failed to switch primary profile');

@@ -44,7 +44,13 @@
   });
 
   $effect(() => {
-    void api.get<DNSConfigResponse>('/api/v1/dns/config').then((c) => { dnsCfg = c; }).catch(() => {});
+    if (subTab !== 'settings' || dnsCfg !== null) return;
+    let cancelled = false;
+    void api
+      .get<DNSConfigResponse>('/api/v1/dns/config')
+      .then((c) => { if (!cancelled) dnsCfg = c; })
+      .catch(() => {});
+    return () => { cancelled = true; };
   });
 
   function eventKey(ev: QueryEvent): string {
@@ -68,6 +74,7 @@
   $effect(() => {
     if (subTab !== 'live') return;
 
+    let cancelled = false;
     let pollTimer: number | null = null;
     const stopPolling = () => {
       if (pollTimer !== null) {
@@ -76,18 +83,19 @@
       }
     };
     const startPolling = () => {
-      if (pollTimer !== null) return;
+      if (cancelled || pollTimer !== null) return;
       sseState = 'polling';
       pollTimer = window.setInterval(() => {
-        if (document.hidden) return;
+        if (cancelled || document.hidden) return;
         void api
           .get<DNSRecentResponse>('/api/v1/dns/recent')
           .then((r) => {
+            if (cancelled) return;
             if (r.context) dnsCtx = r.context;
             mergeRecent(r.events ?? []);
           })
           .catch(() => {
-            sseState = 'reconnecting';
+            if (!cancelled) sseState = 'reconnecting';
           });
       }, 3500);
     };
@@ -95,27 +103,30 @@
     loading = true;
     void Promise.all([
       api.get<DNSRecentResponse>('/api/v1/dns/recent').then((r) => {
+        if (cancelled) return;
         events = r.events ?? [];
         dnsCtx = r.context ?? null;
       }),
-      api.get<DevicesResponse>('/api/v1/devices').then((r) => { knownDevices = r.devices ?? []; }),
-      api.get<DNSConfigResponse>('/api/v1/dns/config').then((c) => { dnsCfg = c; }),
+      api.get<DevicesResponse>('/api/v1/devices').then((r) => { if (!cancelled) knownDevices = r.devices ?? []; }),
+      api.get<DNSConfigResponse>('/api/v1/dns/config').then((c) => { if (!cancelled) dnsCfg = c; }),
     ]).catch((err) => {
-      toast.err(err instanceof APIError ? err.message : 'Failed to load DNS events');
+      if (!cancelled) toast.err(err instanceof APIError ? err.message : 'Failed to load DNS events');
     }).finally(() => {
-      loading = false;
+      if (!cancelled) loading = false;
     });
 
     sseState = 'connecting';
     const es = new EventSource('/api/v1/dns/stream');
     es.onopen = () => {
+      if (cancelled) return;
       stopPolling();
       sseState = 'connected';
     };
     es.onerror = () => {
-      startPolling();
+      if (!cancelled) startPolling();
     };
     es.addEventListener('dns_query', (msg) => {
+      if (cancelled) return;
       stopPolling();
       sseState = 'connected';
       try {
@@ -133,6 +144,7 @@
       }
     });
     return () => {
+      cancelled = true;
       stopPolling();
       es.close();
     };

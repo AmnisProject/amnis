@@ -1,7 +1,7 @@
 <!-- Copyright (c) 2026 Amnis Project | SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api, APIError, formatBytes, formatDurationSec, formatRate } from '../lib/api';
+  import { api, APIError, formatBytes, formatDurationSec, formatRate, waitForReconnect } from '../lib/api';
   import { t } from '../lib/i18n.svelte';
   import { confirmAction, globalState, toast } from '../lib/ui.svelte';
   import Icon from '../components/Icon.svelte';
@@ -67,15 +67,7 @@
     actionBusy = true;
     try {
       await api.post(`/api/v1/service/${action}`).catch(() => null);
-      for (let i = 0; i < 14; i++) {
-        await new Promise((r) => window.setTimeout(r, 900));
-        try {
-          const probe = await fetch('/api/v1/auth/me', { credentials: 'same-origin' });
-          if (probe.ok) break;
-        } catch {
-          // waiting for daemon restart
-        }
-      }
+      await waitForReconnect(14, 900);
       if (action === 'restart') globalState.restartRequired = false;
       toast.ok(t('saved'));
       await refresh();
@@ -108,7 +100,8 @@
     for (let i = 1; i < history.length; i++) {
       const prev = history[i - 1];
       const cur = history[i];
-      const dt = Math.max(1, cur.ts - prev.ts);
+      if (cur.ts <= prev.ts) continue;
+      const dt = cur.ts - prev.ts;
       const dRx = Math.max(0, cur.vpn_rx_bytes - prev.vpn_rx_bytes) / dt;
       const dTx = Math.max(0, cur.vpn_tx_bytes - prev.vpn_tx_bytes) / dt;
       total.push(dRx + dTx);

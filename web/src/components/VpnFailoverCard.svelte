@@ -1,6 +1,6 @@
 <!-- Copyright (c) 2026 Amnis Project | SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-  import { api, APIError } from '../lib/api';
+  import { api, APIError, waitForReconnect } from '../lib/api';
   import { t } from '../lib/i18n.svelte';
   import { globalState, toast } from '../lib/ui.svelte';
   import HelpTip from './HelpTip.svelte';
@@ -27,6 +27,7 @@
   let loading = $state(true);
   let busy = $state(false);
   let applyingNow = $state(false);
+  let loadSeq = 0;
 
   const storeProfiles = $derived(profiles.filter((p) => p.source === 'store' && !p.active));
   const usesBackupProfile = $derived(mode === 'backup_profile' || mode === 'both');
@@ -47,8 +48,10 @@
   const isDirty = $derived(!loading && savedSnap !== '' && snapshot() !== savedSnap);
 
   async function load() {
+    const seq = ++loadSeq;
     try {
       const res = await api.get<FailoverResponse>('/api/v1/vpn/failover');
+      if (seq !== loadSeq) return;
       const cfg = res.config;
       enabled = !!cfg.enabled;
       mode = cfg.mode || 'relay_fallback';
@@ -63,7 +66,7 @@
     } catch {
       // non-fatal on older daemons
     } finally {
-      loading = false;
+      if (seq === loadSeq) loading = false;
     }
   }
 
@@ -82,7 +85,8 @@
         failback_interval_sec: intervalSec,
       });
       if (restartNow && res.restart_required) {
-        await api.post('/api/v1/service/restart', {});
+        await api.post('/api/v1/service/restart', {}).catch(() => null);
+        await waitForReconnect();
         globalState.restartRequired = false;
         toast.ok(t('saved'));
       } else if (res.restart_required) {

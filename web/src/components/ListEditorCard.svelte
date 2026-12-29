@@ -24,6 +24,7 @@
   let preview = $state<ListPreviewResponse | null>(null);
   let previewing = $state(false);
   let saving = $state(false);
+  let previewSeq = 0;
 
   const tagOptions = $derived.by(() => {
     const base = ['general', 'ai', 'social', 'media', 'gaming', 'dev', 'work'];
@@ -59,18 +60,22 @@
   });
 
   async function runPreview() {
+    const seq = ++previewSeq;
+    const reqKind = kind;
     previewing = true;
     preview = null;
     try {
-      const payload = kind === 'url' ? { url: url.trim() } : { content };
-      preview = await api.post<ListPreviewResponse>('/api/v1/ulm/lists/preview', payload);
-      if (kind === 'url' && preview.resolved_url) {
-        url = preview.resolved_url;
+      const payload = reqKind === 'url' ? { url: url.trim() } : { content };
+      const res = await api.post<ListPreviewResponse>('/api/v1/ulm/lists/preview', payload);
+      if (seq !== previewSeq) return;
+      preview = res;
+      if (reqKind === 'url' && res.resolved_url) {
+        url = res.resolved_url;
       }
     } catch (err) {
-      toast.err(err instanceof APIError ? err.message : 'Preview failed');
+      if (seq === previewSeq) toast.err(err instanceof APIError ? err.message : 'Preview failed');
     } finally {
-      previewing = false;
+      if (seq === previewSeq) previewing = false;
     }
   }
 
