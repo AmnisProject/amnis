@@ -5,14 +5,17 @@ package keeneticvpn
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/AmnisProject/amnis/internal/core/config"
 	"github.com/AmnisProject/amnis/internal/core/supervisor"
 	"github.com/AmnisProject/amnis/internal/platform/logger"
+	"github.com/AmnisProject/amnis/internal/platform/netstack"
 	"github.com/AmnisProject/amnis/internal/platform/rci"
 	"github.com/AmnisProject/amnis/pkg/parsers"
 )
@@ -52,10 +55,10 @@ func (p *NativeProvisioner) interfaceDescription(cfg *parsers.TransportConfig) s
 	return AmnisVPNDescription + ":" + tag
 }
 
-func (p *NativeProvisioner) resolveOrAllocateRCIInterface(ctx context.Context, expectedDesc string) (string, error) {
+func (p *NativeProvisioner) resolveOrAllocateRCIInterface(ctx context.Context, expectedDesc string) (id string, reused bool, err error) {
 	ifaces, err := p.client.GetInterfaces(ctx)
 	if err != nil {
-		return "", fmt.Errorf("list interfaces: %w", err)
+		return "", false, fmt.Errorf("list interfaces: %w", err)
 	}
 
 	used := make(map[int]bool, len(ifaces))
@@ -70,21 +73,21 @@ func (p *NativeProvisioner) resolveOrAllocateRCIInterface(ctx context.Context, e
 		}
 		desc := strings.TrimSpace(iface.Description)
 		if desc == expectedDesc {
-			return iface.ID, nil
+			return iface.ID, true, nil
 		}
 		if desc == AmnisVPNDescription && legacyFallback == "" && strings.HasPrefix(iface.ID, TypeWireguard) {
 			legacyFallback = iface.ID
 		}
 	}
 	if legacyFallback != "" {
-		return legacyFallback, nil
+		return legacyFallback, true, nil
 	}
 	for idx := range 256 {
 		if !used[idx] {
-			return fmt.Sprintf("%s%d", TypeWireguard, idx), nil
+			return fmt.Sprintf("%s%d", TypeWireguard, idx), false, nil
 		}
 	}
-	return "", fmt.Errorf("no free %s interface index available", TypeWireguard)
+	return "", false, fmt.Errorf("no free %s interface index available", TypeWireguard)
 }
 
 func wireguardIndex(iface *rci.InterfaceStatus) (int, bool) {
@@ -101,39 +104,13 @@ func wireguardIndex(iface *rci.InterfaceStatus) (int, bool) {
 
 // Stop removes the tunnel and cleans up the PBR data plane.
 func (p *NativeProvisioner) Stop(ctx context.Context) error {
-	p.updateStatus(supervisor.StatusInactive)
+	p.mu.Lock()
+	p.status = supervisor.StatusInactive
+	p.startedAt = time.Time{}
+	p.liveHandshake = false
+	p.provisionedSig = ""
+	p.mu.Unlock()
 	return p.Teardown(ctx)
-}
-
-// Probe verifies tunnel connectivity via RCI interface state.
-func (p *NativeProvisioner) Probe(ctx context.Context) error {
-	p.mu.RLock()
-	cfg := p.cfg
-	ifaceName := p.rciIfaceName
-	p.mu.RUnlock()
-	if cfg == nil {
-		return nil
-	}
-
-	ifaces, err := p.client.GetInterfaces(ctx)
-	if err != nil {
-		return fmt.Errorf("vpn: probe failed to get interfaces: %w", err)
-	}
-
-	expectedDesc := p.interfaceDescription(cfg)
-	for i := range ifaces {
-		if (ifaceName != "" && ifaces[i].ID == ifaceName) ||
-			(ifaceName == "" && IsAmnisOwned(&ifaces[i]) && strings.TrimSpace(ifaces[i].Description) == expectedDesc) {
-			if !ifaces[i].Connected.Value() {
-				return fmt.Errorf("vpn: interface %s is disconnected", ifaces[i].ID)
-			}
-			return nil
-		}
-	}
-	if ifaceName == "" {
-		ifaceName = expectedDesc
-	}
-	return fmt.Errorf("vpn: interface %s not found", ifaceName)
 }
 
 // Teardown cleans up both PBR data plane rules and the Amnis-owned RCI WireGuard interface for this provisioner.
@@ -210,4 +187,47 @@ func (p *NativeProvisioner) resolveKernelInterface(ctx context.Context, rciName 
 		}
 	}
 	return rciName
+}
+
+// ReconcilePBR re-applies kernel PBR rules without recreating the RCI tunnel interface.
+func (p *NativeProvisioner) ReconcilePBR(ctx context.Context) error {
+	p.mu.RLock()
+	cfg := p.cfg
+	rciName := p.rciIfaceName
+	kIface := p.kernelIface
+	p.mu.RUnlock()
+	if cfg == nil {
+		return errors.New("vpn: cannot reconcile PBR without configuration")
+	}
+	if kIface == "" && rciName != "" {
+		kIface = p.resolveKernelInterface(ctx, rciName)
+	}
+	if kIface == "" {
+		return errors.New("vpn: cannot reconcile PBR before interface allocation")
+	}
+	return p.applyPBR(ctx, kIface)
+}
+
+func (p *NativeProvisioner) applyPBR(ctx context.Context, kernelIface string) error {
+	p.mu.RLock()
+	routeID := p.routeID
+	p.mu.RUnlock()
+	pol := config.ResolveRoutePolicy(routeID)
+	pbrCfg := netstack.PBRConfig{
+		TableID:   pol.TableID,
+		Fwmark:    pol.Fwmark,
+		Priority:  pol.Priority,
+		Interface: kernelIface,
+		IPSetName: pol.IPSetName,
+	}
+	if err := p.net.PBR().Apply(ctx, pbrCfg); err != nil {
+		return fmt.Errorf("vpn: pbr configuration failed: %w", err)
+	}
+	return nil
+}
+
+func (p *NativeProvisioner) updateStatus(s supervisor.ServiceStatus) {
+	p.mu.Lock()
+	p.status = s
+	p.mu.Unlock()
 }

@@ -5,11 +5,15 @@ package keeneticvpn
 
 import (
 	"context"
+	"errors"
 	"testing"
+	"time"
 
 	"github.com/AmnisProject/amnis/internal/core/supervisor"
+	"github.com/AmnisProject/amnis/internal/core/vpn"
 	"github.com/AmnisProject/amnis/internal/platform/logger"
 	"github.com/AmnisProject/amnis/internal/platform/rci"
+	"github.com/AmnisProject/amnis/internal/platform/rci/flex"
 	"github.com/AmnisProject/amnis/internal/testutil/netstacktest"
 	"github.com/AmnisProject/amnis/internal/testutil/rcitest"
 	"github.com/AmnisProject/amnis/pkg/parsers"
@@ -256,5 +260,75 @@ func TestNativeProvisioner_VerifyAppliedASC_FailsFastOnMissingASC_BUG07(t *testi
 	}
 	if err := p.Start(context.Background()); err != nil {
 		t.Fatalf("expected Start to succeed when wireguard.asc persisted, got: %v", err)
+	}
+}
+
+func TestNativeProvisioner_ProbeHandshakeAndCleanPeerRecreate_A1(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+	base := rcitest.NewMockClient()
+	var deleted []string
+	var snapshot []rci.InterfaceStatus
+	base.GetInterfacesFunc = func(_ context.Context) ([]rci.InterfaceStatus, error) {
+		return []rci.InterfaceStatus{
+			{ID: "Wireguard1", Type: TypeWireguard, Index: 1, Description: AmnisVPNDescription + ":default"},
+		}, nil
+	}
+	base.GetInterfaceSnapshotFunc = func(_ context.Context) ([]rci.InterfaceStatus, error) {
+		return snapshot, nil
+	}
+	base.DeleteInterfaceFunc = func(_ context.Context, name string) error {
+		deleted = append(deleted, name)
+		return nil
+	}
+	stack := netstacktest.NewMockManager()
+	p := NewNativeProvisioner("default", base, stack, logger.NewDiscard())
+	p.nowFn = func() time.Time { return now }
+
+	primary := &parsers.TransportConfig{
+		Protocol: parsers.ProtoAWG,
+		Endpoint: "198.51.100.1:443",
+		Auth:     map[string]string{"PublicKey": "primary-key"},
+	}
+	p.SetConfig(primary)
+	if err := p.Start(context.Background()); err != nil {
+		t.Fatalf("Start(primary): %v", err)
+	}
+
+	// Connected interface with fresh peer handshake -> healthy + HasLiveHandshake()==true.
+	snapshot = []rci.InterfaceStatus{{
+		ID: "Wireguard1", Type: TypeWireguard, Index: 1, Connected: flex.Bool(true),
+		Wireguard: &rci.WGStatus{Peer: []rci.WGPeerStatus{{LastHandshake: 15, Online: flex.Bool(true)}}},
+	}}
+	if err := p.Probe(context.Background()); err != nil {
+		t.Fatalf("expected healthy Probe, got: %v", err)
+	}
+	if !p.HasLiveHandshake() {
+		t.Fatal("expected HasLiveHandshake() == true after fresh RCI handshake")
+	}
+
+	// Connected interface whose peer handshake went stale (>4m) -> MUST fail with ErrStaleHandshake.
+	snapshot[0].Wireguard.Peer[0].LastHandshake = 310
+	snapshot[0].Wireguard.Peer[0].Online = flex.Bool(false)
+	err := p.Probe(context.Background())
+	if !errors.Is(err, vpn.ErrStaleHandshake) {
+		t.Fatalf("expected ErrStaleHandshake on stale native peer, got: %v", err)
+	}
+	if p.HasLiveHandshake() {
+		t.Fatal("expected HasLiveHandshake() == false on stale native peer")
+	}
+
+	// Switching to backup profile with a different PublicKey MUST delete Wireguard1 before EnsureInterface.
+	backup := &parsers.TransportConfig{
+		Protocol: parsers.ProtoAWG,
+		Endpoint: "203.0.113.2:443",
+		Auth:     map[string]string{"PublicKey": "backup-key"},
+	}
+	p.SetConfig(backup)
+	if err := p.Start(context.Background()); err != nil {
+		t.Fatalf("Start(backup): %v", err)
+	}
+	if len(deleted) != 1 || deleted[0] != "Wireguard1" {
+		t.Fatalf("expected Wireguard1 deleted before switching peer key, got deleted=%v", deleted)
 	}
 }

@@ -181,3 +181,79 @@ func TestFailoverControllerSwitchCooldownAndAutoFailback(t *testing.T) {
 		t.Fatalf("expected slot preserved on failed switch, got %+v", st)
 	}
 }
+
+type fakeHandshakeTarget struct {
+	fakeFailoverTarget
+	liveByEndpoint map[string]bool
+}
+
+func (f *fakeHandshakeTarget) HasLiveHandshake() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.cfg == nil {
+		return false
+	}
+	return f.liveByEndpoint[f.cfg.Endpoint]
+}
+
+func TestFailoverController_FailbackRevertsWhenPrimaryDead_A1(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+	target := &fakeHandshakeTarget{
+		liveByEndpoint: map[string]bool{
+			"198.51.100.1:443": false, // primary dead
+			"203.0.113.2:443":  true,  // backup healthy
+		},
+	}
+	slots := []FailoverSlot{
+		{Kind: "primary_direct", Profile: "main.conf", Endpoint: "198.51.100.1:443", Config: &parsers.TransportConfig{Endpoint: "198.51.100.1:443"}},
+		{Kind: "backup_profile", Profile: "backup.conf", Endpoint: "203.0.113.2:443", Config: &parsers.TransportConfig{Endpoint: "203.0.113.2:443"}},
+	}
+	foCfg := config.FailoverConfig{
+		Enabled:             true,
+		Mode:                config.FailoverModeBoth,
+		BackupProfile:       "backup.conf",
+		FailThreshold:       1,
+		CooldownSec:         60,
+		AutoFailback:        true,
+		FailbackIntervalSec: 300,
+	}
+
+	ctrl := NewFailoverController(target, foCfg, slots, logger.NewDiscard())
+	ctrl.nowFn = func() time.Time { return now }
+	ctrl.failbackVerifyTimeout = 15 * time.Millisecond
+	ctrl.failbackPollInterval = 5 * time.Millisecond
+
+	ctx := context.Background()
+	_ = ctrl.Start(ctx)
+	target.probeErr = ErrStaleHandshake
+	_ = ctrl.Probe(ctx)
+	if err := ctrl.Recover(ctx); err != nil {
+		t.Fatalf("Recover to backup: %v", err)
+	}
+	if st := ctrl.State(); st.ActiveKind != "backup_profile" {
+		t.Fatalf("expected backup_profile, got %+v", st)
+	}
+
+	// Backup is healthy; failback interval elapses, primary STILL has no handshake -> MUST revert to backup.
+	target.probeErr = nil
+	now = now.Add(301 * time.Second)
+	if err := ctrl.Probe(ctx); err != nil {
+		t.Fatalf("Probe on backup: %v", err)
+	}
+	if st := ctrl.State(); st.ActiveKind != "backup_profile" || !st.FailoverActive {
+		t.Fatalf("expected failback to revert to backup_profile when primary has no handshake, got %+v", st)
+	}
+
+	// Now primary recovers -> next failback window switches back to primary_direct.
+	target.mu.Lock()
+	target.liveByEndpoint["198.51.100.1:443"] = true
+	target.mu.Unlock()
+	now = now.Add(301 * time.Second)
+	if err := ctrl.Probe(ctx); err != nil {
+		t.Fatalf("Probe after primary recovery: %v", err)
+	}
+	if st := ctrl.State(); st.ActiveKind != "primary_direct" || st.FailoverActive {
+		t.Fatalf("expected failback to primary_direct once handshake is live, got %+v", st)
+	}
+}

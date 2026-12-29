@@ -34,19 +34,21 @@ var (
 
 // FailoverController wraps a VPN FailoverTarget with anti-flap multi-path failover and optional auto-failback.
 type FailoverController struct {
-	mu                  sync.RWMutex
-	opMu                sync.Mutex
-	inner               FailoverTarget
-	cfg                 config.FailoverConfig
-	slots               []FailoverSlot
-	activeIdx           int
-	consecutiveFailures int
-	sameSlotRestarted   bool
-	switchCount         int
-	lastSwitchAt        time.Time
-	lastReason          string
-	log                 *logger.Logger
-	nowFn               func() time.Time
+	mu                    sync.RWMutex
+	opMu                  sync.Mutex
+	inner                 FailoverTarget
+	cfg                   config.FailoverConfig
+	slots                 []FailoverSlot
+	activeIdx             int
+	consecutiveFailures   int
+	sameSlotRestarted     bool
+	switchCount           int
+	lastSwitchAt          time.Time
+	lastReason            string
+	log                   *logger.Logger
+	nowFn                 func() time.Time
+	failbackVerifyTimeout time.Duration
+	failbackPollInterval  time.Duration
 }
 
 // NewFailoverController wraps inner with the ordered candidate slots and failover policy.
@@ -191,6 +193,10 @@ func (c *FailoverController) Recover(ctx context.Context) error {
 			lastErr = fmt.Errorf("vpn-failover: switch to %s (%s) failed: %w", next.Kind, next.Endpoint, err)
 			continue
 		}
+		if step < len(slots)-1 && !c.verifySlotHandshake(ctx) {
+			lastErr = fmt.Errorf("vpn-failover: candidate %s (%s) has no live handshake", next.Kind, next.Endpoint)
+			continue
+		}
 		c.mu.Lock()
 		c.activeIdx = nextIdx
 		c.switchCount++
@@ -206,41 +212,4 @@ func (c *FailoverController) Recover(ctx context.Context) error {
 	c.inner.SetConfig(prev.Config)
 	_ = c.inner.Start(ctx)
 	return lastErr
-}
-
-func (c *FailoverController) tryFailback(ctx context.Context) {
-	c.opMu.Lock()
-	defer c.opMu.Unlock()
-	c.mu.Lock()
-	prevIdx := c.activeIdx
-	primary := c.slots[0]
-	prev := c.slots[prevIdx]
-	now := c.now()
-	c.lastSwitchAt = now
-	c.mu.Unlock()
-
-	c.log.Info("attempting automatic failback to primary VPN slot",
-		slog.String(logger.KeyOp, "failover"),
-		slog.String(logger.KeyService, c.ID()),
-		slog.String("slot", primary.Kind),
-		slog.String(logger.KeyEndpoint, primary.Endpoint))
-
-	c.inner.SetConfig(primary.Config)
-	if err := c.inner.Start(ctx); err != nil {
-		c.log.Warn("automatic failback failed; restoring standby slot",
-			slog.String(logger.KeyOp, "failover"),
-			slog.String("slot", prev.Kind),
-			slog.Any(logger.KeyError, err))
-		c.inner.SetConfig(prev.Config)
-		_ = c.inner.Start(ctx)
-		return
-	}
-
-	c.mu.Lock()
-	c.activeIdx = 0
-	c.switchCount++
-	c.consecutiveFailures = 0
-	c.sameSlotRestarted = false
-	c.lastReason = "auto-failback"
-	c.mu.Unlock()
 }

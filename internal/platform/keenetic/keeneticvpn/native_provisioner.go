@@ -12,7 +12,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/AmnisProject/amnis/internal/core/config"
 	"github.com/AmnisProject/amnis/internal/core/supervisor"
 	"github.com/AmnisProject/amnis/internal/core/vpn"
 	"github.com/AmnisProject/amnis/internal/platform/logger"
@@ -36,15 +35,21 @@ const (
 
 // NativeProvisioner manages a native KeeneticOS 5.2+ AmneziaWG 3.1+ tunnel via HTTP RCI and Netlink PBR.
 type NativeProvisioner struct {
-	mu           sync.RWMutex
-	client       rci.KeeneticClient
-	net          netstack.Manager
-	log          *logger.Logger
-	serviceID    string
-	routeID      uint32
-	rciIfaceName string
-	kernelIface  string
-	onRefresh    func(context.Context)
+	mu             sync.RWMutex
+	client         rci.KeeneticClient
+	net            netstack.Manager
+	log            *logger.Logger
+	serviceID      string
+	routeID        uint32
+	rciIfaceName   string
+	kernelIface    string
+	onRefresh      func(context.Context)
+	startedAt      time.Time
+	liveHandshake  bool
+	provisionedSig string
+	maxStale       time.Duration
+	startupGrace   time.Duration
+	nowFn          func() time.Time
 
 	status supervisor.ServiceStatus
 	cfg    *parsers.TransportConfig
@@ -157,7 +162,7 @@ func (p *NativeProvisioner) Provision(ctx context.Context, cfg *parsers.Transpor
 	}
 
 	desc := p.interfaceDescription(cfg)
-	ifaceName, err := p.resolveOrAllocateRCIInterface(ctx, desc)
+	ifaceName, reused, err := p.resolveOrAllocateRCIInterface(ctx, desc)
 	if err != nil {
 		return fmt.Errorf("vpn: failed to allocate RCI interface: %w", err)
 	}
@@ -170,6 +175,10 @@ func (p *NativeProvisioner) Provision(ctx context.Context, cfg *parsers.Transpor
 		slog.String(logger.KeyIface, ifaceName))
 
 	rciCfg := p.mapToRCIConfig(ifaceName, cfg)
+	newSig := configFingerprint(rciCfg)
+	if err := p.recreateInterfaceIfNeeded(ctx, ifaceName, newSig, rciCfg, reused); err != nil {
+		return err
+	}
 	if err := p.client.EnsureInterface(ctx, rciCfg); err != nil {
 		return fmt.Errorf("vpn: failed to ensure interface via RCI: %w", err)
 	}
@@ -184,6 +193,7 @@ func (p *NativeProvisioner) Provision(ctx context.Context, cfg *parsers.Transpor
 	waitCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	if err := p.net.Network().WaitInterface(waitCtx, kernelIface); err != nil {
+		p.rollbackProvision(ctx, ifaceName)
 		return fmt.Errorf("vpn: kernel interface sync failed for %s: %w", kernelIface, err)
 	}
 
@@ -195,55 +205,19 @@ func (p *NativeProvisioner) Provision(ctx context.Context, cfg *parsers.Transpor
 	}
 
 	if err := p.applyPBR(ctx, kernelIface); err != nil {
+		p.rollbackProvision(ctx, ifaceName)
 		return err
 	}
+
+	p.mu.Lock()
+	p.startedAt = p.now()
+	p.liveHandshake = false
+	p.provisionedSig = newSig
+	p.mu.Unlock()
 
 	p.log.Info("native VPN successfully provisioned",
 		slog.String(logger.KeyOp, logger.OpProvision),
 		slog.String(logger.KeyIface, kernelIface),
 		slog.Duration(logger.KeyTook, time.Since(start)))
 	return nil
-}
-
-// ReconcilePBR re-applies kernel PBR rules without recreating the RCI tunnel interface.
-func (p *NativeProvisioner) ReconcilePBR(ctx context.Context) error {
-	p.mu.RLock()
-	cfg := p.cfg
-	rciName := p.rciIfaceName
-	kIface := p.kernelIface
-	p.mu.RUnlock()
-	if cfg == nil {
-		return errors.New("vpn: cannot reconcile PBR without configuration")
-	}
-	if kIface == "" && rciName != "" {
-		kIface = p.resolveKernelInterface(ctx, rciName)
-	}
-	if kIface == "" {
-		return errors.New("vpn: cannot reconcile PBR before interface allocation")
-	}
-	return p.applyPBR(ctx, kIface)
-}
-
-func (p *NativeProvisioner) applyPBR(ctx context.Context, kernelIface string) error {
-	p.mu.RLock()
-	routeID := p.routeID
-	p.mu.RUnlock()
-	pol := config.ResolveRoutePolicy(routeID)
-	pbrCfg := netstack.PBRConfig{
-		TableID:   pol.TableID,
-		Fwmark:    pol.Fwmark,
-		Priority:  pol.Priority,
-		Interface: kernelIface,
-		IPSetName: pol.IPSetName,
-	}
-	if err := p.net.PBR().Apply(ctx, pbrCfg); err != nil {
-		return fmt.Errorf("vpn: pbr configuration failed: %w", err)
-	}
-	return nil
-}
-
-func (p *NativeProvisioner) updateStatus(s supervisor.ServiceStatus) {
-	p.mu.Lock()
-	p.status = s
-	p.mu.Unlock()
 }
