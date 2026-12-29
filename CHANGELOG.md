@@ -4,6 +4,20 @@ All notable changes to **Amnis** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.20] - 2026-12-30
+
+### Added
+- **Rolling 24-Hour VPN Traffic Window & Router Host Telemetry (`internal/core/telemetry/`, `internal/core/devices/`)**:
+  - Added a 24-hour rolling hourly ring in `telemetry.VPNProvider` (`vpn_rx_24h_bytes`, `vpn_tx_24h_bytes`) and `devices.ConntrackAccountant` (`conntrack_window.go`) so both Dashboard **VPN Traffic** totals and **Top VPN Consumers (24h)** share the same 24-hour window as **Top DNS Clients (24h)** with zero Flash writes.
+  - Added router host uptime (`system_uptime` from `/proc/uptime`) and `cpu_cores` (`runtime.NumCPU()`) to `SystemSnapshot`.
+
+### Changed
+- **Clearer Router Resources & Compact Failover Form (`web/src/pages/Dashboard.svelte`, `web/src/components/VpnFailoverCard.svelte`, `web/public/sw.js`)**:
+  - Clarified **Router Resources** tiles: **Amnis Uptime** now displays the daemon uptime with `Router: <uptime>` underneath; **CPU Load** adds `1m · 5m · 15m · <N> cores` and a contextual `<HelpTip>`; **Router RAM** aligns used MB, percentage, and bar fill with free MB in the header.
+  - Compacted **Multi-Tunnel & Relay Auto-Failover** numeric inputs (`Fail threshold`, `Cooldown`, and inline `Auto-failback every [N] min`) into a single responsive tuning bar with fixed-width inputs and units instead of stretching short numbers across full 3-column tracks; bumped Service Worker cache to `amnis-shell-v9`.
+
+---
+
 ## [1.2.19] - 2026-12-30
 
 ### Added
