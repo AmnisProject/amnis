@@ -152,7 +152,6 @@
             <option value="backup_profile">{t('foModeBackup')}</option>
             <option value="both">{t('foModeBoth')}</option>
           </select>
-          <span class="hint">{t('foModeHint')}</span>
         </label>
 
         <label class="field">
@@ -163,51 +162,59 @@
               <option value={p.name}>{p.name}</option>
             {/each}
           </select>
-          <span class="hint">
-            {#if !usesBackupProfile}
-              {t('foBackupUnusedHint')}
-            {:else if storeProfiles.length === 0}
-              {t('foBackupNeedSecond')}
-            {:else}
-              {t('foChainBackup')}: {backupProfile || '—'}
-            {/if}
-          </span>
+          {#if !usesBackupProfile}
+            <span class="hint">{t('foBackupUnusedHint')}</span>
+          {:else if storeProfiles.length === 0}
+            <span class="hint">{t('foBackupNeedSecond')}</span>
+          {/if}
         </label>
       </div>
 
-      <div class="grid grid-3">
-        <label class="field">
-          <span class="field-label">
-            <span>{t('foThreshold')}</span>
+      <div class="panel fo-tuning">
+        <div class="fo-param">
+          <label class="fo-lbl" for="fo-threshold">
+            <span>{t('foThresholdShort')}</span>
             <HelpTip text={t('foThresholdHint')} label={t('foThreshold')} />
+          </label>
+          <span class="fo-num-wrap">
+            <input id="fo-threshold" class="mono fo-num" type="number" min="1" max="20" bind:value={threshold} />
+            <span class="muted fo-unit">{t('foUnitProbes')}</span>
           </span>
-          <input class="mono" type="number" min="1" max="20" bind:value={threshold} />
-          <span class="hint">{t('foThresholdHint')}</span>
-        </label>
+        </div>
 
-        <label class="field">
-          <span class="field-label">
-            <span>{t('foCooldown')}</span>
+        <div class="fo-param">
+          <label class="fo-lbl" for="fo-cooldown">
+            <span>{t('foCooldownShort')}</span>
             <HelpTip text={t('foCooldownHint')} label={t('foCooldown')} />
+          </label>
+          <span class="fo-num-wrap">
+            <input id="fo-cooldown" class="mono fo-num" type="number" min="10" max="3600" bind:value={cooldown} />
+            <span class="muted fo-unit">{t('foUnitSec')}</span>
           </span>
-          <input class="mono" type="number" min="10" max="3600" bind:value={cooldown} />
-          <span class="hint">{t('foCooldownHint')}</span>
-        </label>
+        </div>
 
-        <label class="field">
-          <span class="field-label">
-            <span>{t('foFailbackIntervalMin')}</span>
+        <span class="fo-sep" aria-hidden="true"></span>
+
+        <div class="fo-param fo-param-failback">
+          <label class="check fo-failback">
+            <input type="checkbox" bind:checked={autoFailback} />
+            <span>{t('foFailbackEvery')}</span>
+          </label>
+          <span class="fo-num-wrap">
+            <input
+              aria-label={t('foFailbackIntervalMin')}
+              class="mono fo-num"
+              type="number"
+              min="1"
+              max="1440"
+              bind:value={failbackMinutes}
+              disabled={!autoFailback}
+            />
+            <span class="muted fo-unit">{t('foUnitMin')}</span>
             <HelpTip text={t('foFailbackHint')} label={t('foFailbackIntervalMin')} />
           </span>
-          <input class="mono" type="number" min="1" max="1440" bind:value={failbackMinutes} disabled={!autoFailback} />
-          <span class="hint">{t('foFailbackHint')}</span>
-        </label>
+        </div>
       </div>
-
-      <label class="check">
-        <input type="checkbox" bind:checked={autoFailback} />
-        <span>{t('foAutoFailback')}</span>
-      </label>
     {/if}
 
     <div class="between" style="padding-top: 4px; border-top: 1px solid var(--border-subtle);">
@@ -237,5 +244,67 @@
     font-size: 12px;
     background: var(--bg-inset);
     border: 1px solid var(--border);
+  }
+  .fo-tuning {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 18px;
+    padding: 10px 12px;
+  }
+  .fo-param {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .fo-lbl {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12.5px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .fo-failback {
+    font-size: 13px;
+  }
+  .fo-num-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .fo-num {
+    width: 74px !important;
+    min-height: 32px !important;
+    padding: 4px 8px !important;
+    text-align: right;
+  }
+  .fo-unit {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .fo-sep {
+    width: 1px;
+    height: 22px;
+    background: var(--border);
+  }
+  @media (max-width: 720px) {
+    .fo-tuning {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+    }
+    .fo-param {
+      justify-content: space-between;
+    }
+    .fo-sep {
+      width: 100%;
+      height: 1px;
+    }
+    .fo-num {
+      width: 82px !important;
+      min-height: 38px !important;
+    }
   }
 </style>

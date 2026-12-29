@@ -46,6 +46,7 @@ type VPNProvider struct {
 	mu         sync.RWMutex
 	state      VPNTunnelState
 	lastUpdate time.Time
+	window24h  vpnTrafficWindow
 }
 
 // NewVPNProvider returns a provider backed by an optional platform TunnelProbe with local userspace awg fallback.
@@ -74,6 +75,10 @@ func (p *VPNProvider) Provide(ctx context.Context, s *Snapshot) {
 		}
 	}
 
+	p.mu.RLock()
+	rx24h, tx24h := p.window24h.Sum24h(time.Now())
+	p.mu.RUnlock()
+
 	s.Network.VPNActive = state.Active
 	s.Network.VPNProtocol = state.Protocol
 	s.Network.VPNEndpoint = state.Endpoint
@@ -81,6 +86,8 @@ func (p *VPNProvider) Provide(ctx context.Context, s *Snapshot) {
 	s.Network.VPNHandshakeAge = state.HandshakeAge
 	s.Network.VPNRxBytes = state.RxBytes
 	s.Network.VPNTxBytes = state.TxBytes
+	s.Network.VPNRx24hBytes = rx24h
+	s.Network.VPNTx24hBytes = tx24h
 }
 
 func (p *VPNProvider) refresh(parent context.Context) (VPNTunnelState, bool) {
@@ -113,9 +120,13 @@ func (p *VPNProvider) refresh(parent context.Context) (VPNTunnelState, bool) {
 		return VPNTunnelState{}, false
 	}
 
+	now := time.Now()
 	p.mu.Lock()
 	p.state = state
-	p.lastUpdate = time.Now()
+	p.lastUpdate = now
+	if state.Active {
+		p.window24h.Observe(now, state.Iface, state.RxBytes, state.TxBytes)
+	}
 	p.mu.Unlock()
 
 	return state, true

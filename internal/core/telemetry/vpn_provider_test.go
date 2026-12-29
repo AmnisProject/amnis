@@ -99,3 +99,28 @@ func TestNormalizeHandshakeAge_RelativeSecondsAndUnixEpoch(t *testing.T) {
 		t.Errorf("NormalizeHandshakeAge(unix -45s) = %v, want ~45s", got)
 	}
 }
+
+func TestVPNTrafficWindow_Rolling24hAndReset(t *testing.T) {
+	t.Parallel()
+	var w vpnTrafficWindow
+	t0 := time.Date(2026, 12, 30, 10, 15, 0, 0, time.UTC)
+
+	// Initial sample sets baseline without adding historical lifetime bytes.
+	w.Observe(t0, "nwg0", 10_000, 2_000)
+	if rx, tx := w.Sum24h(t0); rx != 0 || tx != 0 {
+		t.Fatalf("baseline Sum24h = (%d,%d), want (0,0)", rx, tx)
+	}
+
+	// Normal delta in hour 10.
+	w.Observe(t0.Add(5*time.Minute), "nwg0", 15_000, 3_500)
+	// Counter reset (interface recreated) in hour 11.
+	w.Observe(t0.Add(time.Hour), "nwg0", 1_000, 200)
+	if rx, tx := w.Sum24h(t0.Add(time.Hour)); rx != 6_000 || tx != 1_700 {
+		t.Fatalf("Sum24h after reset = (%d,%d), want (6000,1700)", rx, tx)
+	}
+
+	// 25 hours after t0 -> hour 10 bucket must expire, keeping only hour 11 bucket.
+	if rx, tx := w.Sum24h(t0.Add(24 * time.Hour)); rx != 1_000 || tx != 200 {
+		t.Fatalf("Sum24h after 24h expiry = (%d,%d), want (1000,200)", rx, tx)
+	}
+}

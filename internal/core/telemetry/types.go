@@ -45,6 +45,8 @@ type NetworkSnapshot struct {
 	VPNHandshakeAge time.Duration `json:"vpn_handshake_age_ns,omitempty"`
 	VPNRxBytes      uint64        `json:"vpn_rx_bytes"`
 	VPNTxBytes      uint64        `json:"vpn_tx_bytes"`
+	VPNRx24hBytes   uint64        `json:"vpn_rx_24h_bytes"`
+	VPNTx24hBytes   uint64        `json:"vpn_tx_24h_bytes"`
 
 	VPNActive   bool   `json:"vpn_active"`
 	VPNProtocol string `json:"vpn_protocol"`
@@ -94,8 +96,9 @@ type IntelSnapshot struct {
 
 // SystemSnapshot provides router and Amnis daemon process metrics.
 type SystemSnapshot struct {
-	// Uptime is int64-backed; kept first for 8-byte alignment on MIPS32.
-	Uptime time.Duration `json:"uptime"`
+	// 64-bit fields kept first for 8-byte alignment on MIPS32.
+	Uptime       time.Duration `json:"uptime"`
+	SystemUptime time.Duration `json:"system_uptime,omitempty"`
 
 	MemoryUsedMB int       `json:"memory_used_mb"`
 	MemoryFreeMB int       `json:"memory_free_mb"`
@@ -103,6 +106,7 @@ type SystemSnapshot struct {
 	GoHeapKB     int       `json:"go_heap_kb"`
 	GoSysKB      int       `json:"go_sys_kb"`
 	Goroutines   int       `json:"goroutines"`
+	CPUCores     int       `json:"cpu_cores,omitempty"`
 	LoadAverage  []float64 `json:"load_average"`
 }
 

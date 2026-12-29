@@ -7,7 +7,6 @@ import (
 	"bufio"
 	"context"
 	"io"
-	"maps"
 	"os"
 	"strconv"
 	"strings"
@@ -53,7 +52,7 @@ type ConntrackAccountant struct {
 	gen         uint64
 	lastSampled time.Time
 	flows       map[ctFlowKey]ctFlowState
-	totals      map[string]TrafficStats
+	window      conntrackTrafficWindow
 }
 
 // NewConntrackAccountant constructs a conntrack VPN traffic accumulator for path.
@@ -67,7 +66,6 @@ func NewConntrackAccountant(path string) *ConntrackAccountant {
 		minMark: config.DefaultFwmark,
 		maxMark: config.DefaultFwmark + config.MaxRouteID - 1,
 		flows:   make(map[ctFlowKey]ctFlowState, 128),
-		totals:  make(map[string]TrafficStats, 32),
 	}
 }
 
@@ -118,9 +116,7 @@ func (c *ConntrackAccountant) ReadDeviceAccounting(_ context.Context) (map[strin
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	out := make(map[string]TrafficStats, len(c.totals))
-	maps.Copy(out, c.totals)
-	return out, nil
+	return c.window.Totals24h(time.Now()), nil
 }
 
 // Sample reads the conntrack table once and folds byte deltas for Amnis-marked flows into totals.
@@ -139,6 +135,7 @@ func (c *ConntrackAccountant) sampleReader(r io.Reader) error {
 
 	c.gen++
 	gen := c.gen
+	now := time.Now()
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 8*1024), 64*1024)
 	for sc.Scan() {
@@ -172,10 +169,7 @@ func (c *ConntrackAccountant) sampleReader(r io.Reader) error {
 			if devKey == "" {
 				devKey = flow.key.src
 			}
-			st := c.totals[devKey]
-			st.VPNTxBytes += dtx
-			st.VPNRxBytes += drx
-			c.totals[devKey] = st
+			c.window.Add(now, devKey, drx, dtx)
 		}
 	}
 	if err := sc.Err(); err != nil {
@@ -186,7 +180,7 @@ func (c *ConntrackAccountant) sampleReader(r io.Reader) error {
 			delete(c.flows, k)
 		}
 	}
-	c.lastSampled = time.Now()
+	c.lastSampled = now
 	return nil
 }
 

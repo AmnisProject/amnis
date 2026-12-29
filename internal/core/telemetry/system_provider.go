@@ -17,6 +17,7 @@ import (
 const (
 	defaultMeminfoPath = "/proc/meminfo"
 	defaultLoadavgPath = "/proc/loadavg"
+	defaultUptimePath  = "/proc/uptime"
 	defaultStatusPath  = "/proc/self/status"
 )
 
@@ -24,6 +25,7 @@ const (
 type SystemProvider struct {
 	meminfoPath string
 	loadavgPath string
+	uptimePath  string
 	bootTime    time.Time
 }
 
@@ -32,6 +34,7 @@ func NewSystemProvider() *SystemProvider {
 	return &SystemProvider{
 		meminfoPath: defaultMeminfoPath,
 		loadavgPath: defaultLoadavgPath,
+		uptimePath:  defaultUptimePath,
 		bootTime:    time.Now(),
 	}
 }
@@ -48,12 +51,16 @@ func (p *SystemProvider) Provide(_ context.Context, s *Snapshot) {
 	if la, ok := p.readLoadAvg(); ok {
 		s.System.LoadAverage = la
 	}
+	if up, ok := p.readSystemUptime(); ok {
+		s.System.SystemUptime = up
+	}
 	s.System.ProcRSSKB = readProcRSS()
 	var ms runtime.MemStats
 	runtime.ReadMemStats(&ms)
 	s.System.GoHeapKB = uint64ToInt(ms.Alloc / 1024)
 	s.System.GoSysKB = uint64ToInt(ms.Sys / 1024)
 	s.System.Goroutines = runtime.NumGoroutine()
+	s.System.CPUCores = runtime.NumCPU()
 	s.System.Uptime = time.Since(p.bootTime)
 }
 
@@ -141,4 +148,23 @@ func (p *SystemProvider) readLoadAvg() ([]float64, bool) {
 		out[i] = v
 	}
 	return out, true
+}
+
+func (p *SystemProvider) readSystemUptime() (time.Duration, bool) {
+	if p.uptimePath == "" {
+		return 0, false
+	}
+	data, err := os.ReadFile(p.uptimePath)
+	if err != nil {
+		return 0, false
+	}
+	fields := strings.Fields(string(data))
+	if len(fields) == 0 {
+		return 0, false
+	}
+	secs, err := strconv.ParseFloat(fields[0], 64)
+	if err != nil || secs <= 0 {
+		return 0, false
+	}
+	return time.Duration(secs * float64(time.Second)), true
 }

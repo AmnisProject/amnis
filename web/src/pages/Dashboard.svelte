@@ -4,6 +4,7 @@
   import { api, APIError, formatBytes, formatDurationSec, formatRate, waitForReconnect } from '../lib/api';
   import { t } from '../lib/i18n.svelte';
   import { confirmAction, globalState, toast } from '../lib/ui.svelte';
+  import HelpTip from '../components/HelpTip.svelte';
   import Icon from '../components/Icon.svelte';
   import Sparkline from '../components/Sparkline.svelte';
   import type { DeviceInfo, DevicesResponse, MetricPoint, StatusResponse } from '../lib/types';
@@ -141,6 +142,8 @@
       : null,
   );
   const hsStale = $derived(hsAgeSec !== null && hsAgeSec > 240);
+  const vpnRx24h = $derived(snap ? (snap.network.vpn_rx_24h_bytes ?? snap.network.vpn_rx_bytes) : 0);
+  const vpnTx24h = $derived(snap ? (snap.network.vpn_tx_24h_bytes ?? snap.network.vpn_tx_bytes) : 0);
   const directDnsCount = $derived(
     snap ? Math.max(0, snap.dns.queries_total - snap.dns.hits_total) : 0,
   );
@@ -290,18 +293,21 @@
       {#if loading}
         <div class="skeleton" style="width: 80%; height: 42px;"></div>
       {:else}
-        <div class="kpi-metrics mono">
+        <div
+          class="kpi-metrics mono"
+          title={snap ? `${t('trafficTotal')}: ↓ ${formatBytes(snap.network.vpn_rx_bytes)} · ↑ ${formatBytes(snap.network.vpn_tx_bytes)}` : ''}
+        >
           <div>
             <span class="lbl">↓ {t('trafficDown')}</span>
-            <div class="kpi-val" style="color: var(--stream);">{snap ? formatBytes(snap.network.vpn_rx_bytes) : '—'}</div>
+            <div class="kpi-val" style="color: var(--stream);">{snap ? formatBytes(vpnRx24h) : '—'}</div>
           </div>
           <div>
             <span class="lbl">↑ {t('trafficUp')}</span>
-            <div class="kpi-val" style="color: var(--accent);">{snap ? formatBytes(snap.network.vpn_tx_bytes) : '—'}</div>
+            <div class="kpi-val" style="color: var(--accent);">{snap ? formatBytes(vpnTx24h) : '—'}</div>
           </div>
           <div>
-            <span class="lbl">{t('trafficSessionSum')}</span>
-            <div class="kpi-val">{snap ? formatBytes(snap.network.vpn_rx_bytes + snap.network.vpn_tx_bytes) : '—'}</div>
+            <span class="lbl">{t('traffic24hSum')}</span>
+            <div class="kpi-val">{snap ? formatBytes(vpnRx24h + vpnTx24h) : '—'}</div>
           </div>
         </div>
       {/if}
@@ -469,17 +475,30 @@
         <div class="panel stat-box">
           <span class="lbl">{t('uptimeLabel')}</span>
           <div class="stat-val mono">{snap ? formatDurationSec(snap.system.uptime / 1e9) : '—'}</div>
+          {#if snap?.system.system_uptime}
+            <div class="muted mono stat-sub">
+              {t('routerUptimePrefix')}: {formatDurationSec(snap.system.system_uptime / 1e9)}
+            </div>
+          {/if}
         </div>
         <div class="panel stat-box">
-          <span class="lbl">Load Avg</span>
+          <span class="lbl lbl-row">
+            <span>{t('cpuLoadLabel')}</span>
+            <HelpTip text={t('cpuLoadTip')} label={t('cpuLoadLabel')} />
+          </span>
           <div class="stat-val mono" style="font-size: 17px;">
             {snap?.system.load_average?.length ? snap.system.load_average.map((v) => v.toFixed(2)).join(' · ') : '—'}
           </div>
+          <div class="muted mono stat-sub">
+            {t('cpuLoadSub')}{#if snap?.system.cpu_cores} · {snap.system.cpu_cores} {t('cpuCoresUnit')}{/if}
+          </div>
         </div>
         <div class="panel stat-box">
-          <span class="lbl">RAM ({t('freeMem')})</span>
+          <span class="lbl">
+            {t('routerRamLabel')}{#if snap && memTotalMB > 0} · {snap.system.memory_free_mb} MB {t('freeMem')}{/if}
+          </span>
           <div class="stat-val mono" style="font-size: 16px;">
-            {snap && memTotalMB > 0 ? `${snap.system.memory_free_mb} / ${memTotalMB} MB` : '—'}
+            {snap && memTotalMB > 0 ? `${snap.system.memory_used_mb} / ${memTotalMB} MB` : '—'}
             {#if memTotalMB > 0}<span class="muted" style="font-size: 12px;"> ({memPct}%)</span>{/if}
           </div>
           {#if memTotalMB > 0}
@@ -504,6 +523,7 @@
   .kpi-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; min-height: 24px; }
   .rate-pill { font-size: 13px; font-weight: 600; }
   .lbl { font-size: 12px; color: var(--muted); display: block; line-height: 1.25; }
+  .lbl-row { display: inline-flex; align-items: center; gap: 5px; }
   .kpi-metrics {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

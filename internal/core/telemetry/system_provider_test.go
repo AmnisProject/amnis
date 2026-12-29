@@ -54,10 +54,17 @@ func TestSystemProvider_Provide_Memory(t *testing.T) {
 			dir := t.TempDir()
 			meminfo := filepath.Join(dir, "meminfo")
 			loadavg := filepath.Join(dir, "loadavg")
+			uptime := filepath.Join(dir, "uptime")
 			writeFile(t, meminfo, tt.meminfoBody)
 			writeFile(t, loadavg, "0.15 0.25 0.30 2/110 12345\n")
+			writeFile(t, uptime, "86400.50 172800.00\n")
 
-			p := &SystemProvider{meminfoPath: meminfo, loadavgPath: loadavg, bootTime: time.Now().Add(-10 * time.Second)}
+			p := &SystemProvider{
+				meminfoPath: meminfo,
+				loadavgPath: loadavg,
+				uptimePath:  uptime,
+				bootTime:    time.Now().Add(-10 * time.Second),
+			}
 			snap := &Snapshot{}
 			p.Provide(context.Background(), snap)
 
@@ -73,6 +80,12 @@ func TestSystemProvider_Provide_Memory(t *testing.T) {
 			}
 			if snap.System.Uptime < 9*time.Second {
 				t.Errorf("unexpected uptime: %s", snap.System.Uptime)
+			}
+			if snap.System.SystemUptime < 24*time.Hour {
+				t.Errorf("unexpected system uptime: %s", snap.System.SystemUptime)
+			}
+			if snap.System.CPUCores < 1 {
+				t.Errorf("expected CPUCores >= 1, got %d", snap.System.CPUCores)
 			}
 		})
 	}

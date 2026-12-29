@@ -31,6 +31,8 @@ export interface TelemetrySnapshot {
     vpn_handshake_age_ns?: number;
     vpn_rx_bytes: number;
     vpn_tx_bytes: number;
+    vpn_rx_24h_bytes?: number;
+    vpn_tx_24h_bytes?: number;
     vpn_active: boolean;
     vpn_protocol: string;
     vpn_endpoint: string;
@@ -56,12 +58,14 @@ export interface TelemetrySnapshot {
   };
   system: {
     uptime: number;
+    system_uptime?: number;
     memory_used_mb: number;
     memory_free_mb: number;
     proc_rss_kb: number;
     go_heap_kb: number;
     go_sys_kb: number;
     goroutines: number;
+    cpu_cores?: number;
     load_average?: number[];
   };
 }
