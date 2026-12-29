@@ -4,6 +4,20 @@ All notable changes to **Amnis** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.19] - 2026-12-30
+
+### Added
+- **24-Hour Rolling Top DNS Clients Telemetry (`internal/core/dns/client_stats.go`, `internal/core/telemetry/types.go`, `internal/cli/daemon_helpers.go`, `internal/platform/api/sse_hydrate.go`)**:
+  - Added a bounded 24-hour per-client DNS query counter (`24` hourly buckets, capped at `128` clients/hour for MIPSle & OpenWrt RAM safety) exposed as `snapshot.dns.top_clients` across Keenetic and OpenWrt targets.
+  - Seeded the 24-hour client tracker from `amnis-queries.log` on daemon startup alongside Live DNS Inspector hydration so top clients survive restarts.
+
+### Changed
+- **Symmetrical Dashboard Cards & Zero-Scroll 1080p Desktop Fit (`web/src/pages/Dashboard.svelte`, `web/src/App.svelte`, `web/src/components/Sparkline.svelte`, `web/public/sw.js`)**:
+  - Aligned **VPN Traffic** and **DNS Latency** cards into an identical 4-layer vertical rhythm on desktop: unified `.kpi-head` rate/summary pill (displaying the active DNS resolver and query count), equal 3-column `1fr` KPI metrics (`22px`), matching `48px` sparklines, and mirrored `.sub-box` lists (**Top VPN Consumers** vs clickable **Top DNS Clients (24h)** filtering directly into the Live DNS Inspector).
+  - Trimmed excess desktop vertical padding across `App.svelte` and `Dashboard.svelte` so the full Overview page and AGPL-3.0 footer fit comfortably inside a `1920×1080` browser viewport without micro-scrolling, while preserving the mobile/PWA layout (`≤ 860px`) unchanged; bumped Service Worker cache to `amnis-shell-v8` (`92.2 KB gzip`).
+
+---
+
 ## [1.2.18] - 2026-12-29
 
 ### Added
