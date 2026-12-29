@@ -4,6 +4,39 @@ All notable changes to **Amnis** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.18] - 2026-12-29
+
+### Added
+- **Opt-in S2S Router Access (`allow_router_input`, `A-5`, `internal/core/config/subnets.go`, `internal/platform/netstack/firewall_s2s.go`, `internal/platform/openwrt/nft_firewall_fw4.go`, `internal/cli/route.go`, `web/src/components/SiteToSiteCard.svelte`)**:
+  - Added opt-in `allow_router_input` (default `false`) to `network.site_to_site_subnets`, CLI (`amnis route add --allow-router`), Control API (`PUT /api/v1/network/subnets`), and WebUI (`SiteToSiteCard.svelte`).
+  - Opens strictly scoped `INPUT` access (`filter/AMNIS_INPUT` → `AMNIS_S2S_ROUTER_IN` on Keenetic, `inet fw4 input` + `/usr/share/nftables.d/chain-pre/input/100-amnis-vpn-input.nft` on OpenWrt) so roaming VPN clients in trusted S2S CIDRs can reach the router itself (WebUI/SSH/DNS) without weakening `security-level public`.
+
+### Fixed
+- **Keenetic Native VPN Auto-Failover & Clean RCI Peer Replacement (`A-1`, `internal/platform/keenetic/keeneticvpn/`, `internal/core/vpn/failover*.go`)**:
+  - Updated `NativeProvisioner.Probe()` to inspect `GetInterfaceSnapshot` (`Wireguard.Peer[].LastHandshake` / `Online`) and implemented `HasLiveHandshake()`, enabling automatic failover on native KeeneticOS 5.2+ tunnels when a peer goes stale or DPI-blocked.
+  - Recreated `Wireguard<N>` cleanly before `EnsureInterface` when switching to a backup profile with a different `PublicKey` or `wireguard.asc` parameters (preventing duplicate `0.0.0.0/0` peers in RCI) and added rollback on `WaitInterface`/`applyPBR` failure.
+  - Hardened `FailoverController.tryFailback()` to verify a live handshake on the primary slot before finalizing failback, immediately reverting to the working standby tunnel if the primary is still unreachable.
+- **PWA Service Worker Cache Poisoning Guard (`A-2`, `internal/platform/webui/embed.go`, `web/public/sw.js`)**:
+  - Returned `404 Not Found` with `Cache-Control: no-store` for missing `/assets/*` and file-extension paths instead of SPA `index.html` fallback.
+  - Hardened `sw.js` (`amnis-shell-v7`) to refuse caching `text/html` responses under `/assets/*` or icon assets and normalized icon cache keys across `?v=` query strings.
+- **OTA Updater Transport Hardening & Single-Rename Flash Safety (`A-3`, `cmd/amnis/cmd_update.go`, `internal/platform/updater/`)**:
+  - Removed the bare `otaHTTPClient` override in CLI `amnis update`; hardened `DefaultHTTPClient()` with TLS 1.2+, `Proxy: nil`, SSRF `SafeDialContext`, HTTPS-downgrade rejection, and GitHub redirect host allowlisting.
+  - Replaced two-step `.bak` rename with `os.CreateTemp`, in-place `os.Link`/copy backup, single atomic `os.Rename(tmp, dst)`, and directory `fsync` so power loss mid-OTA never leaves Flash without `/opt/sbin/amnis`.
+- **`S96amnis` Process Safety & Installer Hardening (`A-4`, `M-8`, `internal/platform/deploy/keenetic/S96amnis`, `scripts/install*.sh`)**:
+  - Enforced canonical `/opt/sbin/amnis` with `-x "$APP_BIN"` and `/proc/$pid/cmdline` verification in `start-stop-daemon -K` (including `-s 9`), plus atomic `mkdir` start locking.
+  - Added pre-replace `"${AMNIS_BIN}.new" version` smoke check to `scripts/install.sh`, strict SemVer validation for `AMNIS_VERSION`, `-T` timeouts in `wget`/`uclient-fetch`, `tolower()` SHA-256 comparison, and `EXIT INT TERM HUP` cleanup traps.
+- **Site-to-Site Drift Watchdog, `OUTPUT` Parity & OpenWrt Teardown (`A-5`, `internal/core/diag/doctor_firewall.go`, `internal/platform/netstack/firewall_s2s.go`, `internal/platform/openwrt/nft_firewall_rules.go`)**:
+  - Validated root `FORWARD -> AMNIS_FORWARD` and `INPUT -> AMNIS_INPUT -> AMNIS_S2S_ROUTER_IN` jumps in `CheckKeeneticMangleDrift` and `amnis doctor [3/5]`.
+  - Switched `AMNIS_S2S` terminal target to `-j ACCEPT`, added `mangle OUTPUT -> AMNIS_S2S`, ensured position `#1` in `AMNIS_MANGLE` across NDM flush retries, prevented silent teardown on unresolved interface, and ensured OpenWrt clears `fw4` S2S rules when removing the last subnet even with empty `masqIfaces`.
+- **DNS RCODE Failover, `SO_MARK` Probes & Core/API/WebUI Hygiene (`A-6`, `M-1..M-9`, `LOW`)**:
+  - Added `SERVFAIL`/`REFUSED` RCODE failover across DoH, UDP, and TCP DNS relays without pinning failed DoH upstreams; added `SO_MARK` (`0x64`) alongside `SO_BINDTODEVICE` in VPN latency/trace probes; eliminated shared `SetReadDeadline` race and added `50ms` error backoff in UDP/TCP DNS loops.
+  - Made `config.Manager.Load()` fail-closed on non-`ENOENT` I/O/corruption errors (preserving `PasswordHash`) and tracked file `Size()` in `ReloadIfModified()`; switched `ulm.L3Engine` to `netip.Prefix.Overlaps(...)` and trimmed leading dots in `dnsmasq` lines; added `0.0.0.0/8` to `network.isBlockedIP` and loopback/link-local guards on custom DoH URLs; fixed `AddRule` `Mask` comparison and `RuleList` error handling.
+  - Hardened Control API: fail-closed `rateLimiter` with IPv6 `/64` normalization, trailing JSON token rejection, `SanitizeSecrets` on `SanitizeAmnisJSON` and `/api/v1/system/logs` (quoted values, `wpa-psk`, `amnis_sid`, `Cookie:`, URL credentials), strict profile filename validation without silent overwrite (`409`), `route_id` upper bound, and list slug collision checks (`409`).
+  - Hardened WebUI (`M-7`): added `waitForReconnect()` after service restarts in `Vpn.svelte`/`VpnFailoverCard.svelte`, `reqSeq`/`cancelled` async guards, removed duplicate startup `GET /api/v1/dns/config`, prevented duplicate `PUT` in `Lists.onDestroy`, validated `relayPort`, guarded `source_url` via `safeExternalUrl`, skipped non-monotonic timestamps in `Dashboard.svelte`, and preserved dirty edits on reload.
+  - Hardened CI builder Dockerfiles (`M-9`): replaced `curl ... | sh` with SHA-256 verified release tarballs and OCI `cosign` copies.
+
+---
+
 ## [1.2.17] - 2026-12-28
 
 ### Fixed
