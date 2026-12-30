@@ -66,7 +66,11 @@ amnis setup
 
 <div style="display: grid; gap: 16px; margin: 20px 0;">
   <img src="/cli-preview.svg" alt="Превью Amnis CLI" style="width: 100%; border-radius: 12px;" />
-  <img src="/webui-preview-ru.svg" alt="Превью встроенного Svelte 5 WebUI Amnis на русском" style="width: 100%; border-radius: 12px;" />
+  <img src="/webui-desktop-ru.png" alt="Десктопный Dashboard встроенного Svelte 5 WebUI Amnis на русском" style="width: 100%; border-radius: 12px;" />
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 720px; margin: 0 auto;">
+    <img src="/webui-mobile-dashboard-ru.png" alt="Мобильный PWA Dashboard Amnis" style="width: 100%; border-radius: 16px;" />
+    <img src="/webui-mobile-dns-ru.png" alt="Мобильный PWA DNS-инспектор Amnis" style="width: 100%; border-radius: 16px;" />
+  </div>
 </div>
 
 ## Карта документации

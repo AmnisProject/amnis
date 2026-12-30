@@ -89,9 +89,13 @@ sha256sum -c checksums-openwrt.txt --ignore-missing
 
 <img src="assets/cli-preview.svg" alt="Превью CLI Amnis: status, doctor и probe --trace" width="100%">
 
-### Единый встроенный Svelte 5 WebUI (`78.9 КБ` gzip · PWA · Мобильная нижняя навигация · Dark/Light/Auto · RU + EN · Выключен по умолчанию)
+### Единый встроенный Svelte 5 WebUI (`93.1 КБ` gzip · PWA · Мобильная нижняя навигация · Dark/Light/Auto · RU + EN · Выключен по умолчанию)
 
-<img src="assets/webui-preview-ru.svg" alt="Превью встроенного Svelte 5 WebUI: состояние системы, трафик VPN, DNS и защита" width="100%">
+<img src="assets/webui-desktop-ru.png" alt="Десктопный Dashboard встроенного Svelte 5 WebUI Amnis: симметричные карточки Трафик VPN и Отклик DNS за 24ч, Ресурсы роутера" width="100%">
+
+<p align="center">
+  <img src="assets/webui-mobile-dashboard-ru.png" alt="Мобильный PWA Dashboard Amnis с нижней навигацией" width="44%">&nbsp;&nbsp;&nbsp;&nbsp;<img src="assets/webui-mobile-dns-ru.png" alt="Мобильный PWA DNS-инспектор Amnis в реальном времени" width="44%">
+</p>
 
 ---
 
@@ -102,7 +106,7 @@ sha256sum -c checksums-openwrt.txt --ignore-missing
 - **Минимальный расход ресурсов (без USB-флешки)** — Статический Go-бинарник (`Tailscale Go 1.27.5` на MIPSle softfloat для Kernel 4.9): `~12–19 МБ VmRSS`, `<2 МБ` Go heap. Прямой WAN остаётся на аппаратном ускорении MediaTek PPE/HWNAT (Keenetic) или `fw4 flow_offloading=1` (OpenWrt).
 - **ULM 2.0, встроенный Go DoH RFC 8484 и синхронный DNS микро-прокси (`:9753`)** — Перехват UDP+TCP `:53` (NDM-хук на Keenetic / anti-blackhole `table inet amnis` на OpenWrt), встроенный DoH + Split-DNS зоны, Radix-дерево (`MatchWithSource`) и синхронная запись IP/CIDR в ядерные сеты. Встроены **13 кураторских списков** (включая `amnis-ru-bypass`), внешние списки (`v2fly`/`dnsmasq`/Clash/GitHub `blob→raw`) и SHA-256 OTA-фид.
 - **Мультипрофильный PBR (`1..16`), Site-to-Site, политики устройств и `BlockQUIC`** — До 16 таблиц маршрутизации (`100..115`, 8-битная `CONNMARK 0x64..0x73/0xff` с сохранением старших 24 бит для `mwan3`/`SQM`), Site-to-Site маршруты RFC1918, обнаружение клиентов через RCI / `ubus`+DHCP, MAC-политики `Split`/`Full VPN`/`Direct` (`xt_mac` или нативный `nftables ether saddr`), FastNAT-safe учёт `nf_conntrack`, VPN-блокировка QUIC (`UDP/443`) и опциональный Keenetic **Split Wi-Fi (`br2`)**.
-- **Единый встроенный WebUI (PWA), OpenWrt LuCI Launcher и чистый откат** — Адаптивный под платформу Svelte 5 PWA (`78.9 КБ` gzip, `br0:9780` / `br-lan:9780`, установка на главный экран + мобильный Bottom Tab Bar и Bottom Sheet + Zero-Trust Service Worker, `bcrypt` + CSRF, SSE DNS-инспектор с 1-click root/точным фиксом и мгновенной синхронизацией IPSet, замером пинга через активный VPN, 1-click OTA, QR-мастер; **выключен по умолчанию**). На OpenWrt с LuCI автоматически добавляется лёгкий пункт **`Services → Amnis`** (без Lua). OTA с проверкой SHA-256 и откатом `.bak`, чистое удаление `amnis uninstall --full`.
+- **Единый встроенный WebUI (PWA), OpenWrt LuCI Launcher и чистый откат** — Адаптивный под платформу Svelte 5 PWA (`93.1 КБ` gzip, `br0:9780` / `br-lan:9780`, установка на главный экран + мобильный Bottom Tab Bar и Bottom Sheet + Zero-Trust Service Worker, `bcrypt` + CSRF, SSE DNS-инспектор с 1-click root/точным фиксом и мгновенной синхронизацией IPSet, замером пинга через активный VPN, 1-click OTA, QR-мастер; **выключен по умолчанию**). На OpenWrt с LuCI автоматически добавляется лёгкий пункт **`Services → Amnis`** (без Lua). OTA с проверкой SHA-256 и откатом `.bak`, чистое удаление `amnis uninstall --full`.
 
 ---
 
@@ -117,7 +121,7 @@ flowchart TB
     subgraph DAEMON["Единое ядро Amnis (cmd/amnis · cmd/amnis-wrt · 88% общего Go)"]
         DNS["DNS микро-прокси (:9753)\nВстроенный DoH RFC 8484 + Split-DNS + AAAA + ULM 2.0 Radix Tree"]
         ULM["Движок ULM 2.0\n13 кураторских + внешние списки + Bypass (route 0) + L3 CIDR"]
-        WEB["Единый Control API и Svelte 5 PWA\nLAN :9780 (ВЫКЛ по умолчанию · 78.9 КБ gzip)"]
+        WEB["Единый Control API и Svelte 5 PWA\nLAN :9780 (ВЫКЛ по умолчанию · 93.1 КБ gzip)"]
         WD["Watchdog, HA Failover и учёт Conntrack\nСамовосстановление + 5с nf_conntrack + UAPI awg0"]
     end
 

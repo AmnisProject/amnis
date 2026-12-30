@@ -62,7 +62,11 @@ amnis setup
 
 <div style="display: grid; gap: 16px; margin: 20px 0;">
   <img src="/cli-preview.svg" alt="Amnis CLI Preview" style="width: 100%; border-radius: 12px;" />
-  <img src="/webui-preview.svg" alt="Amnis Embedded WebUI Preview" style="width: 100%; border-radius: 12px;" />
+  <img src="/webui-desktop.png" alt="Amnis Embedded WebUI Desktop Dashboard" style="width: 100%; border-radius: 12px;" />
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 720px; margin: 0 auto;">
+    <img src="/webui-mobile-dashboard.png" alt="Amnis Mobile PWA Dashboard" style="width: 100%; border-radius: 16px;" />
+    <img src="/webui-mobile-dns.png" alt="Amnis Mobile PWA Live DNS Inspector" style="width: 100%; border-radius: 16px;" />
+  </div>
 </div>
 
 ## Documentation Map (Diátaxis)
